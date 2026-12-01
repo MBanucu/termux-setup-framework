@@ -68,6 +68,20 @@ public interface SetupAgent {
     String checkCommand();
 
     /**
+     * The command that starts the agent in the framework's terminal.
+     *
+     * <p>Required when {@link #capabilities()} contains {@link
+     * Capability#OPEN_AGENT}; an empty or {@code null} value is allowed when the
+     * capability is absent, because an app without the open action has nothing
+     * to run. The framework uses this command directly, so it never needs an
+     * agent-specific branch to open the product.
+     *
+     * @return the command, non-blank when {@link Capability#OPEN_AGENT} is
+     *     declared
+     */
+    String openCommand();
+
+    /**
      * The uninstall choices this agent supports, in display order.
      *
      * <p>An agent without uninstall support returns an empty list. A destructive

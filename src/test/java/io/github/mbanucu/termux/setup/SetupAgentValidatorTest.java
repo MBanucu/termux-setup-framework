@@ -85,6 +85,46 @@ public final class SetupAgentValidatorTest {
     }
 
     @Test
+    public void openCommandIsRequiredWhenOpenAgentIsDeclared() {
+        TestAgent agent = new TestAgent()
+                .capabilities(Set.of(Capability.OPEN_AGENT))
+                .openCommand(" ");
+        assertHasViolation(agent,
+                "openCommand is required when Capability.OPEN_AGENT is declared");
+    }
+
+    @Test
+    public void openCommandMayBeNullOrEmptyWithoutOpenAgent() {
+        TestAgent nullCommand = new TestAgent()
+                .capabilities(Set.of())
+                .openCommand(null);
+        assertTrue(SetupAgentValidator.violations(nullCommand).isEmpty());
+
+        TestAgent emptyCommand = new TestAgent()
+                .capabilities(Set.of())
+                .openCommand("");
+        assertTrue(SetupAgentValidator.violations(emptyCommand).isEmpty());
+    }
+
+    @Test
+    public void destructiveUninstallWithoutPurgeIsReported() {
+        TestAgent agent = new TestAgent()
+                .capabilities(Set.of())
+                .uninstallOptions(List.of(UninstallOption.destructive(
+                        "purge", "Purge", "Remove everything", "test-agent purge")));
+        assertHasViolation(agent, "uninstall option 'purge' requires Capability.PURGE");
+    }
+
+    @Test
+    public void destructiveUninstallWithPurgeIsAllowed() {
+        TestAgent agent = new TestAgent()
+                .capabilities(Set.of(Capability.PURGE))
+                .uninstallOptions(List.of(UninstallOption.destructive(
+                        "purge", "Purge", "Remove everything", "test-agent purge")));
+        assertTrue(SetupAgentValidator.violations(agent).isEmpty());
+    }
+
+    @Test
     public void validateCollectsEveryViolation() {
         TestAgent agent = new TestAgent()
                 .id("")
@@ -115,6 +155,7 @@ public final class SetupAgentValidatorTest {
                 Consent.of("Install Test Agent", "1 MB", List.of(), "test-agent install");
         private String installCommand = "test-agent install";
         private String checkCommand = "test-agent --check";
+        private String openCommand = "test-agent";
         private List<UninstallOption> uninstallOptions = List.of();
         private Set<Capability> capabilities = Set.of();
 
@@ -140,6 +181,11 @@ public final class SetupAgentValidatorTest {
 
         TestAgent checkCommand(String value) {
             checkCommand = value;
+            return this;
+        }
+
+        TestAgent openCommand(String value) {
+            openCommand = value;
             return this;
         }
 
@@ -176,6 +222,11 @@ public final class SetupAgentValidatorTest {
         @Override
         public String checkCommand() {
             return checkCommand;
+        }
+
+        @Override
+        public String openCommand() {
+            return openCommand;
         }
 
         @Override

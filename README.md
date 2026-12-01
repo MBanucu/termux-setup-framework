@@ -48,6 +48,7 @@ public interface SetupAgent {
     Consent consent();
     String installCommand();
     String checkCommand();
+    String openCommand();
     List<UninstallOption> uninstallOptions();
     Set<Capability> capabilities();
 }
@@ -55,11 +56,21 @@ public interface SetupAgent {
 
 | type | purpose |
 |---|---|
-| `SetupAgent` | One app's recipe: identity, consent, commands, uninstall choices and capabilities. |
+| `SetupAgent` | One app's recipe: identity, consent, install/check/open commands, uninstall choices and capabilities. |
 | `Consent` | Title, human-readable size, sources and the exact command the user is approving. A blank command preview is invalid. |
 | `UninstallOption` | Id, label, description, exact command and whether it destroys user data. |
 | `Capability` | `OPEN_AGENT`, `PURGE`, `DIAGNOSTICS`, `ADB_COMMAND`. The flow shows an action only when the recipe declares its capability. |
 | `SetupStatus` | Installed flag, version, package/repository state, runtime state, last error, raw output and check time. |
+
+The flow is capability-driven and has no agent-specific branches:
+
+- `OPEN_AGENT` shows the open action only when `openCommand()` is non-blank. A
+  recipe that declares the capability without a command is invalid.
+- `PURGE` gates destructive uninstall options. A `destructive()` option without
+  `PURGE` is invalid, so the flow never offers a data-removing action the recipe
+  did not declare.
+- `DIAGNOSTICS` and `ADB_COMMAND` gate those screens; without them the actions
+  are absent rather than failing at runtime.
 
 A recipe is a value, not behaviour:
 
@@ -93,6 +104,11 @@ public final class ExampleAgent implements SetupAgent {
     @Override
     public String checkCommand() {
         return "example-agent --check";
+    }
+
+    @Override
+    public String openCommand() {
+        return "example-agent";
     }
 
     @Override
@@ -146,9 +162,12 @@ every violation in one pass. A recipe is invalid when:
 - the agent id is missing or blank;
 - the display name is missing or blank;
 - the install or check command is missing or blank;
+- `OPEN_AGENT` is declared but the open command is missing or blank; the open
+  command may be empty when the capability is absent;
 - the consent is missing, has no title, or has no command preview;
 - an uninstall option has no id, no label or no command;
 - two uninstall options share an id;
+- a destructive uninstall option is offered without `PURGE`;
 - `uninstallOptions()` or `capabilities()` is `null`, or either contains
   `null`.
 

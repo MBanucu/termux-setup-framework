@@ -18,6 +18,7 @@ public final class SyntheticSetupAgent implements SetupAgent {
     public static final String AGENT_ID = "synthetic-agent";
     public static final String DISPLAY_NAME = "Synthetic Agent";
     public static final String INSTALL_COMMAND = "synthetic-agent install --yes";
+    public static final String OPEN_COMMAND = "synthetic-agent";
     public static final String CHECK_COMMAND =
             "printf 'SETUP_INSTALLED=true\\n"
                     + "SETUP_VERSION=1.2.3\\n"
@@ -56,6 +57,11 @@ public final class SyntheticSetupAgent implements SetupAgent {
     @Override
     public String checkCommand() {
         return CHECK_COMMAND;
+    }
+
+    @Override
+    public String openCommand() {
+        return OPEN_COMMAND;
     }
 
     @Override

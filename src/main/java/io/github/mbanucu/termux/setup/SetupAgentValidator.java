@@ -19,8 +19,11 @@ import java.util.Set;
  * <ul>
  *   <li>the recipe and every uninstall option have a non-blank id;</li>
  *   <li>the install and check commands are non-blank;</li>
+ *   <li>the open command is non-blank when {@link Capability#OPEN_AGENT} is
+ *       declared;</li>
  *   <li>the consent has a non-blank command preview;</li>
  *   <li>uninstall option ids are unique and every option has a command;</li>
+ *   <li>a destructive uninstall option is paired with {@link Capability#PURGE};</li>
  *   <li>no list or set contains {@code null} entries.</li>
  * </ul>
  *
@@ -74,6 +77,32 @@ public final class SetupAgentValidator {
             violations.add(subject + " checkCommand is required");
         }
 
+        boolean openAgent = false;
+        boolean purge = false;
+        Set<Capability> capabilities = agent.capabilities();
+        if (capabilities == null) {
+            violations.add(subject + " capabilities is required (use an empty set)");
+        } else {
+            boolean nullCapability = false;
+            for (Capability capability : capabilities) {
+                if (capability == null) {
+                    nullCapability = true;
+                } else if (capability == Capability.OPEN_AGENT) {
+                    openAgent = true;
+                } else if (capability == Capability.PURGE) {
+                    purge = true;
+                }
+            }
+            if (nullCapability) {
+                violations.add(subject + " capabilities must not contain null");
+            }
+        }
+
+        if (openAgent && isBlank(agent.openCommand())) {
+            violations.add(subject + " openCommand is required when "
+                    + "Capability.OPEN_AGENT is declared");
+        }
+
         List<UninstallOption> options = agent.uninstallOptions();
         if (options == null) {
             violations.add(subject + " uninstallOptions is required (use an empty list)");
@@ -99,17 +128,9 @@ public final class SetupAgentValidator {
                     violations.add(subject + " uninstall option '" + option.id()
                             + "' command is required");
                 }
-            }
-        }
-
-        Set<Capability> capabilities = agent.capabilities();
-        if (capabilities == null) {
-            violations.add(subject + " capabilities is required (use an empty set)");
-        } else {
-            for (Capability capability : capabilities) {
-                if (capability == null) {
-                    violations.add(subject + " capabilities must not contain null");
-                    break;
+                if (option.destructive() && !purge) {
+                    violations.add(subject + " uninstall option '" + option.id()
+                            + "' requires Capability.PURGE");
                 }
             }
         }
