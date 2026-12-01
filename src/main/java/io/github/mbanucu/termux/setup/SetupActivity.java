@@ -461,10 +461,11 @@ public abstract class SetupActivity extends Activity {
             }
             page.column.addView(summary);
 
-            String outputText = resultOutput(result);
-            if (isBlank(outputText)) {
-                outputText = getString(R.string.setup_no_output);
+            String capturedOutput = resultOutput(result);
+            if (isBlank(capturedOutput)) {
+                capturedOutput = getString(R.string.setup_no_output);
             }
+            final String outputText = capturedOutput;
             LinearLayout outputCard = card();
             addSectionTitle(outputCard, getString(R.string.setup_output));
             TerminalView view = new TerminalView(this);
@@ -479,7 +480,7 @@ public abstract class SetupActivity extends Activity {
             terminal = view;
 
             Button copy = actionButton(0, getString(R.string.setup_copy_output), false,
-                    () -> copyToClipboard(text));
+                    () -> copyToClipboard(outputText));
             addAction(page.column, copy);
         }
 
