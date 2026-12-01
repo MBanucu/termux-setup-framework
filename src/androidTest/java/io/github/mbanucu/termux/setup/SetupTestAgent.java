@@ -1,0 +1,112 @@
+/*
+ * Copyright (C) 2026 MBanucu
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package io.github.mbanucu.termux.setup;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * The two synthetic recipes the emulator suite drives.
+ *
+ * <p>The commands are real shell commands executed by Termux, but they only
+ * print text: no package manager, no network and no file is touched. The
+ * minimal recipe has only install and check; the full one adds open, a safe
+ * uninstall, a destructive purge and diagnostics.
+ */
+final class SetupTestAgent implements SetupAgent {
+
+    static final String MINIMAL = "minimal";
+    static final String FULL = "full";
+
+    static final String INSTALL_OUTPUT = "synthetic install complete";
+    static final String OPEN_OUTPUT = "synthetic open";
+    static final String UNINSTALL_OUTPUT = "synthetic uninstall";
+    static final String PURGE_OUTPUT = "synthetic purge --purge";
+
+    private static final String INSTALL_COMMAND = "printf '" + INSTALL_OUTPUT + "\\n'";
+    private static final String CHECK_COMMAND =
+            "printf 'SETUP_INSTALLED=true\\n"
+                    + "SETUP_VERSION=1.2.3\\n"
+                    + "SETUP_PACKAGE=installed\\n"
+                    + "SETUP_RUNTIME=ready\\n'";
+    private static final String OPEN_COMMAND = "printf '" + OPEN_OUTPUT + "\\n'";
+    private static final String UNINSTALL_COMMAND =
+            "printf '" + UNINSTALL_OUTPUT + "\\n'";
+    private static final String PURGE_COMMAND = "printf '" + PURGE_OUTPUT + "\\n'";
+
+    private final boolean full;
+
+    private SetupTestAgent(boolean full) {
+        this.full = full;
+    }
+
+    static SetupTestAgent of(String recipe) {
+        return new SetupTestAgent(FULL.equals(recipe));
+    }
+
+    @Override
+    public String id() {
+        return full ? "synthetic-full" : "synthetic-minimal";
+    }
+
+    @Override
+    public String displayName() {
+        return full ? "Synthetic Full" : "Synthetic Minimal";
+    }
+
+    @Override
+    public Consent consent() {
+        return Consent.of(
+                "Install " + displayName(),
+                "about 12 MB",
+                Collections.singletonList("https://example.invalid/" + id()),
+                installCommand());
+    }
+
+    @Override
+    public String installCommand() {
+        return INSTALL_COMMAND;
+    }
+
+    @Override
+    public String checkCommand() {
+        return CHECK_COMMAND;
+    }
+
+    @Override
+    public String openCommand() {
+        return full ? OPEN_COMMAND : "";
+    }
+
+    @Override
+    public List<UninstallOption> uninstallOptions() {
+        if (!full) {
+            return Collections.emptyList();
+        }
+        return Arrays.asList(
+                UninstallOption.of(
+                        "uninstall",
+                        "Uninstall " + displayName(),
+                        "Remove the package and keep user data.",
+                        UNINSTALL_COMMAND),
+                UninstallOption.destructive(
+                        "purge",
+                        "Remove everything",
+                        "Remove the package and all user data.",
+                        PURGE_COMMAND));
+    }
+
+    @Override
+    public Set<Capability> capabilities() {
+        if (!full) {
+            return Collections.emptySet();
+        }
+        return EnumSet.of(Capability.OPEN_AGENT, Capability.PURGE,
+                Capability.DIAGNOSTICS);
+    }
+}

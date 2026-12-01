@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The instrumentation APK is a small host app for the shared screens.
+
+  It is the only place that declares INTERNET: the transport can then open its
+  loopback listener for live output, while the published library still requests
+  no network permission. The activity lives in the test APK and returns a
+  synthetic recipe, so nothing here is shipped.
+
+  The Termux permission and package query are repeated here so the test APK
+  still sees Termux if the library manifest is not merged into it.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+
+    <queries>
+        <package android:name="com.termux" />
+    </queries>
+
+    <application android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity
+            android:name="io.github.mbanucu.termux.setup.SetupTestActivity"
+            android:exported="true"
+            android:label="Setup test" />
+    </application>
+</manifest>

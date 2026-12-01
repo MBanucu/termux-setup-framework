@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Stable view ids for the shared screens.
+
+  A consuming app and the framework's instrumentation tests address the views
+  by these names, so a layout change does not silently break an automated
+  check. They are ids only; the screens are built in Java.
+-->
+<resources>
+    <item name="setup_root" type="id" />
+    <item name="setup_title" type="id" />
+    <item name="setup_preflight" type="id" />
+    <item name="setup_status" type="id" />
+    <item name="setup_install" type="id" />
+    <item name="setup_check" type="id" />
+    <item name="setup_uninstall" type="id" />
+    <item name="setup_open" type="id" />
+    <item name="setup_refresh" type="id" />
+    <item name="setup_grant" type="id" />
+    <item name="setup_install_termux" type="id" />
+    <item name="setup_diagnostics" type="id" />
+    <item name="setup_consent_command" type="id" />
+    <item name="setup_terminal" type="id" />
+    <item name="setup_uninstall_options" type="id" />
+    <item name="setup_primary" type="id" />
+    <item name="setup_secondary" type="id" />
+</resources>

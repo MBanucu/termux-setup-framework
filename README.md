@@ -5,11 +5,13 @@ inside Termux.
 
 The library owns the parts every setup app needs to agree on: the recipe
 interface, the consent disclosure, the uninstall choices, the capability flags,
-the common check result, the Termux readiness check and the setup state
-machine. It does not own an agent name, an agent command, a branded screen or
-the Termux transport itself. Those belong in the consuming app.
+the common check result, the Termux readiness check, the setup state machine,
+the reusable screens and a Termux-backed transport. It does not own an agent
+name, an agent command, a product colour or an app's branding; the recipe and
+the host supply those.
 
 [![ci](https://github.com/MBanucu/termux-setup-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/MBanucu/termux-setup-framework/actions/workflows/ci.yml)
+[![emulator](https://github.com/MBanucu/termux-setup-framework/actions/workflows/emulator.yml/badge.svg)](https://github.com/MBanucu/termux-setup-framework/actions/workflows/emulator.yml)
 
 ## Coordinates
 
@@ -29,6 +31,10 @@ dependencies {
     implementation("io.github.mbanucu:termux-setup-framework:0.1.0")
 }
 ```
+
+`0.1.0` is the contract-only release. The screens and the Termux transport
+described below are not in that artifact yet; they ship in the next framework
+release.
 
 They do not use the framework as a source project or a Gradle composite build.
 A framework change is released as a new version, and each app pins the version it
@@ -66,7 +72,9 @@ public interface SetupAgent {
 | `AndroidTermuxProbes` | The Android probes: `PackageManager` visibility and the RUN_COMMAND permission. It never guesses `allow-external-apps`. |
 | `SetupFlow` | The `IDLE → HOME → CONSENT → RUNNING → RESULT` state machine, with uninstall choices, refusals and capability gating. Pure Java. |
 | `Command`, `CommandResult` | One command with its purpose, and the exit code, streams, transport error and summary of its run. |
-| `CommandTransport` | The one interface the flow uses to send a command and receive live output. The screen layer supplies the Termux implementation; tests supply a fake. |
+| `CommandTransport` | The one interface the flow uses to send a command and receive live output. `TermuxCommandTransport` is the Android implementation; tests supply a fake. |
+| `SetupActivity` | The reusable, unbranded screen host. A consuming app subclasses it and returns its recipe; the activity owns no agent name or command. |
+| `SetupTheme` | The resolved colours the screens draw with. A host overrides one method for an accent or a complete palette. |
 
 The flow is capability-driven and has no agent-specific branches:
 
@@ -268,14 +276,93 @@ the main thread.
 `CommandTransport` is the only dependency on Termux. Its `send()` returns a
 handle with optional `write()`, `resize()` and `close()`; the final
 `CommandResult` carries the exit code, both output streams, a transport error
-and a one-line summary. The library never starts a service, schedules background
-work or posts a notification on its own.
+and a one-line summary. The library declares no service of its own, schedules no
+background work and posts no notification. It hands each command to Termux's
+`RUN_COMMAND` service; Termux runs the command and owns its notification.
+
+### Screens
+
+`SetupActivity` turns the flow into the six screens every app needs. A host
+subclasses it, returns its recipe and declares the subclass with its own label,
+icon and theme:
+
+```java
+public final class MySetupActivity extends io.github.mbanucu.termux.setup.SetupActivity {
+    @Override
+    protected SetupAgent agent() {
+        return new ExampleAgent();
+    }
+}
+```
+
+```xml
+<activity
+    android:name=".MySetupActivity"
+    android:exported="true"
+    android:label="@string/app_name" />
+```
+
+The activity builds its views in Java, so the AAR carries no layouts and no
+product colours. The header uses the host package's label and icon. The palette
+comes from the activity theme's standard Android attributes; override
+`setupTheme()` to change the accent with `SetupTheme.withAccent(int)`.
+
+| screen | what it shows |
+|---|---|
+| home/status | The typed preflight, the last `SetupStatus`, and the actions the recipe and the preflight allow. |
+| consent | The title, size, sources and the exact install command; Start is disabled until the preflight can run a command. |
+| run | A `TerminalView` with live output when the host holds INTERNET; otherwise the finished command's output arrives in the result bundle. Install, check and uninstall are read-only. An OPEN command accepts input and answers terminal queries when live output is active. |
+| result/check | A success or failure summary, the exit code, and the captured output. A check also renders the parsed status card. |
+| uninstall choices | Every non-destructive option and, when `PURGE` is declared, every destructive one with its warning and exact command. |
+| diagnostics | Optional. Shown only when the recipe declares `Capability.DIAGNOSTICS`; it lists the recipe, capabilities, preflight, status and last command. |
+
+The views have stable `setup_*` ids in `res/values/ids.xml` so a host or an
+instrumentation test can address them without depending on a layout. The
+strings are generic and translatable; nothing in the AAR names an agent.
+
+`startActivity(new Intent(this, MySetupActivity.class))` is the only host-side
+change required for the default path. A host that already owns a richer
+terminal, or that wants to fake the probes in its own tests, overrides
+`createTransport()` or `probes()`.
+
+### Termux transport and live output
+
+`TermuxCommandTransport` sends each command through the pinned
+`termux-run-command` client as a background `app-shell` command. The answer
+arrives through a one-shot `PendingIntent` and a `BroadcastReceiver` registered
+only for the duration of that command. The framework declares no service and
+posts no notification; Termux owns the notification for the command it runs.
+The `TermuxResultService` declared by `termux-run-command` is removed from the
+merged manifest. A host that still wants that dependency service for its own
+`TermuxCommand` use can declare it in its app manifest, which has higher merger
+priority.
+
+Live output is optional and honest. Termux cannot hand another app a pipe, so a
+running command's output can only be tailed over a loopback socket. That socket
+requires `android.permission.INTERNET`, which **the framework does not request**.
+When the host already holds INTERNET, the transport opens a loopback listener
+and has Termux's shell `tee` the command's output to it; when the host does not,
+the command still runs and its complete output arrives in the result bundle when
+it finishes. The transport checks the host's permission at runtime with
+`checkSelfPermission`, so a library consumer sees the fallback rather than a
+crash or a hidden requirement.
+
+The command wrapper uses `script(1)` for a PTY and `stdbuf(1)` when Termux has
+them. Without `script` it runs `bash -lc` directly; without `stdbuf` the tee is
+still usable, only less prompt. In both cases the result bundle carries the
+complete output. The framework still requires Termux and the
+`com.termux.permission.RUN_COMMAND` grant; the manifest carries the package
+query needed to see Termux on Android 11+, and the dependency contributes the
+permission declaration. Neither the library nor its manifest requests INTERNET.
 
 ### Synthetic test recipe
 
-`SyntheticSetupAgent` lives in `src/test` only. It exercises the contract and the
-status format with placeholder commands that are never executed. It is not
-published and does not name a real product.
+`SyntheticSetupAgent` in `src/test` exercises the contract and the status format
+with placeholder commands that are never executed. `SetupTestAgent` in
+`src/androidTest` is the emulator recipe: it runs real but harmless shell
+commands that only print, so the instrumentation suite exercises the real
+transport and screens without installing a product or touching the network.
+Neither is published or names a real product.
 
 ## Module layout
 
@@ -286,7 +373,8 @@ published and does not name a real product.
 ├── gradle/libs.versions.toml         pinned versions and SDK levels
 ├── gradle/wrapper/                   Gradle 9.9.2 wrapper
 ├── src/main/
-│   ├── AndroidManifest.xml           empty manifest: no permissions, no services
+│   ├── AndroidManifest.xml           Termux query; removes the dependency service
+│   ├── res/values/                   generic strings and stable setup_* ids
 │   └── java/io/github/mbanucu/termux/setup/
 │       ├── SetupAgent.java
 │       ├── Consent.java
@@ -302,11 +390,19 @@ published and does not name a real product.
 │       ├── CommandResult.java
 │       ├── CommandTransport.java
 │       ├── SetupFlow.java
+│       ├── SetupActivity.java
+│       ├── SetupTheme.java
+│       ├── TermuxCommandTransport.java
+│       ├── TermuxResultAdapter.java
 │       └── package-info.java
-├── src/test/java/...                 JVM tests and the synthetic recipe
-└── .github/workflows/
-    ├── ci.yml                        wrapper check, AAR build, JVM tests, publishing smoke
-    └── release.yml                   prepared Central Portal publication (not run)
+├── src/test/java/...                 JVM tests and the synthetic contract recipe
+├── src/androidTest/                  emulator host, synthetic recipes and screen tests
+└── .github/
+    ├── scripts/emulator-setup-test.sh  Termux install, bootstrap and instrumentation
+    └── workflows/
+        ├── ci.yml                    wrapper check, AAR build, JVM tests, publishing smoke
+        ├── emulator.yml              hosted x86_64 screen instrumentation (not required)
+        └── release.yml               prepared Central Portal publication (not run)
 ```
 
 The framework is intentionally one module. The apps stay separate so their
@@ -330,9 +426,21 @@ key. It does not run on a phone. The JVM tests cover the preflight combinations,
 invalid recipes, consent, capability gating, destructive uninstall gating, every
 dispatch path, status parsing and listener transitions.
 
-The screen layer and the Termux-backed command transport run on a hosted
-emulator in their own workflow, added with that layer. The contract module's CI
-does not install or launch anything on a device.
+The screen layer and the Termux-backed command transport run on a hosted x86_64
+emulator in `emulator.yml`. The check is named
+`emulator instrumentation (API 35)`; it is deliberately **not** a required
+check, so an emulator outage cannot block a contract-only change. The two
+required checks remain `Gradle wrapper` and `build and JVM tests`.
+
+The emulator job builds only `:assembleDebugAndroidTest`, installs the
+debuggable Termux x86_64 build, writes `allow-external-apps=true` through
+`run-as` before the first launch, waits for the bootstrap, installs
+`util-linux` and `coreutils`, grants the test APK RUN_COMMAND, and runs
+`SetupScreensTest`. The recipes are synthetic, so the job proves the preflight,
+consent, install, check, status, diagnostics, open and uninstall screens
+without installing a real agent. It does not replace a device test on the
+product's actual architecture; the aarch64 package and a real installer remain
+the consuming app's end-to-end concern.
 
 ## Releasing
 
@@ -341,9 +449,10 @@ Portal. The tag is the version; a branch ref or a mismatched `workflow_dispatch`
 input is refused before anything is built. See [`RELEASING.md`](RELEASING.md) for
 the one-time namespace, token, PGP key and repository-secret setup.
 
-The publication is prepared but **0.1.0 has not been published or tagged**. After
-the first release, the apps pin that published version; until then they have
-nothing to consume.
+The publication is prepared. `0.1.0` is the contract-only release; the screens
+and the Termux transport on `main` are unreleased until the next version
+([#7](https://github.com/MBanucu/termux-setup-framework/issues/7)). Until then
+the apps pin `0.1.0` and keep their own copies of the generic screens.
 
 ## License
 

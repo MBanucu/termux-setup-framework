@@ -27,6 +27,8 @@ android {
 
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testApplicationId = "io.github.mbanucu.termux.setup.test"
     }
 
     // AGP 9 removed targetSdk from the library DSL: a library does not declare
@@ -64,6 +66,13 @@ dependencies {
     implementation(libs.termux.result)
 
     testImplementation(libs.junit)
+
+    // The screen layer is exercised on a hosted emulator; these are test-only
+    // and never reach the AAR.
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.espresso.core)
 }
 
 // Maven Central requires a PGP signature on every file. The keys stay out of the

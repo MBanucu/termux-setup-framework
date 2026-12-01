@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Neutral UI strings for the shared screens.
+
+  Nothing here names a product or an agent. The recipe supplies the display
+  name, the consent and the commands; the app supplies its label, icon and
+  theme. A translation only has to translate these generic strings.
+-->
+<resources>
+    <string name="setup_tagline">Install, check or remove %1$s inside Termux.</string>
+
+    <string name="setup_preflight_title">Termux readiness</string>
+    <string name="setup_check_termux">Termux</string>
+    <string name="setup_check_permission">RUN_COMMAND permission</string>
+    <string name="setup_check_external">allow-external-apps</string>
+    <string name="setup_state_ok">Ready</string>
+    <string name="setup_state_missing">Missing</string>
+    <string name="setup_state_unknown">Unknown</string>
+
+    <string name="setup_agent_status">Agent status</string>
+    <string name="setup_status_not_checked">Not checked yet.</string>
+    <string name="setup_status_installed">Installed</string>
+    <string name="setup_status_not_installed">Not installed</string>
+    <string name="setup_status_version">Version: %1$s</string>
+    <string name="setup_status_package">Package: %1$s</string>
+    <string name="setup_status_runtime">Runtime: %1$s</string>
+    <string name="setup_status_error">Error: %1$s</string>
+
+    <string name="setup_install">Install %1$s</string>
+    <string name="setup_reinstall">Reinstall %1$s</string>
+    <string name="setup_check">Check setup</string>
+    <string name="setup_uninstall">Uninstall</string>
+    <string name="setup_open">Open %1$s</string>
+    <string name="setup_diagnostics">Diagnostics</string>
+    <string name="setup_refresh">Refresh</string>
+    <string name="setup_grant">Grant Termux permission</string>
+    <string name="setup_install_termux">Install Termux</string>
+    <string name="setup_cannot_run">Termux is not ready for a command yet.</string>
+
+    <string name="setup_consent_size">Download: %1$s</string>
+    <string name="setup_consent_sources">Sources</string>
+    <string name="setup_consent_command">Termux will run exactly:</string>
+    <string name="setup_start">Start setup</string>
+    <string name="setup_cancel">Cancel</string>
+
+    <string name="setup_running">Running in Termux…</string>
+    <string name="setup_running_interactive">Typing goes to the running command.</string>
+    <string name="setup_stop_listening">Stop listening</string>
+    <string name="setup_result">Result</string>
+    <string name="setup_output">Output</string>
+    <string name="setup_done">Done</string>
+    <string name="setup_check_again">Check again</string>
+    <string name="setup_check_status">Check status</string>
+    <string name="setup_success">Finished successfully.</string>
+    <string name="setup_failure">The command did not finish successfully.</string>
+    <string name="setup_exit">Exit code: %1$d</string>
+    <string name="setup_no_output">(no output)</string>
+    <string name="setup_copy_output">Copy output</string>
+    <string name="setup_copied">Output copied.</string>
+
+    <string name="setup_uninstall_title">Remove %1$s</string>
+    <string name="setup_uninstall_intro">Choose what happens to the package and its data.</string>
+    <string name="setup_uninstall_confirm">Run removal</string>
+    <string name="setup_uninstall_none">Choose an option.</string>
+    <string name="setup_destructive">This removes user data.</string>
+
+    <string name="setup_diagnostics_title">Diagnostics</string>
+    <string name="setup_diagnostics_close">Close</string>
+    <string name="setup_diagnostics_agent">Recipe: %1$s (%2$s)</string>
+    <string name="setup_diagnostics_capabilities">Capabilities: %1$s</string>
+    <string name="setup_diagnostics_preflight">Preflight</string>
+    <string name="setup_diagnostics_status">Status</string>
+    <string name="setup_diagnostics_last">Last command</string>
+    <string name="setup_diagnostics_none">none</string>
+
+    <string name="setup_recipe_invalid">This setup recipe is invalid.</string>
+    <string name="setup_app_fallback">Setup</string>
+    <string name="setup_idle">Starting…</string>
+    <string name="setup_closed">Setup closed.</string>
+</resources>
