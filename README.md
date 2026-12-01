@@ -412,8 +412,9 @@ The framework is intentionally one module. The apps stay separate so their
 
 ## Building and CI
 
-Requirements: JDK 17 and an Android SDK with platform 35 and build-tools 36.0.0.
-No device, emulator, adb or Termux installation is needed.
+Requirements: JDK 21 (Temurin in CI) and an Android SDK with platform 35 and
+build-tools 36.0.0. The AAR bytecode still targets Java 17. No device, emulator,
+adb or Termux installation is needed.
 
 ```bash
 ./gradlew test assembleRelease
