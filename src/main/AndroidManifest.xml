@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The library's own manifest: nothing to merge, no permissions, no services.
+     A consuming app supplies the Termux RUN_COMMAND permission and its own
+     Activities; the framework only defines the agent-agnostic contract. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

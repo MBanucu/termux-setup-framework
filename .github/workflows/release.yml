@@ -1,0 +1,110 @@
+name: release
+
+# Publishes a tag to Maven Central through the Central Portal. The tag is the
+# only source of the version. Publishing a GitHub release starts this;
+# workflow_dispatch exists so a failed run can be retried for the same tag, and
+# must be started from that tag too. A branch ref is refused outright.
+#
+# This workflow is prepared but has not been run: publishing 0.1.0 needs the
+# repository secrets listed in RELEASING.md. Central never replaces a version,
+# so the version is checked against the ref before anything is built or uploaded.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish, for example 0.1.0'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: the ref is the version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: The ref is the version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            echo "::error::publishing needs a tag, not ${GITHUB_REF_TYPE} ${GITHUB_REF_NAME}"
+            exit 1
+          fi
+          ref="${RELEASE_TAG:-$GITHUB_REF_NAME}"
+          version="${ref#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::tag '$ref' is not major.minor.patch"
+            exit 1
+          fi
+          if [ -n "${INPUT_VERSION}" ] && [ "${INPUT_VERSION}" != "$version" ]; then
+            echo "::error::input '$INPUT_VERSION' disagrees with tag '$ref'"
+            exit 1
+          fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "publishing $version from ${GITHUB_SHA:0:12}" >>"$GITHUB_STEP_SUMMARY"
+
+  maven-central:
+    name: publish to Maven Central
+    needs: guard
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The tag the guard accepted, so the tree and the version cannot come
+          # from different places.
+          ref: ${{ github.ref }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Android SDK
+        run: |
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          manager=$(command -v sdkmanager || echo "$sdk/cmdline-tools/latest/bin/sdkmanager")
+          yes | "$manager" --licenses >/dev/null 2>&1 || true
+          "$manager" "platforms;android-35" "build-tools;36.0.0" >/dev/null
+          echo "ANDROID_HOME=$sdk" >>"$GITHUB_ENV"
+
+      - name: Check the release secrets are present
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          # SIGNING_PASSWORD is optional: a key without a passphrase has no
+          # value to store, and a GitHub secret cannot hold an empty string.
+          # build.gradle.kts defaults it to "" for useInMemoryPgpKeys.
+          missing=()
+          for name in MAVEN_CENTRAL_USERNAME MAVEN_CENTRAL_PASSWORD SIGNING_KEY; do
+            [ -n "${!name:-}" ] || missing+=("$name")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::missing repository secrets: ${missing[*]} - see RELEASING.md"
+            exit 1
+          fi
+
+      - name: Publish
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon publishAggregationToCentralPortal -PVERSION_NAME="$VERSION"
