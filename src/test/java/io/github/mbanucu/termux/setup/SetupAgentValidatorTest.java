@@ -64,6 +64,13 @@ public final class SetupAgentValidatorTest {
     }
 
     @Test
+    public void consentPreviewMustMatchTheInstallCommand() {
+        TestAgent agent = new TestAgent()
+                .consent(Consent.of("Install", "1 MB", List.of(), "test-agent install --other"));
+        assertHasViolation(agent, "consent command preview must match installCommand");
+    }
+
+    @Test
     public void duplicateUninstallIdsAreReported() {
         TestAgent agent = new TestAgent().uninstallOptions(List.of(
                 UninstallOption.of("remove", "Remove", "Remove it", "remove"),

@@ -21,7 +21,8 @@ import java.util.Set;
  *   <li>the install and check commands are non-blank;</li>
  *   <li>the open command is non-blank when {@link Capability#OPEN_AGENT} is
  *       declared;</li>
- *   <li>the consent has a non-blank command preview;</li>
+ *   <li>the consent has a non-blank command preview that matches the install
+ *       command exactly;</li>
  *   <li>uninstall option ids are unique and every option has a command;</li>
  *   <li>a destructive uninstall option is paired with {@link Capability#PURGE};</li>
  *   <li>no list or set contains {@code null} entries.</li>
@@ -72,6 +73,12 @@ public final class SetupAgentValidator {
 
         if (isBlank(agent.installCommand())) {
             violations.add(subject + " installCommand is required");
+        }
+        if (consent != null && !isBlank(consent.commandPreview())
+                && !isBlank(agent.installCommand())
+                && !consent.commandPreview().equals(agent.installCommand())) {
+            violations.add(subject
+                    + " consent command preview must match installCommand");
         }
         if (isBlank(agent.checkCommand())) {
             violations.add(subject + " checkCommand is required");
