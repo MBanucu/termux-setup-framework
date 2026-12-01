@@ -1,0 +1,13 @@
+.gradle/
+build/
+local.properties
+
+# IDE files carry machine-specific paths.
+.idea/
+*.iml
+
+# Signing material must never be committed.
+*.jks
+*.keystore
+private-key.asc
+public-key.asc

@@ -1,0 +1,43 @@
+# The single source of truth for the Gradle build's versions and SDK levels.
+#
+# Release builds override the library version with -PVERSION_NAME=<tag> or
+# -Pversion=<version>; 0.1.0 is the version a plain checkout builds.
+[versions]
+# AGP 9.x is the line that runs on Gradle 9.6+. Keep it in step with the wrapper
+# in gradle/wrapper/gradle-wrapper.properties.
+agp = "9.5.2"
+
+# Nmcp stages the publication and uploads one bundle to the Central Portal.
+nmcp = "1.6.2"
+
+# Android SDK levels. The framework is a Java-only Android library.
+compileSdk = "35"
+minSdk = "24"
+targetSdk = "35"
+buildTools = "36.0.0"
+
+# The Java language level for the AAR and its bytecode.
+java = "17"
+
+# The AAR version. Releases override it from the tag; Maven Central refuses to
+# replace a version, so the tag is the source of truth there.
+projectVersion = "0.1.0"
+
+# The pinned Termux libraries consumed by the framework. Apps pin these through
+# the framework; do not let them float.
+androidAccessibleTerminal = "0.3.2"
+termuxRunCommand = "0.1.0"
+termuxResult = "0.1.0"
+
+junit = "4.13.2"
+
+[libraries]
+android-accessible-terminal = { module = "io.github.mbanucu:android-accessible-terminal", version.ref = "androidAccessibleTerminal" }
+termux-run-command = { module = "io.github.mbanucu:termux-run-command", version.ref = "termuxRunCommand" }
+termux-result = { module = "io.github.mbanucu:termux-result", version.ref = "termuxResult" }
+junit = { module = "junit:junit", version.ref = "junit" }
+
+[plugins]
+android-library = { id = "com.android.library", version.ref = "agp" }
+nmcp = { id = "com.gradleup.nmcp", version.ref = "nmcp" }
+nmcp-aggregation = { id = "com.gradleup.nmcp.aggregation", version.ref = "nmcp" }
