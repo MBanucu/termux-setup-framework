@@ -88,6 +88,18 @@ public final class SetupScreensTest {
     }
 
     @Test
+    public void lfOnlyCheckOutputRendersLeftAligned() {
+        launch(SetupTestAgent.LF_ONLY);
+
+        waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_check)).perform(scrollTo(), click());
+
+        waitForTerminal(SetupTestAgent.LF_ONLY_FIRST_LINE, COMMAND_TIMEOUT_MS);
+        onView(withId(R.id.setup_terminal))
+                .check(matches(hasTerminalRow(SetupTestAgent.LF_ONLY_SECOND_LINE)));
+    }
+
+    @Test
     public void fullRecipeExposesOpenUninstallAndDiagnostics() {
         launch(SetupTestAgent.FULL);
 
@@ -219,6 +231,26 @@ public final class SetupScreensTest {
             @Override
             protected boolean matchesSafely(TerminalView view) {
                 return view.screenText().contains(expected);
+            }
+        };
+    }
+
+    private static Matcher<View> hasTerminalRow(final String expected) {
+        return new BoundedMatcher<View, TerminalView>(TerminalView.class) {
+            @Override
+            public void describeTo(Description description) {
+                description.appendText("terminal row starting at column 0 with ")
+                        .appendText(expected);
+            }
+
+            @Override
+            protected boolean matchesSafely(TerminalView view) {
+                for (String row : view.screenText().split("\n", -1)) {
+                    if (row.startsWith(expected)) {
+                        return true;
+                    }
+                }
+                return false;
             }
         };
     }

@@ -19,7 +19,7 @@ the host supply those.
 |---|---|
 | group | `io.github.mbanucu` |
 | artifact | `termux-setup-framework` |
-| version | `0.2.0` |
+| version | `0.2.1` |
 | packaging | Android AAR, Java 17 |
 | minSdk / targetSdk | 24 / 35 |
 | license | GPL-3.0-or-later |
@@ -28,13 +28,14 @@ The apps depend on a **published** version:
 
 ```kotlin
 dependencies {
-    implementation("io.github.mbanucu:termux-setup-framework:0.2.0")
+    implementation("io.github.mbanucu:termux-setup-framework:0.2.1")
 }
 ```
 
-`0.1.0` was the contract-only release. `0.2.0` is the current release and adds
-the setup flow, the reusable screens, the Termux transport and the on-demand
-`Supervisor` described below.
+`0.1.0` was the contract-only release. `0.2.0` added the setup flow, the
+reusable screens, the Termux transport and the on-demand `Supervisor` described
+below. `0.2.1` fixes LF-only command output rendering as a staircase in the
+result terminal ([#14](https://github.com/MBanucu/termux-setup-framework/issues/14)).
 
 They do not use the framework as a source project or a Gradle composite build.
 A framework change is released as a new version, and each app pins the version it
@@ -452,10 +453,12 @@ Portal. The tag is the version; a branch ref or a mismatched `workflow_dispatch`
 input is refused before anything is built. See [`RELEASING.md`](RELEASING.md) for
 the one-time namespace, token, PGP key and repository-secret setup.
 
-`0.1.0` was the contract-only release. `0.2.0` is the current release and adds
-the setup flow, the reusable screens, the Termux transport and `Supervisor`
-([#7](https://github.com/MBanucu/termux-setup-framework/issues/7)). The apps pin
-the published version they have tested.
+`0.1.0` was the contract-only release. `0.2.1` is the current release: LF-only
+command output now renders as separate left-aligned lines in the result terminal
+([#14](https://github.com/MBanucu/termux-setup-framework/issues/14)). The setup
+flow, the reusable screens, the Termux transport and `Supervisor` arrived in
+`0.2.0` ([#7](https://github.com/MBanucu/termux-setup-framework/issues/7)). The
+apps pin the published version they have tested.
 
 ## License
 
