@@ -1,0 +1,108 @@
+name: emulator
+
+# The shared screens are Android code: the JVM tests can prove the flow and the
+# status parser, but not that a real Termux delivers a result bundle, that the
+# preflight sees the package, or that the views are reachable with a keyboard
+# and a screen reader. This job runs the instrumentation suite on a hosted
+# x86_64 emulator.
+#
+# The job name is deliberately specific so the check says what it covers. It is
+# not a required check: a missing emulator or a flaky boot must not block a
+# contract-only change. The two required checks stay `Gradle wrapper` and
+# `build and JVM tests`.
+#
+# Termux here is only the RUN_COMMAND container. Its debug x86_64 build lets the
+# script write allow-external-apps before the first launch. The recipes are
+# synthetic and print text; no product and no package repository is used.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TERMUX_VERSION: v0.118.3
+  TERMUX_ASSET: termux-app_v0.118.3+github-debug_x86_64.apk
+  TERMUX_SHA256: 3550e61f4d9eb49b712fd1bd9519dc37085a4d8eb597c57a340f0a64859b7144
+
+jobs:
+  instrumentation:
+    name: emulator instrumentation (API 35)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # KVM has to be readable by the runner user, not only root. Without this
+      # the emulator falls back to software and eventually times out.
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Android SDK
+        run: |
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          manager=$(command -v sdkmanager || echo "$sdk/cmdline-tools/latest/bin/sdkmanager")
+          yes | "$manager" --licenses >/dev/null 2>&1 || true
+          "$manager" "platforms;android-35" "build-tools;36.0.0" "platform-tools" >/dev/null
+          echo "ANDROID_HOME=$sdk" >>"$GITHUB_ENV"
+
+      # Compiling the test APK before booting fails a broken test class in
+      # seconds instead of after the emulator and Termux bootstrap.
+      - name: Assemble the instrumentation APK
+        run: ./gradlew --no-daemon --warning-mode all :assembleDebugAndroidTest
+
+      # GitHub's debug Termux build is debuggable, which lets the script write
+      # ~/.termux/termux.properties through run-as before the first launch. The
+      # x86_64 asset matches the hosted AVD.
+      - name: Fetch debuggable Termux
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/termux.apk" \
+            "https://github.com/termux/termux-app/releases/download/${TERMUX_VERSION}/${TERMUX_ASSET}"
+          echo "${TERMUX_SHA256}  $RUNNER_TEMP/termux.apk" | sha256sum -c -
+
+      - name: Run the shared screens on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 45
+        env:
+          INSTRUMENT_LOG_DIR: ${{ runner.temp }}/setup-instrumentation
+          INSTRUMENT_TIMEOUT: '900'
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-boot-timeout: 1200
+          disable-animations: true
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+            -no-snapshot -camera-back none -camera-front none
+          script: bash .github/scripts/emulator-setup-test.sh
+
+      - name: Upload instrumentation output
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator-instrumentation
+          path: ${{ runner.temp }}/setup-instrumentation
+          if-no-files-found: warn

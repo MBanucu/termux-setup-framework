@@ -1,0 +1,1023 @@
+/*
+ * Copyright (C) 2026 MBanucu
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package io.github.mbanucu.termux.setup;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import io.github.mbanucu.R;
+import io.github.mbanucu.terminal.TerminalView;
+import io.github.mbanucu.termux.TermuxContract;
+import java.util.Set;
+
+/**
+ * The shared, unbranded setup screens.
+ *
+ * <p>A consuming app subclasses this activity, returns its {@link SetupAgent}
+ * recipe and declares the subclass in its manifest with its own label, icon and
+ * theme. The activity builds the home/status, consent, running, result and
+ * uninstall screens from one {@link SetupFlow}; it contains no agent name, no
+ * agent command and no product colour.
+ *
+ * <p>The framework's app label and icon are read from the host package, not
+ * bundled here. The colours come from {@link SetupTheme#from(android.content.Context)},
+ * which resolves the activity theme's standard attributes; a host can override
+ * {@link #setupTheme()} for an accent or a complete palette.
+ *
+ * <p>The activity keeps no service, schedules no work and posts no notification.
+ * A running command lives in Termux; the activity listens for its result only
+ * while it exists, and says so when listening stops.
+ */
+public abstract class SetupActivity extends Activity {
+
+    private static final int REQUEST_RUN_COMMAND = 41;
+    private static final String TERMUX_FDROID = "https://f-droid.org/packages/com.termux/";
+
+    private SetupFlow flow;
+    private SetupAgent agent;
+    private SetupTheme theme;
+    private StringBuilder output = new StringBuilder();
+    private SetupFlow.Stage previousStage = SetupFlow.Stage.IDLE;
+    private TerminalView terminal;
+
+    /**
+     * The recipe this activity drives.
+     *
+     * <p>Implementations should return a stable, immutable value. The flow
+     * validates it before the first screen.
+     *
+     * @return the recipe, never {@code null}
+     */
+    protected abstract SetupAgent agent();
+
+    /**
+     * The device probes used for the preflight.
+     *
+     * @return the probes; the Android probes by default
+     */
+    protected TermuxPreflight.Probes probes() {
+        return new AndroidTermuxProbes(this);
+    }
+
+    /**
+     * The transport commands are sent through.
+     *
+     * <p>The default is the Termux-backed implementation. A host that already
+     * owns a richer transport, such as one with a sized PTY and a control
+     * channel, can return it here.
+     *
+     * @return the transport, never {@code null}
+     */
+    protected CommandTransport createTransport() {
+        return new TermuxCommandTransport(this);
+    }
+
+    /**
+     * The palette the screens draw with.
+     *
+     * @return the palette; resolved from the activity theme by default
+     */
+    protected SetupTheme setupTheme() {
+        return SetupTheme.from(this);
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        theme = setupTheme();
+        if (theme == null) {
+            theme = SetupTheme.from(this);
+        }
+        configureWindow();
+
+        Object retained = getLastNonConfigurationInstance();
+        if (retained instanceof Retained) {
+            Retained state = (Retained) retained;
+            flow = state.flow;
+            agent = state.agent;
+            output = state.output;
+            previousStage = flow.snapshot().stage();
+        } else {
+            try {
+                agent = agent();
+                flow = new SetupFlow(agent, new TermuxPreflight(probes()),
+                        createTransport());
+            } catch (SetupValidationException invalid) {
+                showRecipeError(invalid);
+                return;
+            } catch (RuntimeException failed) {
+                showRecipeError(failed);
+                return;
+            }
+        }
+
+        flow.addListener(listener);
+        if (flow.snapshot().stage() == SetupFlow.Stage.IDLE) {
+            flow.start();
+        } else {
+            render(flow.snapshot());
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (flow != null) {
+            flow.removeListener(listener);
+            if (!isChangingConfigurations()) {
+                flow.close();
+            }
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public Object onRetainNonConfigurationInstance() {
+        return flow == null ? null : new Retained(flow, agent, output);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+            int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_RUN_COMMAND && flow != null) {
+            flow.refreshPreflight();
+        }
+    }
+
+    private void configureWindow() {
+        getWindow().setStatusBarColor(theme.background());
+        getWindow().setNavigationBarColor(theme.background());
+        int flags = getWindow().getDecorView().getSystemUiVisibility();
+        if (!theme.dark()) {
+            flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+        } else {
+            flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+        }
+        getWindow().getDecorView().setSystemUiVisibility(flags);
+    }
+
+    private final SetupFlow.Listener listener = new SetupFlow.Listener() {
+        @Override
+        public void onStateChanged(SetupFlow.Snapshot snapshot) {
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    render(snapshot);
+                }
+            });
+        }
+
+        @Override
+        public void onCommandOutput(Command command, String chunk) {
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                output.append(chunk);
+                if (terminal != null) {
+                    terminal.feed(chunk);
+                }
+            });
+        }
+    };
+
+    private void render(SetupFlow.Snapshot snapshot) {
+        if (snapshot == null) {
+            return;
+        }
+        if (snapshot.stage() == SetupFlow.Stage.RUNNING
+                && previousStage != SetupFlow.Stage.RUNNING) {
+            output.setLength(0);
+        }
+        previousStage = snapshot.stage();
+        terminal = null;
+
+        switch (snapshot.stage()) {
+            case HOME:
+                buildHome(snapshot);
+                break;
+            case CONSENT:
+                buildConsent(snapshot);
+                break;
+            case RUNNING:
+                buildRun(snapshot);
+                break;
+            case RESULT:
+                buildResult(snapshot);
+                break;
+            case UNINSTALL_CHOICE:
+                buildUninstall(snapshot);
+                break;
+            case CLOSED:
+                buildMessage(getString(R.string.setup_closed));
+                break;
+            case IDLE:
+            default:
+                buildMessage(getString(R.string.setup_idle));
+                break;
+        }
+    }
+
+    // --- screens --------------------------------------------------------------
+
+    private void buildHome(SetupFlow.Snapshot snapshot) {
+        Page page = createPage(true);
+        addAppHeader(page.column, true);
+        addBody(page.column, getString(R.string.setup_tagline, agent.displayName()));
+
+        LinearLayout preflight = card();
+        preflight.setId(R.id.setup_preflight);
+        addSectionTitle(preflight, getString(R.string.setup_preflight_title));
+        TermuxPreflight.Report report = snapshot.preflight();
+        if (report == null) {
+            addMuted(preflight, getString(R.string.setup_status_not_checked));
+        } else {
+            for (TermuxPreflight.Result result : report.results()) {
+                addCheckRow(preflight, result);
+            }
+            if (!report.canRunCommands()) {
+                addMuted(preflight, getString(R.string.setup_cannot_run));
+            }
+        }
+        page.column.addView(preflight);
+
+        LinearLayout status = card();
+        status.setId(R.id.setup_status);
+        addSectionTitle(status, getString(R.string.setup_agent_status));
+        addStatusBody(status, snapshot.status());
+        page.column.addView(status);
+
+        if (snapshot.message() != null && !snapshot.message().trim().isEmpty()) {
+            page.column.addView(messageCard(snapshot.message()));
+        }
+
+        boolean canRun = report != null && report.canRunCommands();
+        boolean installed = snapshot.status() != null && snapshot.status().installed();
+        Button install = actionButton(R.id.setup_install,
+                getString(installed ? R.string.setup_reinstall : R.string.setup_install,
+                        agent.displayName()),
+                true, flow::requestInstall);
+        install.setEnabled(canRun);
+        addAction(page.column, install);
+
+        Button check = actionButton(R.id.setup_check, getString(R.string.setup_check),
+                false, flow::check);
+        check.setEnabled(canRun);
+        addAction(page.column, check);
+
+        if (snapshot.uninstallAvailable()) {
+            Button uninstall = actionButton(R.id.setup_uninstall,
+                    getString(R.string.setup_uninstall), false, flow::requestUninstall);
+            uninstall.setEnabled(canRun);
+            addAction(page.column, uninstall);
+        }
+
+        if (snapshot.openAvailable()) {
+            Button open = actionButton(R.id.setup_open,
+                    getString(R.string.setup_open, agent.displayName()), false, flow::open);
+            open.setEnabled(canRun);
+            addAction(page.column, open);
+        }
+
+        if (diagnosticsAvailable()) {
+            Button diagnostics = actionButton(R.id.setup_diagnostics,
+                    getString(R.string.setup_diagnostics), false,
+                    () -> showDiagnostics(flow.snapshot()));
+            addAction(page.column, diagnostics);
+        }
+
+        Button refresh = actionButton(R.id.setup_refresh, getString(R.string.setup_refresh),
+                false, flow::refreshPreflight);
+        addAction(page.column, refresh);
+
+        if (report != null && report.isTermuxInstalled()
+                && !report.hasRunCommandPermission()) {
+            Button grant = actionButton(R.id.setup_grant, getString(R.string.setup_grant),
+                    false, this::requestRunCommandPermission);
+            addAction(page.column, grant);
+        }
+        if (report != null && !report.isTermuxInstalled()) {
+            Button getTermux = actionButton(R.id.setup_install_termux,
+                    getString(R.string.setup_install_termux), false, this::openTermuxPage);
+            addAction(page.column, getTermux);
+        }
+
+        setContentView(page.root);
+    }
+
+    private void buildConsent(SetupFlow.Snapshot snapshot) {
+        Page page = createPage(true);
+        addAppHeader(page.column, false);
+        Consent consent = snapshot.consent();
+        if (consent == null) {
+            addBody(page.column, getString(R.string.setup_recipe_invalid));
+            setContentView(page.root);
+            return;
+        }
+
+        TextView title = text(consent.title(), 22, theme.text(), true);
+        title.setId(R.id.setup_title);
+        page.column.addView(title);
+        if (!isBlank(consent.size())) {
+            addBody(page.column, getString(R.string.setup_consent_size, consent.size()));
+        }
+
+        if (!consent.sources().isEmpty()) {
+            addSectionTitle(page.column, getString(R.string.setup_consent_sources));
+            for (String source : consent.sources()) {
+                addBullet(page.column, source);
+            }
+        }
+
+        addSectionTitle(page.column, getString(R.string.setup_consent_command));
+        TextView command = mono(consent.commandPreview());
+        command.setId(R.id.setup_consent_command);
+        page.column.addView(command);
+
+        if (snapshot.message() != null && !snapshot.message().trim().isEmpty()) {
+            page.column.addView(messageCard(snapshot.message()));
+        }
+        Button start = actionButton(R.id.setup_primary, getString(R.string.setup_start),
+                true, flow::confirmInstall);
+        start.setEnabled(snapshot.canRunCommands());
+        addAction(page.column, start);
+        Button cancel = actionButton(R.id.setup_secondary, getString(R.string.setup_cancel),
+                false, flow::cancelConsent);
+        addAction(page.column, cancel);
+        setContentView(page.root);
+    }
+
+    private void buildRun(SetupFlow.Snapshot snapshot) {
+        Command command = snapshot.runningCommand();
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(theme.background());
+        root.setFitsSystemWindows(true);
+        root.setId(R.id.setup_root);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setPadding(dp(20), dp(20), dp(20), dp(8));
+        addAppHeader(header, false);
+        String label = command == null ? getString(R.string.setup_result) : command.label();
+        TextView title = text(label, 20, theme.text(), true);
+        title.setId(R.id.setup_title);
+        header.addView(title);
+        addMuted(header, command != null && command.interactive()
+                ? getString(R.string.setup_running_interactive)
+                : getString(R.string.setup_running));
+        root.addView(header);
+
+        TerminalView view = new TerminalView(this);
+        view.setId(R.id.setup_terminal);
+        view.setReadOnly(command == null || !command.interactive());
+        view.setHistoryLimit(3000);
+        if (command != null && command.interactive()) {
+            view.setListener(line -> flow.writeInput(line + "\r"));
+            view.setRawInput(text -> flow.writeInput(text));
+            view.setReplySink(bytes -> flow.writeInput(bytes));
+            view.setSizeListener((columns, rows) -> flow.resize(columns, rows));
+        }
+        LinearLayout.LayoutParams terminalParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
+        terminalParams.setMargins(dp(12), 0, dp(12), 0);
+        root.addView(view, terminalParams);
+        terminal = view;
+        if (output.length() > 0) {
+            view.feed(output.toString());
+        }
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.VERTICAL);
+        actions.setPadding(dp(20), dp(8), dp(20), dp(20));
+        Button stop = actionButton(R.id.setup_secondary,
+                getString(R.string.setup_stop_listening), false, flow::abandonRun);
+        addAction(actions, stop);
+        root.addView(actions);
+        setContentView(root);
+    }
+
+    private void buildResult(SetupFlow.Snapshot snapshot) {
+        Page page = createPage(true);
+        addAppHeader(page.column, false);
+        Command last = snapshot.lastCommand();
+        String title = last == null ? getString(R.string.setup_result) : last.label();
+        TextView heading = text(title, 22, theme.text(), true);
+        heading.setId(R.id.setup_title);
+        page.column.addView(heading);
+
+        CommandResult result = snapshot.lastResult();
+        if (last != null && last.purpose() == Command.Purpose.CHECK
+                && snapshot.status() != null) {
+            LinearLayout status = card();
+            status.setId(R.id.setup_status);
+            addSectionTitle(status, getString(R.string.setup_agent_status));
+            addStatusBody(status, snapshot.status());
+            page.column.addView(status);
+        }
+
+        if (result != null) {
+            LinearLayout summary = card();
+            addSectionTitle(summary, getString(R.string.setup_result));
+            String verdictText = result.success()
+                    ? getString(R.string.setup_success)
+                    : result.error() != null
+                            ? getString(R.string.setup_status_error, result.error())
+                            : getString(R.string.setup_failure);
+            TextView verdict = text(verdictText, 15,
+                    result.success() ? theme.ok() : theme.error(), true);
+            summary.addView(verdict);
+            if (result.exitCode() >= 0) {
+                addMuted(summary, getString(R.string.setup_exit, result.exitCode()));
+            }
+            page.column.addView(summary);
+
+            String capturedOutput = resultOutput(result);
+            if (isBlank(capturedOutput)) {
+                capturedOutput = getString(R.string.setup_no_output);
+            }
+            final String outputText = capturedOutput;
+            LinearLayout outputCard = card();
+            addSectionTitle(outputCard, getString(R.string.setup_output));
+            TerminalView view = new TerminalView(this);
+            view.setId(R.id.setup_terminal);
+            view.setReadOnly(true);
+            view.setHistoryLimit(3000);
+            view.feed(outputText);
+            LinearLayout.LayoutParams outputParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(240));
+            outputCard.addView(view, outputParams);
+            page.column.addView(outputCard);
+            terminal = view;
+
+            Button copy = actionButton(0, getString(R.string.setup_copy_output), false,
+                    () -> copyToClipboard(outputText));
+            addAction(page.column, copy);
+        }
+
+        if (snapshot.message() != null && !snapshot.message().trim().isEmpty()
+                && (result == null || result.error() == null)) {
+            page.column.addView(messageCard(snapshot.message()));
+        }
+
+        Button done = actionButton(R.id.setup_primary, getString(R.string.setup_done),
+                true, flow::dismissResult);
+        addAction(page.column, done);
+
+        if (last != null && (last.purpose() == Command.Purpose.INSTALL
+                || last.purpose() == Command.Purpose.CHECK)) {
+            Button again = actionButton(R.id.setup_check,
+                    getString(last.purpose() == Command.Purpose.CHECK
+                            ? R.string.setup_check_again : R.string.setup_check_status),
+                    false, flow::check);
+            again.setEnabled(snapshot.canRunCommands());
+            addAction(page.column, again);
+        }
+
+        setContentView(page.root);
+    }
+
+    private void buildUninstall(SetupFlow.Snapshot snapshot) {
+        Page page = createPage(true);
+        addAppHeader(page.column, false);
+        TextView title = text(getString(R.string.setup_uninstall_title, agent.displayName()),
+                22, theme.text(), true);
+        title.setId(R.id.setup_title);
+        page.column.addView(title);
+        addBody(page.column, getString(R.string.setup_uninstall_intro));
+
+        RadioGroup group = new RadioGroup(this);
+        group.setId(R.id.setup_uninstall_options);
+        group.setOrientation(RadioGroup.VERTICAL);
+        for (UninstallOption option : snapshot.uninstallOptions()) {
+            RadioButton choice = new RadioButton(this);
+            choice.setId(View.generateViewId());
+            choice.setTag(option.id());
+            choice.setText(option.label());
+            choice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            choice.setTextColor(theme.text());
+            choice.setPadding(0, dp(8), 0, dp(2));
+            choice.setChecked(option.id().equals(snapshot.selectedUninstallId()));
+            group.addView(choice);
+
+            TextView detail = text(option.description(), 13, theme.muted(), false);
+            detail.setPadding(dp(32), 0, 0, dp(option.destructive() ? 2 : 12));
+            group.addView(detail);
+            if (option.destructive()) {
+                TextView warning = text(getString(R.string.setup_destructive), 13,
+                        theme.error(), true);
+                warning.setPadding(dp(32), 0, 0, dp(12));
+                group.addView(warning);
+            }
+        }
+        group.setOnCheckedChangeListener((ignored, checkedId) -> {
+            View checked = group.findViewById(checkedId);
+            if (checked != null && checked.getTag() instanceof String) {
+                String option = (String) checked.getTag();
+                group.post(() -> flow.selectUninstall(option));
+            }
+        });
+        page.column.addView(group);
+
+        UninstallOption selected = snapshot.selectedUninstallOption();
+        LinearLayout preview = card();
+        addSectionTitle(preview, getString(R.string.setup_consent_command));
+        addMonoBlock(preview, selected == null
+                ? getString(R.string.setup_uninstall_none) : selected.command());
+        page.column.addView(preview);
+
+        Button confirm = actionButton(R.id.setup_primary,
+                getString(R.string.setup_uninstall_confirm), true, flow::confirmUninstall);
+        confirm.setEnabled(selected != null && snapshot.canRunCommands());
+        addAction(page.column, confirm);
+        Button cancel = actionButton(R.id.setup_secondary, getString(R.string.setup_cancel),
+                false, flow::cancelUninstall);
+        addAction(page.column, cancel);
+        setContentView(page.root);
+    }
+
+    private void buildMessage(String message) {
+        Page page = createPage(true);
+        addAppHeader(page.column, false);
+        addBody(page.column, message);
+        setContentView(page.root);
+    }
+
+    private void showRecipeError(RuntimeException invalid) {
+        Page page = createPage(true);
+        TextView title = text(getString(R.string.setup_recipe_invalid), 20, theme.error(), true);
+        title.setId(R.id.setup_title);
+        page.column.addView(title);
+        StringBuilder details = new StringBuilder();
+        if (invalid instanceof SetupValidationException) {
+            for (String violation : ((SetupValidationException) invalid).violations()) {
+                if (details.length() > 0) {
+                    details.append('\n');
+                }
+                details.append("• ").append(violation);
+            }
+        } else {
+            details.append(invalid.getMessage() == null
+                    ? invalid.getClass().getSimpleName() : invalid.getMessage());
+        }
+        addBody(page.column, details.toString());
+        setContentView(page.root);
+    }
+
+    // --- pieces ---------------------------------------------------------------
+
+    private Page createPage(boolean scrollable) {
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setPadding(dp(20), dp(20), dp(20), dp(24));
+        column.setBackgroundColor(theme.background());
+        if (!scrollable) {
+            column.setFitsSystemWindows(true);
+            column.setId(R.id.setup_root);
+            return new Page(column, column);
+        }
+        ScrollView scroll = new ScrollView(this);
+        scroll.setId(R.id.setup_root);
+        scroll.setBackgroundColor(theme.background());
+        scroll.setFillViewport(true);
+        scroll.setFitsSystemWindows(true);
+        scroll.addView(column, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT));
+        return new Page(scroll, column);
+    }
+
+    private void addAppHeader(LinearLayout column, boolean markTitle) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        ImageView icon = new ImageView(this);
+        try {
+            ApplicationInfo info = getPackageManager().getApplicationInfo(getPackageName(), 0);
+            icon.setImageDrawable(info.loadIcon(getPackageManager()));
+            icon.setContentDescription(info.loadLabel(getPackageManager()));
+        } catch (PackageManager.NameNotFoundException missing) {
+            icon.setVisibility(View.GONE);
+        }
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(44), dp(44));
+        iconParams.setMargins(0, 0, dp(12), 0);
+        row.addView(icon, iconParams);
+
+        LinearLayout names = new LinearLayout(this);
+        names.setOrientation(LinearLayout.VERTICAL);
+        TextView app = text(appLabel(), 12, theme.muted(), false);
+        names.addView(app);
+        TextView name = text(agent.displayName(), 24, theme.text(), true);
+        if (markTitle) {
+            name.setId(R.id.setup_title);
+        }
+        names.addView(name);
+        row.addView(names, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        rowParams.bottomMargin = dp(16);
+        column.addView(row, rowParams);
+    }
+
+    private String appLabel() {
+        try {
+            ApplicationInfo info = getPackageManager().getApplicationInfo(getPackageName(), 0);
+            CharSequence label = info.loadLabel(getPackageManager());
+            return label == null || label.length() == 0
+                    ? getString(R.string.setup_app_fallback) : label.toString();
+        } catch (PackageManager.NameNotFoundException missing) {
+            return getString(R.string.setup_app_fallback);
+        }
+    }
+
+    private void addCheckRow(LinearLayout parent, TermuxPreflight.Result result) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.TOP);
+        TextView name = text(checkLabel(result.check()), 14, theme.text(), false);
+        row.addView(name, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView state = text(stateLabel(result.state()), 13, stateColor(result.state()), true);
+        state.setGravity(Gravity.END);
+        row.addView(state);
+        parent.addView(row);
+        if (result.state() != TermuxPreflight.State.OK) {
+            if (!isBlank(result.detail())) {
+                addMuted(parent, result.detail());
+            }
+            if (!isBlank(result.remediation())) {
+                addMuted(parent, result.remediation());
+            }
+        }
+    }
+
+    private String checkLabel(TermuxPreflight.Check check) {
+        switch (check) {
+            case TERMUX_INSTALLED:
+                return getString(R.string.setup_check_termux);
+            case RUN_COMMAND_PERMISSION:
+                return getString(R.string.setup_check_permission);
+            case ALLOW_EXTERNAL_APPS:
+                return getString(R.string.setup_check_external);
+            default:
+                return check.name();
+        }
+    }
+
+    private String stateLabel(TermuxPreflight.State state) {
+        switch (state) {
+            case OK:
+                return getString(R.string.setup_state_ok);
+            case MISSING:
+                return getString(R.string.setup_state_missing);
+            case UNKNOWN:
+            default:
+                return getString(R.string.setup_state_unknown);
+        }
+    }
+
+    private int stateColor(TermuxPreflight.State state) {
+        switch (state) {
+            case OK:
+                return theme.ok();
+            case MISSING:
+                return theme.error();
+            case UNKNOWN:
+            default:
+                return theme.warning();
+        }
+    }
+
+    private void addStatusBody(LinearLayout parent, SetupStatus status) {
+        if (status == null) {
+            addMuted(parent, getString(R.string.setup_status_not_checked));
+            return;
+        }
+        TextView state = text(getString(status.installed()
+                ? R.string.setup_status_installed : R.string.setup_status_not_installed),
+                15, status.installed() ? theme.ok() : theme.error(), true);
+        parent.addView(state);
+        if (!isBlank(status.version())) {
+            addMuted(parent, getString(R.string.setup_status_version, status.version()));
+        }
+        if (!isBlank(status.packageState())) {
+            addMuted(parent, getString(R.string.setup_status_package, status.packageState()));
+        }
+        if (!isBlank(status.runtimeState())) {
+            addMuted(parent, getString(R.string.setup_status_runtime, status.runtimeState()));
+        }
+        if (!isBlank(status.lastError())) {
+            addMuted(parent, getString(R.string.setup_status_error, status.lastError()));
+        }
+    }
+
+    private String resultOutput(CommandResult result) {
+        if (result == null) {
+            return "";
+        }
+        // The result bundle is the authoritative, complete output. The live
+        // buffer is a fallback only: older Termux versions or a recreated
+        // activity can leave it empty even though the command produced output.
+        String bundle = result.output();
+        if (!bundle.isEmpty()) {
+            return bundle;
+        }
+        return result.streamed() ? output.toString() : "";
+    }
+
+    private void copyToClipboard(String text) {
+        ClipboardManager clipboard =
+                (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText(
+                    getString(R.string.setup_result), text));
+            Toast.makeText(this, R.string.setup_copied, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void requestRunCommandPermission() {
+        requestPermissions(new String[] {TermuxContract.PERMISSION_RUN_COMMAND},
+                REQUEST_RUN_COMMAND);
+    }
+
+    private void openTermuxPage() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(TERMUX_FDROID)));
+        } catch (ActivityNotFoundException noBrowser) {
+            Toast.makeText(this, TERMUX_FDROID, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private boolean diagnosticsAvailable() {
+        Set<Capability> capabilities = agent == null ? null : agent.capabilities();
+        return capabilities != null && capabilities.contains(Capability.DIAGNOSTICS);
+    }
+
+    private void showDiagnostics(SetupFlow.Snapshot snapshot) {
+        StringBuilder text = new StringBuilder();
+        text.append(getString(R.string.setup_diagnostics_agent, agent.id(),
+                agent.displayName())).append("\n\n");
+        text.append(getString(R.string.setup_diagnostics_capabilities,
+                capabilitiesText(agent.capabilities()))).append("\n\n");
+
+        text.append(getString(R.string.setup_diagnostics_preflight)).append('\n');
+        if (snapshot.preflight() == null) {
+            text.append(getString(R.string.setup_diagnostics_none)).append('\n');
+        } else {
+            for (TermuxPreflight.Result result : snapshot.preflight().results()) {
+                text.append(result.check()).append('=').append(result.state())
+                        .append(' ').append(result.detail()).append('\n');
+                if (!isBlank(result.remediation())) {
+                    text.append("  ").append(result.remediation()).append('\n');
+                }
+            }
+        }
+        text.append('\n').append(getString(R.string.setup_diagnostics_status)).append('\n');
+        SetupStatus status = snapshot.status();
+        if (status == null) {
+            text.append(getString(R.string.setup_diagnostics_none)).append('\n');
+        } else {
+            text.append("SETUP_INSTALLED=").append(status.installed()).append('\n')
+                    .append("SETUP_VERSION=").append(nullToEmpty(status.version())).append('\n')
+                    .append("SETUP_PACKAGE=").append(nullToEmpty(status.packageState()))
+                    .append('\n')
+                    .append("SETUP_RUNTIME=").append(nullToEmpty(status.runtimeState()))
+                    .append('\n')
+                    .append("SETUP_ERROR=").append(nullToEmpty(status.lastError()))
+                    .append('\n')
+                    .append(status.rawOutput());
+        }
+        text.append('\n').append(getString(R.string.setup_diagnostics_last)).append('\n');
+        Command last = snapshot.lastCommand();
+        if (last == null) {
+            text.append(getString(R.string.setup_diagnostics_none)).append('\n');
+        } else {
+            text.append("purpose=").append(last.purpose()).append('\n')
+                    .append("label=").append(last.label()).append('\n')
+                    .append("interactive=").append(last.interactive()).append('\n');
+        }
+        CommandResult result = snapshot.lastResult();
+        if (result != null) {
+            text.append("exit=").append(result.exitCode()).append('\n')
+                    .append("success=").append(result.success()).append('\n')
+                    .append("error=").append(nullToEmpty(result.error())).append('\n')
+                    .append(result.output());
+        }
+
+        TextView view = new TextView(this);
+        view.setText(text.toString());
+        view.setTypeface(Typeface.MONOSPACE);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        view.setTextColor(theme.text());
+        view.setTextIsSelectable(true);
+        view.setPadding(dp(16), dp(12), dp(16), dp(12));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(view);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.setup_diagnostics_title)
+                .setView(scroll)
+                .setPositiveButton(R.string.setup_diagnostics_close, null)
+                .show();
+    }
+
+    private String capabilitiesText(Set<Capability> capabilities) {
+        if (capabilities == null || capabilities.isEmpty()) {
+            return getString(R.string.setup_diagnostics_none);
+        }
+        StringBuilder text = new StringBuilder();
+        for (Capability capability : capabilities) {
+            if (capability == null) {
+                continue;
+            }
+            if (text.length() > 0) {
+                text.append(", ");
+            }
+            text.append(capability.name());
+        }
+        return text.length() == 0 ? getString(R.string.setup_diagnostics_none) : text.toString();
+    }
+
+    private LinearLayout card() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(14), dp(16), dp(16));
+        card.setBackground(shape(theme.surface(), theme.border(), dp(14)));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(12);
+        card.setLayoutParams(params);
+        return card;
+    }
+
+    private LinearLayout messageCard(String message) {
+        LinearLayout card = card();
+        TextView view = text(message, 14, theme.error(), false);
+        card.addView(view);
+        return card;
+    }
+
+    private void addSectionTitle(LinearLayout parent, String title) {
+        TextView view = text(title, 14, theme.muted(), true);
+        view.setAllCaps(true);
+        view.setPadding(0, 0, 0, dp(8));
+        parent.addView(view);
+    }
+
+    private void addBody(LinearLayout parent, String body) {
+        TextView view = text(body, 15, theme.muted(), false);
+        view.setPadding(0, dp(2), 0, dp(14));
+        parent.addView(view);
+    }
+
+    private void addMuted(LinearLayout parent, String text) {
+        TextView view = text(text, 13, theme.muted(), false);
+        view.setPadding(0, dp(4), 0, 0);
+        parent.addView(view);
+    }
+
+    private void addBullet(LinearLayout parent, String text) {
+        TextView view = text("• " + text, 14, theme.muted(), false);
+        view.setPadding(0, dp(2), 0, dp(2));
+        parent.addView(view);
+    }
+
+    private void addMonoBlock(LinearLayout parent, String text) {
+        TextView view = mono(text);
+        parent.addView(view);
+    }
+
+    private TextView mono(String value) {
+        TextView view = new TextView(this);
+        view.setText(value == null ? "" : value);
+        view.setTypeface(Typeface.MONOSPACE);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        view.setTextColor(theme.text());
+        view.setTextIsSelectable(true);
+        view.setPadding(dp(12), dp(10), dp(12), dp(10));
+        view.setBackground(shape(theme.background(), theme.border(), dp(10)));
+        view.setLineSpacing(0f, 1.15f);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(4);
+        params.bottomMargin = dp(8);
+        view.setLayoutParams(params);
+        return view;
+    }
+
+    private TextView text(String value, float sizeSp, int color, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(value == null ? "" : value);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+        view.setTextColor(color);
+        if (bold) {
+            view.setTypeface(Typeface.DEFAULT_BOLD);
+        }
+        view.setLineSpacing(0f, 1.12f);
+        return view;
+    }
+
+    private Button actionButton(int id, String label, boolean primary, Runnable action) {
+        Button button = new Button(this);
+        if (id != 0) {
+            button.setId(id);
+        }
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        button.setTextColor(primary ? theme.onAccent() : theme.text());
+        button.setBackground(shape(primary ? theme.accent() : theme.surface(),
+                primary ? theme.accent() : theme.border(), dp(12)));
+        button.setGravity(Gravity.CENTER);
+        button.setMinHeight(dp(48));
+        button.setMinimumHeight(dp(48));
+        button.setPadding(dp(16), dp(10), dp(16), dp(10));
+        button.setOnClickListener(v -> action.run());
+        return button;
+    }
+
+    private void addAction(LinearLayout parent, Button button) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(8);
+        parent.addView(button, params);
+    }
+
+    private GradientDrawable shape(int fill, int stroke, int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(fill);
+        shape.setCornerRadius(radius);
+        if (Color.alpha(stroke) != 0) {
+            shape.setStroke(Math.max(1, dp(1)), stroke);
+        }
+        return shape;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
+    }
+
+    private static final class Page {
+        final View root;
+        final LinearLayout column;
+
+        Page(View root, LinearLayout column) {
+            this.root = root;
+            this.column = column;
+        }
+    }
+
+    private static final class Retained {
+        final SetupFlow flow;
+        final SetupAgent agent;
+        final StringBuilder output;
+
+        Retained(SetupFlow flow, SetupAgent agent, StringBuilder output) {
+            this.flow = flow;
+            this.agent = agent;
+            this.output = output;
+        }
+    }
+}

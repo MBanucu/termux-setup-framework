@@ -1,5 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The library's own manifest: nothing to merge, no permissions, no services.
-     A consuming app supplies the Termux RUN_COMMAND permission and its own
-     Activities; the framework only defines the agent-agnostic contract. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<!--
+  The library's own manifest.
+
+  It requests no permissions, starts no service and schedules no work. The
+  Termux RUN_COMMAND permission arrives with the pinned termux-run-command
+  dependency; the framework itself never asks for INTERNET.
+
+  The result service that termux-run-command declares is removed here because
+  the screen transport receives Termux's answer through a runtime receiver that
+  exists only while a command runs. The merged app therefore has no framework
+  service. A host that wants the dependency's service can declare it in its app
+  manifest, which has higher merger priority.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Without this, Android 11+ hides Termux from PackageManager and the
+         preflight would tell the user Termux is not installed. -->
+    <queries>
+        <package android:name="com.termux" />
+    </queries>
+
+    <application>
+        <service
+            android:name="io.github.mbanucu.termux.TermuxResultService"
+            tools:node="remove"
+            tools:selector="io.github.mbanucu.termux" />
+    </application>
+</manifest>
