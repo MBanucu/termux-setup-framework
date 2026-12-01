@@ -8,6 +8,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -40,7 +41,7 @@ public final class LibrarySourcePolicyTest {
                         && !name.endsWith(".pro")) {
                     continue;
                 }
-                String content = Files.readString(file).toLowerCase(Locale.ROOT);
+                String content = read(file).toLowerCase(Locale.ROOT);
                 for (String forbidden : FORBIDDEN_TERMS) {
                     assertFalse("agent-specific term in " + file,
                             content.contains(forbidden));
@@ -53,12 +54,21 @@ public final class LibrarySourcePolicyTest {
     public void libraryManifestRequestsNoInternetPermission() throws IOException {
         Path manifest = projectRoot().resolve("src/main/AndroidManifest.xml");
         assertTrue("missing " + manifest, Files.isRegularFile(manifest));
-        String content = Files.readString(manifest);
+        String content = read(manifest);
         assertFalse("the framework must not request INTERNET",
                 content.contains("android.permission.INTERNET"));
     }
 
     private static Path projectRoot() {
         return Path.of(System.getProperty("user.dir"));
+    }
+
+    /**
+     * The unit-test compile classpath is an Android API 35 android.jar, whose
+     * {@code Files} predates {@code readString}. Read the bytes explicitly so
+     * the test compiles against that classpath as well as a desktop JDK.
+     */
+    private static String read(Path file) throws IOException {
+        return new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
     }
 }
