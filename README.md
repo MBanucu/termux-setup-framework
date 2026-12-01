@@ -4,9 +4,10 @@ Shared, agent-agnostic setup contract for Android apps that install a CLI agent
 inside Termux.
 
 The library owns the parts every setup app needs to agree on: the recipe
-interface, the consent disclosure, the uninstall choices, the capability flags
-and the common check result. It does not own an agent name, an agent command, a
-screen or a Termux transport. Those belong in the consuming app.
+interface, the consent disclosure, the uninstall choices, the capability flags,
+the common check result, the Termux readiness check and the setup state
+machine. It does not own an agent name, an agent command, a branded screen or
+the Termux transport itself. Those belong in the consuming app.
 
 [![ci](https://github.com/MBanucu/termux-setup-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/MBanucu/termux-setup-framework/actions/workflows/ci.yml)
 
@@ -61,6 +62,11 @@ public interface SetupAgent {
 | `UninstallOption` | Id, label, description, exact command and whether it destroys user data. |
 | `Capability` | `OPEN_AGENT`, `PURGE`, `DIAGNOSTICS`, `ADB_COMMAND`. The flow shows an action only when the recipe declares its capability. |
 | `SetupStatus` | Installed flag, version, package/repository state, runtime state, last error, raw output and check time. |
+| `TermuxPreflight` | Typed readiness report: Termux installed, RUN_COMMAND permission and whether `allow-external-apps` is known to be enabled. Probes are injectable. |
+| `AndroidTermuxProbes` | The Android probes: `PackageManager` visibility and the RUN_COMMAND permission. It never guesses `allow-external-apps`. |
+| `SetupFlow` | The `IDLE → HOME → CONSENT → RUNNING → RESULT` state machine, with uninstall choices, refusals and capability gating. Pure Java. |
+| `Command`, `CommandResult` | One command with its purpose, and the exit code, streams, transport error and summary of its run. |
+| `CommandTransport` | The one interface the flow uses to send a command and receive live output. The screen layer supplies the Termux implementation; tests supply a fake. |
 
 The flow is capability-driven and has no agent-specific branches:
 
@@ -165,6 +171,8 @@ every violation in one pass. A recipe is invalid when:
 - `OPEN_AGENT` is declared but the open command is missing or blank; the open
   command may be empty when the capability is absent;
 - the consent is missing, has no title, or has no command preview;
+- the consent preview differs from `installCommand()`, so the command shown is
+  not the command that would run;
 - an uninstall option has no id, no label or no command;
 - two uninstall options share an id;
 - a destructive uninstall option is offered without `PURGE`;
@@ -174,6 +182,94 @@ every violation in one pass. A recipe is invalid when:
 The same rules are covered by JVM tests, so an invalid recipe fails CI before it
 can reach a device. `LibrarySourcePolicyTest` additionally fails the build if
 `src/main` gains an agent-specific name or an INTERNET permission.
+
+### Preflight
+
+The first screen asks the same three questions in every app:
+
+```java
+TermuxPreflight.Report report =
+        new TermuxPreflight(new AndroidTermuxProbes(context)).check();
+```
+
+| check | outcomes | meaning |
+|---|---|---|
+| `TERMUX_INSTALLED` | `OK`, `MISSING` | Whether `com.termux` is visible through `PackageManager`. Missing is a hard stop. |
+| `RUN_COMMAND_PERMISSION` | `OK`, `MISSING`, `UNKNOWN` | Whether this app holds `com.termux.permission.RUN_COMMAND`. Missing is a hard stop; unknown is used when Termux is absent or the probe fails. |
+| `ALLOW_EXTERNAL_APPS` | `OK`, `MISSING`, `UNKNOWN` | Whether Termux's private `allow-external-apps` setting is known to be enabled. |
+
+`ALLOW_EXTERNAL_APPS` is `UNKNOWN` by default and **unknown does not block the
+first command**. Termux stores the setting in its private home, which no other
+app can read. A host may report `ALLOWED` or `NOT_ALLOWED` only when it has a
+trustworthy source; `AndroidTermuxProbes` deliberately reports neither. The first
+command is the honest test, and a refusal is explained with the exact line to
+run inside Termux:
+
+```text
+echo 'allow-external-apps=true' >> ~/.termux/termux.properties && termux-reload-settings
+```
+
+A report that says `NOT_ALLOWED` is a hard stop because the command will be
+refused. `Report.canRunCommands()` is true only when Termux is installed, the
+permission is held and the setting is not known to be disabled.
+`Report.problems()` and `Report.blockingSummary()` feed the status card.
+
+Every probe is an interface, so JVM tests exercise all combinations. A probe that
+throws becomes `MISSING` or `UNKNOWN` with the exception text instead of
+crashing the screen.
+
+### Setup flow
+
+`SetupFlow` is the screen logic without Android:
+
+```java
+SetupFlow flow = new SetupFlow(agent, preflight, transport);
+flow.addListener(listener);
+flow.start();
+```
+
+The constructor runs `SetupAgentValidator` before anything else, so an invalid
+recipe fails before the first screen. The stages are:
+
+```text
+IDLE -> HOME -> CONSENT -> RUNNING -> RESULT
+          |                   ^
+          +-> UNINSTALL_CHOICE-+
+          +-> CHECK / OPEN ----+
+```
+
+- `start()` runs the preflight and shows `HOME`. `refreshPreflight()` re-runs it
+  after the user installs Termux or grants the permission.
+- `requestInstall()` shows the consent; `confirmInstall()` sends the install
+  command only after the preview matched the exact command. `cancelConsent()`
+  sends nothing.
+- `check()` sends the read-only status command. Its output is parsed by
+  `SetupStatusParser` and stored in the snapshot; a failed command also becomes
+  the status error and the result message.
+- `open()` is available only when the recipe declares `Capability.OPEN_AGENT`
+  and has a non-blank command. An open command is interactive: `writeInput()`
+  forwards text to it. `writeInput()` is refused for install, check and uninstall
+  commands.
+- `requestUninstall()` offers only the options the recipe declared. The default
+  selection is the first non-destructive option; a recipe with only destructive
+  choices preselects nothing, so the user must pick one. `confirmUninstall()`
+  re-checks `Capability.PURGE` before sending a destructive command.
+- `dismissResult()` returns `HOME`. `abandonRun()` stops listening and says the
+  command may still be running in Termux; it never claims to have killed
+  anything it cannot reach.
+
+Every action method returns `false` when the action is not available and puts a
+short reason in `Snapshot.message()`. Screens bind to `Snapshot` rather than
+reading mutable fields. `Listener.onStateChanged()` is called after every
+transition and `Listener.onCommandOutput()` with live output. Transport callbacks
+may arrive on a background thread, so a listener that touches views must post to
+the main thread.
+
+`CommandTransport` is the only dependency on Termux. Its `send()` returns a
+handle with optional `write()`, `resize()` and `close()`; the final
+`CommandResult` carries the exit code, both output streams, a transport error
+and a one-line summary. The library never starts a service, schedules background
+work or posts a notification on its own.
 
 ### Synthetic test recipe
 
@@ -200,6 +296,12 @@ published and does not name a real product.
 │       ├── SetupStatusParser.java
 │       ├── SetupAgentValidator.java
 │       ├── SetupValidationException.java
+│       ├── TermuxPreflight.java
+│       ├── AndroidTermuxProbes.java
+│       ├── Command.java
+│       ├── CommandResult.java
+│       ├── CommandTransport.java
+│       ├── SetupFlow.java
 │       └── package-info.java
 ├── src/test/java/...                 JVM tests and the synthetic recipe
 └── .github/workflows/
@@ -224,7 +326,13 @@ No device, emulator, adb or Termux installation is needed.
 `ci.yml` runs the same commands on every push and pull request: wrapper
 validation, `test assembleRelease`, a Maven Local publication check for the AAR,
 POM, sources and javadoc, and a signed release-bundle smoke test with a throwaway
-key. It does not run on a phone.
+key. It does not run on a phone. The JVM tests cover the preflight combinations,
+invalid recipes, consent, capability gating, destructive uninstall gating, every
+dispatch path, status parsing and listener transitions.
+
+The screen layer and the Termux-backed command transport run on a hosted
+emulator in their own workflow, added with that layer. The contract module's CI
+does not install or launch anything on a device.
 
 ## Releasing
 
