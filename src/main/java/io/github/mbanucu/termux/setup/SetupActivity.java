@@ -204,7 +204,7 @@ public abstract class SetupActivity extends Activity {
                 }
                 output.append(chunk);
                 if (terminal != null) {
-                    terminal.feed(chunk);
+                    terminal.feed(TerminalText.forTerminal(chunk));
                 }
             });
         }
@@ -413,7 +413,7 @@ public abstract class SetupActivity extends Activity {
         root.addView(view, terminalParams);
         terminal = view;
         if (output.length() > 0) {
-            view.feed(output.toString());
+            view.feed(TerminalText.forTerminal(output.toString()));
         }
 
         LinearLayout actions = new LinearLayout(this);
@@ -472,7 +472,7 @@ public abstract class SetupActivity extends Activity {
             view.setId(R.id.setup_terminal);
             view.setReadOnly(true);
             view.setHistoryLimit(3000);
-            view.feed(outputText);
+            view.feed(TerminalText.forTerminal(outputText));
             LinearLayout.LayoutParams outputParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(240));
             outputCard.addView(view, outputParams);
