@@ -32,10 +32,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Temurin 21 runs Gradle; the AAR bytecode stays Java 17.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - uses: gradle/actions/setup-gradle@v6
 
