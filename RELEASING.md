@@ -2,10 +2,12 @@
 
 Releases go to [Maven Central](https://central.sonatype.com) through the Central
 Portal API, published by [`.github/workflows/release.yml`](.github/workflows/release.yml).
-The workflow is prepared, but **0.1.0 has not been tagged or published**.
+The workflow has published `0.1.0`; `0.2.0` is the current release. A version
+appears on Maven Central only after its tag's release run succeeds.
 
-The first release needs a one-time account setup and four repository secrets.
-None of it is in the repository.
+The one-time setup is already done for this repository. It is documented below
+for reference: it needs an account setup and four repository secrets, none of
+which is in the repository.
 
 ## One-time setup
 
@@ -77,19 +79,19 @@ working: set the secret.
 ## Publishing a version
 
 Central never allows a version to be replaced, so the version is taken from the
-tag. Once the secrets exist and the contract has passed CI:
+tag. Once the secrets exist and the release commit has passed CI:
 
 ```bash
-git tag 0.1.0
-git push origin 0.1.0
-gh release create 0.1.0 --title "0.1.0" --notes "First contract release."
+git tag 0.2.0
+git push origin 0.2.0
+gh release create 0.2.0 --title "0.2.0" --notes "Setup flow, reusable screens, Termux transport and Supervisor."
 ```
 
 Publishing the GitHub release starts the workflow. To retry a failed run without
 creating another tag:
 
 ```bash
-gh workflow run release.yml --ref 0.1.0 -f version=0.1.0
+gh workflow run release.yml --ref 0.2.0 -f version=0.2.0
 ```
 
 Run it from the tag, not from `main`: the workflow checks out that ref. A
@@ -111,7 +113,7 @@ export MAVEN_CENTRAL_USERNAME=…
 export MAVEN_CENTRAL_PASSWORD=…
 export SIGNING_KEY="$(cat private-key.asc)"
 export SIGNING_PASSWORD=…          # omit for a key without a passphrase
-./gradlew publishAggregationToCentralPortal -PVERSION_NAME=0.1.0
+./gradlew publishAggregationToCentralPortal -PVERSION_NAME=0.2.0
 ```
 
 `nmcpZipAggregation` builds the bundle without uploading it — useful for checking

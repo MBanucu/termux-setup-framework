@@ -19,7 +19,7 @@ the host supply those.
 |---|---|
 | group | `io.github.mbanucu` |
 | artifact | `termux-setup-framework` |
-| version | `0.1.0` |
+| version | `0.2.0` |
 | packaging | Android AAR, Java 17 |
 | minSdk / targetSdk | 24 / 35 |
 | license | GPL-3.0-or-later |
@@ -28,13 +28,13 @@ The apps depend on a **published** version:
 
 ```kotlin
 dependencies {
-    implementation("io.github.mbanucu:termux-setup-framework:0.1.0")
+    implementation("io.github.mbanucu:termux-setup-framework:0.2.0")
 }
 ```
 
-`0.1.0` is the contract-only release. The screens and the Termux transport
-described below are not in that artifact yet; they ship in the next framework
-release.
+`0.1.0` was the contract-only release. `0.2.0` is the current release and adds
+the setup flow, the reusable screens, the Termux transport and the on-demand
+`Supervisor` described below.
 
 They do not use the framework as a source project or a Gradle composite build.
 A framework change is released as a new version, and each app pins the version it
@@ -71,6 +71,7 @@ public interface SetupAgent {
 | `TermuxPreflight` | Typed readiness report: Termux installed, RUN_COMMAND permission and whether `allow-external-apps` is known to be enabled. Probes are injectable. |
 | `AndroidTermuxProbes` | The Android probes: `PackageManager` visibility and the RUN_COMMAND permission. It never guesses `allow-external-apps`. |
 | `SetupFlow` | The `IDLE → HOME → CONSENT → RUNNING → RESULT` state machine, with uninstall choices, refusals and capability gating. Pure Java. |
+| `Supervisor` | Blocking on-demand supervision check: runs the recipe's check command, parses the status and keeps the latest one in memory. The apps call it off the UI thread. |
 | `Command`, `CommandResult` | One command with its purpose, and the exit code, streams, transport error and summary of its run. |
 | `CommandTransport` | The one interface the flow uses to send a command and receive live output. `TermuxCommandTransport` is the Android implementation; tests supply a fake. |
 | `SetupActivity` | The reusable, unbranded screen host. A consuming app subclasses it and returns its recipe; the activity owns no agent name or command. |
@@ -390,6 +391,7 @@ Neither is published or names a real product.
 │       ├── CommandResult.java
 │       ├── CommandTransport.java
 │       ├── SetupFlow.java
+│       ├── Supervisor.java
 │       ├── SetupActivity.java
 │       ├── SetupTheme.java
 │       ├── TermuxCommandTransport.java
@@ -402,7 +404,7 @@ Neither is published or names a real product.
     └── workflows/
         ├── ci.yml                    wrapper check, AAR build, JVM tests, publishing smoke
         ├── emulator.yml              hosted x86_64 screen instrumentation (not required)
-        └── release.yml               prepared Central Portal publication (not run)
+        └── release.yml               Central Portal publication on a version tag
 ```
 
 The framework is intentionally one module. The apps stay separate so their
@@ -449,10 +451,10 @@ Portal. The tag is the version; a branch ref or a mismatched `workflow_dispatch`
 input is refused before anything is built. See [`RELEASING.md`](RELEASING.md) for
 the one-time namespace, token, PGP key and repository-secret setup.
 
-The publication is prepared. `0.1.0` is the contract-only release; the screens
-and the Termux transport on `main` are unreleased until the next version
-([#7](https://github.com/MBanucu/termux-setup-framework/issues/7)). Until then
-the apps pin `0.1.0` and keep their own copies of the generic screens.
+`0.1.0` was the contract-only release. `0.2.0` is the current release and adds
+the setup flow, the reusable screens, the Termux transport and `Supervisor`
+([#7](https://github.com/MBanucu/termux-setup-framework/issues/7)). The apps pin
+the published version they have tested.
 
 ## License
 
