@@ -40,6 +40,10 @@ import android.widget.Toast;
 import io.github.mbanucu.R;
 import io.github.mbanucu.terminal.TerminalView;
 import io.github.mbanucu.termux.TermuxContract;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -87,6 +91,8 @@ public abstract class SetupActivity extends Activity {
     private Dialog menuDialog;
     private FrameLayout homeContent;
     private TextView pageTitle;
+    // Re-read and normalized on every HOME render; never reused across renders.
+    private List<SetupHostAction> hostActionsForRender = Collections.emptyList();
 
     /**
      * The recipe this activity drives.
@@ -127,6 +133,27 @@ public abstract class SetupActivity extends Activity {
      */
     protected SetupTheme setupTheme() {
         return SetupTheme.from(this);
+    }
+
+    /**
+     * The app-specific shortcuts this host offers on the HOME stage.
+     *
+     * <p>The activity calls this on the UI thread each time a HOME page is
+     * rendered, and reads the list again on the next render. The returned order
+     * is preserved. A {@code null} return is treated as empty, {@code null}
+     * entries are skipped, and when two actions share an id the first one wins;
+     * ids are compared exactly. The list is copied, so a host may return a
+     * mutable list and change it between renders.
+     *
+     * <p>An action runs on the UI thread when the user taps it on Overview or in
+     * the hamburger menu. The host owns any activity start or other side effect,
+     * and must not retain the activity beyond its lifetime. This hook adds no
+     * permission and no dependency.
+     *
+     * @return the actions, or {@code null} for none
+     */
+    protected List<SetupHostAction> hostActions() {
+        return Collections.emptyList();
     }
 
     @Override
@@ -380,6 +407,7 @@ public abstract class SetupActivity extends Activity {
             buildHome(snapshot);
             return;
         }
+        hostActionsForRender = readHostActions();
         homeContent.removeAllViews();
 
         ScrollView scroll = new ScrollView(this);
@@ -461,6 +489,7 @@ public abstract class SetupActivity extends Activity {
         LinearLayout hostActions = new LinearLayout(this);
         hostActions.setId(R.id.setup_host_actions);
         hostActions.setOrientation(LinearLayout.VERTICAL);
+        addHostActionButtons(hostActions);
         column.addView(hostActions, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -469,6 +498,36 @@ public abstract class SetupActivity extends Activity {
                 getString(R.string.setup_setup_details), false,
                 () -> selectDestination(Destination.SETUP));
         addAction(column, details);
+    }
+
+    private List<SetupHostAction> readHostActions() {
+        List<SetupHostAction> declared = hostActions();
+        if (declared == null || declared.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<SetupHostAction> unique = new ArrayList<>();
+        Set<String> ids = new HashSet<>();
+        for (SetupHostAction action : declared) {
+            if (action == null || !ids.add(action.id())) {
+                continue;
+            }
+            unique.add(action);
+        }
+        return unique.isEmpty()
+                ? Collections.emptyList()
+                : Collections.unmodifiableList(unique);
+    }
+
+    private void addHostActionButtons(LinearLayout parent) {
+        for (SetupHostAction action : hostActionsForRender) {
+            Button button = actionButton(0, action.label(), false, action.action());
+            button.setContentDescription(hostActionContentDescription(action));
+            addAction(parent, button);
+        }
+    }
+
+    private static String hostActionContentDescription(SetupHostAction action) {
+        return action.description() == null ? action.label() : action.description();
     }
 
     private void buildSetupPage(LinearLayout column, SetupFlow.Snapshot snapshot) {
@@ -684,6 +743,9 @@ public abstract class SetupActivity extends Activity {
         }
         addMenuRow(content, Destination.HELP, R.id.setup_menu_help);
         addMenuRow(content, Destination.ABOUT, R.id.setup_menu_about);
+        if (!hostActionsForRender.isEmpty()) {
+            addHostActionMenuRows(content);
+        }
 
         String versionText = menuVersionText();
         LinearLayout footer = new LinearLayout(this);
@@ -753,6 +815,34 @@ public abstract class SetupActivity extends Activity {
         parent.addView(row, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    private void addHostActionMenuRows(LinearLayout parent) {
+        TextView heading = text(getString(R.string.setup_menu_app_actions), 14,
+                theme.muted(), true);
+        heading.setId(R.id.setup_menu_app_actions);
+        heading.setPadding(dp(20), dp(16), dp(20), dp(4));
+        parent.addView(heading);
+        for (SetupHostAction action : hostActionsForRender) {
+            TextView row = text(action.label(), 16, theme.text(), false);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinHeight(dp(48));
+            row.setMinimumHeight(dp(48));
+            row.setPadding(dp(20), 0, dp(20), 0);
+            row.setFocusable(true);
+            row.setClickable(true);
+            row.setContentDescription(hostActionContentDescription(action));
+            row.setOnClickListener(v -> {
+                Dialog open = menuDialog;
+                if (open != null) {
+                    open.dismiss();
+                }
+                action.action().run();
+            });
+            parent.addView(row, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
     }
 
     private ImageButton infoButton(int id, SetupHelp topic) {

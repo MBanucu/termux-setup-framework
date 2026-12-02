@@ -33,6 +33,8 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.matcher.BoundedMatcher;
@@ -216,9 +218,166 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_menu_tools)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_menu_about)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_menu_footer)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_menu_app_actions)).check(doesNotExist());
 
         pressBack();
         waitForGone(R.id.setup_menu_overview, READY_TIMEOUT_MS);
+    }
+
+    @Test
+    public void hostActionsAppearOnOverviewInDeclaredOrder() {
+        launch(SetupTestAgent.MINIMAL, null, SetupTestActivity.HOST_ACTIONS_SINGLE);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        onView(withText(SetupTestActivity.HOST_ACTION_LABEL)).perform(scrollTo())
+                .check(matches(allOf(isDisplayed(), withContentDescription(
+                        SetupTestActivity.HOST_ACTION_DESCRIPTION))));
+        onView(withText(SetupTestActivity.HOST_ACTION_SECONDARY_LABEL)).perform(scrollTo())
+                .check(matches(isDisplayed()));
+
+        String[] labels = new String[2];
+        int[] children = new int[1];
+        scenario.onActivity(activity -> {
+            LinearLayout actions = activity.findViewById(R.id.setup_host_actions);
+            children[0] = actions.getChildCount();
+            labels[0] = ((TextView) actions.getChildAt(0)).getText().toString();
+            labels[1] = ((TextView) actions.getChildAt(1)).getText().toString();
+        });
+        assertEquals(2, children[0]);
+        assertEquals(SetupTestActivity.HOST_ACTION_LABEL, labels[0]);
+        assertEquals(SetupTestActivity.HOST_ACTION_SECONDARY_LABEL, labels[1]);
+    }
+
+    @Test
+    public void hostActionTapOnOverviewRunsOnceOnMainThread() {
+        launch(SetupTestAgent.MINIMAL, null, SetupTestActivity.HOST_ACTIONS_SINGLE);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        onView(withText(SetupTestActivity.HOST_ACTION_LABEL))
+                .perform(scrollTo(), click());
+
+        int[] runs = new int[3];
+        scenario.onActivity(activity -> {
+            runs[0] = activity.hostActionRuns(SetupTestActivity.HOST_ACTION_ID);
+            runs[1] = activity.hostActionRuns(SetupTestActivity.HOST_ACTION_SECONDARY_ID);
+            runs[2] = activity.hostActionRanOffMainThread() ? 1 : 0;
+        });
+        assertEquals(1, runs[0]);
+        assertEquals(0, runs[1]);
+        assertEquals(0, runs[2]);
+    }
+
+    @Test
+    public void hostActionsAppearInMenuUnderAppActionsAndRunOnce() {
+        launch(SetupTestAgent.MINIMAL, null, SetupTestActivity.HOST_ACTIONS_SINGLE);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        openMenu();
+        waitForPresent(R.id.setup_menu_app_actions, READY_TIMEOUT_MS);
+
+        onView(withId(R.id.setup_menu_app_actions)).inRoot(isDialog())
+                .check(matches(allOf(isDisplayed(),
+                        withText(R.string.setup_menu_app_actions))));
+        onView(withText(SetupTestActivity.HOST_ACTION_LABEL)).inRoot(isDialog())
+                .check(matches(withContentDescription(
+                        SetupTestActivity.HOST_ACTION_DESCRIPTION)));
+        onView(withText(SetupTestActivity.HOST_ACTION_LABEL)).inRoot(isDialog())
+                .perform(click());
+        waitForGone(R.id.setup_menu_app_actions, READY_TIMEOUT_MS);
+
+        int[] runs = new int[3];
+        scenario.onActivity(activity -> {
+            runs[0] = activity.hostActionRuns(SetupTestActivity.HOST_ACTION_ID);
+            runs[1] = activity.hostActionRuns(SetupTestActivity.HOST_ACTION_SECONDARY_ID);
+            runs[2] = activity.hostActionRanOffMainThread() ? 1 : 0;
+        });
+        assertEquals(1, runs[0]);
+        assertEquals(0, runs[1]);
+        assertEquals(0, runs[2]);
+    }
+
+    @Test
+    public void hostActionsAreAbsentFromSetupToolsHelpAndAbout() {
+        launch(SetupTestAgent.FULL, null, SetupTestActivity.HOST_ACTIONS_SINGLE);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        onView(withText(SetupTestActivity.HOST_ACTION_LABEL)).perform(scrollTo())
+                .check(matches(isDisplayed()));
+
+        navigateTo(R.id.setup_menu_setup);
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+        onView(withText(SetupTestActivity.HOST_ACTION_LABEL)).check(doesNotExist());
+        onView(withText(SetupTestActivity.HOST_ACTION_SECONDARY_LABEL))
+                .check(doesNotExist());
+
+        navigateTo(R.id.setup_menu_tools);
+        waitForPresent(R.id.setup_diagnostics, READY_TIMEOUT_MS);
+        onView(withText(SetupTestActivity.HOST_ACTION_LABEL)).check(doesNotExist());
+
+        navigateTo(R.id.setup_menu_help);
+        waitForPresent(R.id.setup_help_group_before, READY_TIMEOUT_MS);
+        onView(withText(SetupTestActivity.HOST_ACTION_LABEL)).check(doesNotExist());
+
+        navigateTo(R.id.setup_menu_about);
+        waitForPresent(R.id.setup_about_app, READY_TIMEOUT_MS);
+        onView(withText(SetupTestActivity.HOST_ACTION_LABEL)).check(doesNotExist());
+    }
+
+    @Test
+    public void duplicateHostActionIdsKeepTheFirstAction() {
+        launch(SetupTestAgent.MINIMAL, null, SetupTestActivity.HOST_ACTIONS_DUPLICATE);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        onView(withText(SetupTestActivity.HOST_ACTION_FIRST_LABEL)).perform(scrollTo())
+                .check(matches(isDisplayed()));
+        onView(withText(SetupTestActivity.HOST_ACTION_SECOND_LABEL))
+                .check(doesNotExist());
+        onView(withText(SetupTestActivity.HOST_ACTION_FIRST_LABEL))
+                .perform(scrollTo(), click());
+
+        openMenu();
+        waitForPresent(R.id.setup_menu_app_actions, READY_TIMEOUT_MS);
+        onView(withText(SetupTestActivity.HOST_ACTION_FIRST_LABEL)).inRoot(isDialog())
+                .check(matches(isDisplayed()));
+        onView(withText(SetupTestActivity.HOST_ACTION_SECOND_LABEL)).inRoot(isDialog())
+                .check(doesNotExist());
+
+        int[] runs = new int[2];
+        scenario.onActivity(activity -> {
+            runs[0] = activity.hostActionRuns(SetupTestActivity.HOST_ACTION_FIRST_RUN);
+            runs[1] = activity.hostActionRuns(SetupTestActivity.HOST_ACTION_SECOND_RUN);
+        });
+        assertEquals(1, runs[0]);
+        assertEquals(0, runs[1]);
+    }
+
+    @Test
+    public void nullHostActionListIsTreatedAsEmpty() {
+        launch(SetupTestAgent.MINIMAL, null, SetupTestActivity.HOST_ACTIONS_NULL_LIST);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        onView(withText(SetupTestActivity.HOST_ACTION_LABEL)).check(doesNotExist());
+        openMenu();
+        waitForPresent(R.id.setup_menu_about, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_menu_app_actions)).check(doesNotExist());
+        onView(withId(R.id.setup_menu_about)).check(matches(isDisplayed()));
+    }
+
+    @Test
+    public void nullHostActionEntriesAreSkipped() {
+        launch(SetupTestAgent.MINIMAL, null, SetupTestActivity.HOST_ACTIONS_NULL_ENTRIES);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        onView(withText(SetupTestActivity.HOST_ACTION_NULL_ENTRY_LABEL))
+                .perform(scrollTo(), click());
+
+        int[] runs = new int[1];
+        scenario.onActivity(activity -> runs[0] = activity.hostActionRuns(
+                SetupTestActivity.HOST_ACTION_NULL_ENTRY_ID));
+        assertEquals(1, runs[0]);
+
+        openMenu();
+        waitForPresent(R.id.setup_menu_app_actions, READY_TIMEOUT_MS);
+        onView(withText(SetupTestActivity.HOST_ACTION_NULL_ENTRY_LABEL))
+                .inRoot(isDialog()).check(matches(isDisplayed()));
     }
 
     @Test
@@ -664,16 +823,23 @@ public final class SetupScreensTest {
     }
 
     private void launch(String recipe) {
-        launch(recipe, null);
+        launch(recipe, null, null);
     }
 
     private void launch(String recipe, String probes) {
+        launch(recipe, probes, null);
+    }
+
+    private void launch(String recipe, String probes, String hostActions) {
         this.recipe = recipe;
         Context context = InstrumentationRegistry.getInstrumentation().getContext();
         Intent intent = new Intent(context, SetupTestActivity.class);
         intent.putExtra(SetupTestActivity.EXTRA_RECIPE, recipe);
         if (probes != null) {
             intent.putExtra(SetupTestActivity.EXTRA_PROBES, probes);
+        }
+        if (hostActions != null) {
+            intent.putExtra(SetupTestActivity.EXTRA_HOST_ACTIONS, hostActions);
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         scenario = ActivityScenario.launch(intent);

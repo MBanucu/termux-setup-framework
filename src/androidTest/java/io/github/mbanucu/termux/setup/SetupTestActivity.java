@@ -5,6 +5,13 @@
 package io.github.mbanucu.termux.setup;
 
 import android.content.Intent;
+import android.os.Looper;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * The host activity the instrumentation suite launches.
@@ -17,13 +24,38 @@ import android.content.Intent;
  * in fake probes that report Termux as installed and RUN_COMMAND as missing, so
  * the suite can render the remediation state without revoking the test APK's
  * real grant.
+ *
+ * <p>An {@link #EXTRA_HOST_ACTIONS} value adds deterministic fake shortcuts so
+ * the suite can check the host-action hook without a second host activity.
  */
 public final class SetupTestActivity extends SetupActivity {
 
     static final String EXTRA_RECIPE = "setup_test_recipe";
     static final String EXTRA_PROBES = "setup_test_probes";
+    static final String EXTRA_HOST_ACTIONS = "setup_test_host_actions";
     static final String PROBES_MISSING_PERMISSION = "missing-permission";
     static final String PROBES_NO_TERMUX = "no-termux";
+    static final String HOST_ACTIONS_SINGLE = "single";
+    static final String HOST_ACTIONS_DUPLICATE = "duplicate";
+    static final String HOST_ACTIONS_NULL_ENTRIES = "null-entries";
+    static final String HOST_ACTIONS_NULL_LIST = "null-list";
+
+    static final String HOST_ACTION_ID = "host-primary";
+    static final String HOST_ACTION_LABEL = "Open host app";
+    static final String HOST_ACTION_DESCRIPTION = "Opens the host app";
+    static final String HOST_ACTION_SECONDARY_ID = "host-secondary";
+    static final String HOST_ACTION_SECONDARY_LABEL = "Open host tools";
+    static final String HOST_ACTION_SECONDARY_DESCRIPTION = "Opens the host tools";
+    static final String HOST_ACTION_DUPLICATE_ID = "host-duplicate";
+    static final String HOST_ACTION_FIRST_LABEL = "First host action";
+    static final String HOST_ACTION_SECOND_LABEL = "Second host action";
+    static final String HOST_ACTION_FIRST_RUN = "first";
+    static final String HOST_ACTION_SECOND_RUN = "second";
+    static final String HOST_ACTION_NULL_ENTRY_ID = "host-null-entry";
+    static final String HOST_ACTION_NULL_ENTRY_LABEL = "Open null-entry action";
+
+    private final Map<String, Integer> hostActionRunCounts = new HashMap<>();
+    private boolean hostActionOffMainThread;
 
     @Override
     protected SetupAgent agent() {
@@ -46,6 +78,60 @@ public final class SetupTestActivity extends SetupActivity {
             }
         }
         return super.probes();
+    }
+
+    @Override
+    protected List<SetupHostAction> hostActions() {
+        Intent intent = getIntent();
+        String mode = intent == null ? null : intent.getStringExtra(EXTRA_HOST_ACTIONS);
+        if (HOST_ACTIONS_NULL_LIST.equals(mode)) {
+            return null;
+        }
+        if (HOST_ACTIONS_SINGLE.equals(mode)) {
+            return Arrays.asList(
+                    SetupHostAction.of(HOST_ACTION_ID, HOST_ACTION_LABEL,
+                            HOST_ACTION_DESCRIPTION,
+                            () -> recordHostAction(HOST_ACTION_ID)),
+                    SetupHostAction.of(HOST_ACTION_SECONDARY_ID,
+                            HOST_ACTION_SECONDARY_LABEL,
+                            HOST_ACTION_SECONDARY_DESCRIPTION,
+                            () -> recordHostAction(HOST_ACTION_SECONDARY_ID)));
+        }
+        if (HOST_ACTIONS_DUPLICATE.equals(mode)) {
+            return Arrays.asList(
+                    SetupHostAction.of(HOST_ACTION_DUPLICATE_ID, HOST_ACTION_FIRST_LABEL,
+                            "First duplicate wins",
+                            () -> recordHostAction(HOST_ACTION_FIRST_RUN)),
+                    SetupHostAction.of(HOST_ACTION_DUPLICATE_ID, HOST_ACTION_SECOND_LABEL,
+                            "Second duplicate loses",
+                            () -> recordHostAction(HOST_ACTION_SECOND_RUN)));
+        }
+        if (HOST_ACTIONS_NULL_ENTRIES.equals(mode)) {
+            List<SetupHostAction> actions = new ArrayList<>();
+            actions.add(null);
+            actions.add(SetupHostAction.of(HOST_ACTION_NULL_ENTRY_ID,
+                    HOST_ACTION_NULL_ENTRY_LABEL,
+                    () -> recordHostAction(HOST_ACTION_NULL_ENTRY_ID)));
+            actions.add(null);
+            return actions;
+        }
+        return Collections.emptyList();
+    }
+
+    int hostActionRuns(String key) {
+        Integer count = hostActionRunCounts.get(key);
+        return count == null ? 0 : count;
+    }
+
+    boolean hostActionRanOffMainThread() {
+        return hostActionOffMainThread;
+    }
+
+    private void recordHostAction(String key) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            hostActionOffMainThread = true;
+        }
+        hostActionRunCounts.put(key, hostActionRuns(key) + 1);
     }
 
     private static final class MissingPermissionProbes implements TermuxPreflight.Probes {
