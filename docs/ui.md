@@ -79,9 +79,14 @@ entry point.
 
 ![Tools page with the diagnostics entry point](images/ui/tools.png)
 
-The diagnostics dialog is read-only: it lists the recipe and capabilities, the
-three readiness results, the parsed agent status, and the last command with its
-exit code and output. Its text is selectable and copyable.
+The diagnostics dialog separates metadata from command output. The recipe and
+capabilities, the three readiness results, the parsed agent status, and the
+last command with its exit code are selectable text. Command output is replayed
+in a bounded, read-only AAT `TerminalView` with its own scrollback; the live PTY
+buffer wins when the transport streamed it, otherwise the result bundle is used.
+The check's raw output and a later command's output share that pane and are
+labelled when they differ. The terminal keeps AAT's selection and copy, so a
+copied range is plain text without terminal control bytes.
 
 ## Help
 

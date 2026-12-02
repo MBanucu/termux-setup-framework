@@ -63,6 +63,7 @@
     <item name="setup_open_settings" type="id" />
     <item name="setup_install_termux" type="id" />
     <item name="setup_diagnostics" type="id" />
+    <item name="setup_diagnostics_terminal" type="id" />
     <item name="setup_consent_command" type="id" />
     <item name="setup_terminal" type="id" />
     <item name="setup_uninstall_options" type="id" />

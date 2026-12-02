@@ -364,7 +364,7 @@ the footer.
 |---|---|---|
 | Overview | Header and tagline, a compact Termux readiness summary, the `setup_status` card, one primary action (`setup_install` when the agent is not installed, `setup_open` when it is installed and the recipe declares OPEN_AGENT, otherwise `setup_check`), any `hostActions()` shortcuts inside `setup_host_actions`, and a `setup_nav_setup` "Setup details" button. | always |
 | Setup | The full `setup_preflight` card with all three checks and the grant/open-settings controls, the `setup_status` card, the message card, and install/reinstall, check, uninstall, refresh and install-Termux actions. `setup_open` stays on Overview. | always |
-| Tools | A one-line explanation and the `setup_diagnostics` entry point with its recipe, capability, preflight, status and last-command report. | only when the recipe declares `Capability.DIAGNOSTICS` |
+| Tools | A one-line explanation and the `setup_diagnostics` entry point: recipe, capability, preflight, parsed status and last-command report, plus the check and last-command output in a bounded, read-only AAT `TerminalView`. | only when the recipe declares `Capability.DIAGNOSTICS` |
 | Help | Short explanations grouped as **Before you start**, **Setup actions**, **If something fails** and **About this app**; every row opens the same dialog as the matching inline `ⓘ` button. | always |
 | About | The host app label and package, the PackageManager `versionName`/`versionCode`, the framework version, recipe id and display name, the declared capabilities in words, the `GPL-3.0-or-later` license, the framework source link and a `setup_about_copy` "Copy version info" action. | always |
 

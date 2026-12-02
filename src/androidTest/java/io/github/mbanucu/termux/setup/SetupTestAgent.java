@@ -18,7 +18,8 @@ import java.util.Set;
  * minimal recipe has only install and check; the full one adds open, a safe
  * uninstall, a destructive purge and diagnostics; the LF-only recipe checks
  * that multi-line output without carriage returns renders left-aligned; the
- * progress recipe checks that carriage-return redraws collapse into one row.
+ * progress recipe checks that carriage-return redraws collapse into one row and
+ * that the diagnostics terminal replays them the same way.
  */
 final class SetupTestAgent implements SetupAgent {
 
@@ -158,6 +159,9 @@ final class SetupTestAgent implements SetupAgent {
 
     @Override
     public Set<Capability> capabilities() {
+        if (progress()) {
+            return EnumSet.of(Capability.DIAGNOSTICS);
+        }
         if (!full()) {
             return Collections.emptySet();
         }
