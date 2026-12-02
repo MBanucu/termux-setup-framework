@@ -77,7 +77,8 @@ public interface SetupAgent {
 | `Supervisor` | Blocking on-demand supervision check: runs the recipe's check command, parses the status and keeps the latest one in memory. The apps call it off the UI thread. |
 | `Command`, `CommandResult` | One command with its purpose, and the exit code, streams, transport error and summary of its run. |
 | `CommandTransport` | The one interface the flow uses to send a command and receive live output. `TermuxCommandTransport` is the Android implementation; tests supply a fake. |
-| `SetupActivity` | The reusable, unbranded screen host. A consuming app subclasses it and returns its recipe; the activity owns no agent name or command. |
+| `SetupActivity` | The reusable, unbranded screen host. A consuming app subclasses it and returns its recipe; it may also override `hostActions()`, which adds app-specific shortcuts to Overview and the hamburger menu on every HOME render. The activity owns no agent name or command. |
+| `SetupHostAction` | One host-owned shortcut: a stable id, a non-blank label, an optional description used as the accessibility content description, and a `Runnable` that runs on the UI thread. No Android type is stored in the value. |
 | `SetupTheme` | The resolved colours the screens draw with. A host overrides one method for an accent or a complete palette. |
 
 The flow is capability-driven and has no agent-specific branches:
@@ -306,6 +307,26 @@ public final class MySetupActivity extends io.github.mbanucu.termux.setup.SetupA
     android:label="@string/app_name" />
 ```
 
+A host that wants its own shortcuts overrides `hostActions()`. The framework
+renders them on Overview and under **App actions** in the menu, in the returned
+order:
+
+```java
+@Override
+protected List<SetupHostAction> hostActions() {
+    return List.of(
+            SetupHostAction.of("open-agent", "Open Example Agent",
+                    "Starts Example Agent in Termux", this::openAgent),
+            SetupHostAction.of("open-terminal", "Open Termux", this::openTermux));
+}
+```
+
+The hook is called on the UI thread on every HOME render and the list is not
+cached between renders. A `null` return or a `null` list is treated as empty,
+`null` entries are skipped, and a duplicate id keeps the first action. The host
+owns any `startActivity()` call or other side effect and must not retain the
+activity beyond its lifetime. The hook adds no permission and no dependency.
+
 The activity builds its views in Java, so the AAR carries no layouts and no
 product colours. The Overview header uses the host package's label and icon; the
 palette comes from the activity theme's standard Android attributes, and a host
@@ -316,11 +337,13 @@ label and the current page title. The menu is a modal platform `Dialog`; the
 current destination is marked, every row including About is at least 48dp high,
 and the footer (`setup_menu_footer`) shows the app label, the app version as
 `versionName (versionCode)`, and the framework version. The footer is itself a
-48dp clickable row with a TalkBack description and opens About.
+48dp clickable row with a TalkBack description and opens About. When the host
+declares actions, an **App actions** section lists one 48dp row per action before
+the footer.
 
 | HOME page | what it shows | visibility |
 |---|---|---|
-| Overview | Header and tagline, a compact Termux readiness summary, the `setup_status` card, one primary action (`setup_install` when the agent is not installed, `setup_open` when it is installed and the recipe declares OPEN_AGENT, otherwise `setup_check`), the `setup_host_actions` slot and a `setup_nav_setup` "Setup details" button. | always |
+| Overview | Header and tagline, a compact Termux readiness summary, the `setup_status` card, one primary action (`setup_install` when the agent is not installed, `setup_open` when it is installed and the recipe declares OPEN_AGENT, otherwise `setup_check`), any `hostActions()` shortcuts inside `setup_host_actions`, and a `setup_nav_setup` "Setup details" button. | always |
 | Setup | The full `setup_preflight` card with all three checks and the grant/open-settings controls, the `setup_status` card, the message card, and install/reinstall, check, uninstall, refresh and install-Termux actions. `setup_open` stays on Overview. | always |
 | Tools | A one-line explanation and the `setup_diagnostics` entry point with its recipe, capability, preflight, status and last-command report. | only when the recipe declares `Capability.DIAGNOSTICS` |
 | Help | Short explanations grouped as **Before you start**, **Setup actions**, **If something fails** and **About this app**; every row opens the same dialog as the matching inline `ⓘ` button. | always |
@@ -329,7 +352,9 @@ and the footer (`setup_menu_footer`) shows the app label, the app version as
 Only the selected page is built, so the `setup_*` ids are unique at runtime. The
 selected destination survives rotation through `onSaveInstanceState`. Back
 closes an open menu first, then returns a non-Overview page to Overview
-(including About and Help), then leaves the activity.
+(including About and Help), then leaves the activity. Host actions appear only
+in the Overview body and the menu; Setup, Tools, Help and About do not show
+them.
 
 ### Contextual help
 
@@ -479,6 +504,7 @@ Neither is published or names a real product.
 │       ├── SetupFlow.java
 │       ├── Supervisor.java
 │       ├── SetupActivity.java
+│       ├── SetupHostAction.java
 │       ├── SetupHelp.java
 │       ├── SetupTheme.java
 │       ├── SetupVersionText.java
