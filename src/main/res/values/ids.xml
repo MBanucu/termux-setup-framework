@@ -17,6 +17,7 @@
     <item name="setup_open" type="id" />
     <item name="setup_refresh" type="id" />
     <item name="setup_grant" type="id" />
+    <item name="setup_open_settings" type="id" />
     <item name="setup_install_termux" type="id" />
     <item name="setup_diagnostics" type="id" />
     <item name="setup_consent_command" type="id" />

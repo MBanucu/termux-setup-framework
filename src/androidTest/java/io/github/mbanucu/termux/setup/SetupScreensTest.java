@@ -9,6 +9,7 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
@@ -154,10 +155,30 @@ public final class SetupScreensTest {
         waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
     }
 
+    @Test
+    public void missingPermissionActionsLiveInThePreflightCard() {
+        launch(SetupTestAgent.MINIMAL, SetupTestActivity.PROBES_MISSING_PERMISSION);
+
+        waitForPresent(R.id.setup_grant, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_grant))
+                .check(matches(allOf(
+                        isDescendantOfA(withId(R.id.setup_preflight)), isDisplayed())));
+        onView(withId(R.id.setup_open_settings))
+                .check(matches(allOf(
+                        isDescendantOfA(withId(R.id.setup_preflight)), isDisplayed())));
+    }
+
     private void launch(String recipe) {
+        launch(recipe, null);
+    }
+
+    private void launch(String recipe, String probes) {
         Context context = InstrumentationRegistry.getInstrumentation().getContext();
         Intent intent = new Intent(context, SetupTestActivity.class);
         intent.putExtra(SetupTestActivity.EXTRA_RECIPE, recipe);
+        if (probes != null) {
+            intent.putExtra(SetupTestActivity.EXTRA_PROBES, probes);
+        }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         scenario = ActivityScenario.launch(intent);
     }
