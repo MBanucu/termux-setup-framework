@@ -9,6 +9,24 @@
 <resources>
     <string name="setup_tagline">Install, check or remove %1$s inside Termux.</string>
 
+    <string name="setup_menu_symbol" translatable="false">☰</string>
+    <string name="setup_menu_open">Open menu</string>
+    <string name="setup_menu_title">Go to</string>
+    <string name="setup_menu_current">%1$s, current page</string>
+    <string name="setup_menu_current_label">%1$s  ✓</string>
+    <string name="setup_page_overview">Overview</string>
+    <string name="setup_page_setup">Setup</string>
+    <string name="setup_page_tools">Tools</string>
+    <string name="setup_setup_details">Setup details</string>
+
+    <string name="setup_readiness_ready">Termux is ready</string>
+    <string name="setup_readiness_attention">Termux needs attention</string>
+    <string name="setup_readiness_missing">Termux is not installed</string>
+    <string name="setup_readiness_unknown">Readiness not checked yet</string>
+    <string name="setup_readiness_ready_detail">Commands can run in Termux.</string>
+    <string name="setup_readiness_setup_hint">Open Setup for details and fixes.</string>
+    <string name="setup_tools_explanation">Diagnostics lists the recipe, capabilities, Termux readiness, agent status and the last command.</string>
+
     <string name="setup_preflight_title">Termux readiness</string>
     <string name="setup_check_termux">Termux</string>
     <string name="setup_check_permission">RUN_COMMAND permission</string>

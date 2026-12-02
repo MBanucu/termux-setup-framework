@@ -286,9 +286,9 @@ background work and posts no notification. It hands each command to Termux's
 
 ### Screens
 
-`SetupActivity` turns the flow into the six screens every app needs. A host
-subclasses it, returns its recipe and declares the subclass with its own label,
-icon and theme:
+`SetupActivity` turns the flow into a small navigation shell and the flow
+screens every app needs. A host subclasses it, returns its recipe and declares
+the subclass with its own label, icon and theme:
 
 ```java
 public final class MySetupActivity extends io.github.mbanucu.termux.setup.SetupActivity {
@@ -307,18 +307,34 @@ public final class MySetupActivity extends io.github.mbanucu.termux.setup.SetupA
 ```
 
 The activity builds its views in Java, so the AAR carries no layouts and no
-product colours. The header uses the host package's label and icon. The palette
-comes from the activity theme's standard Android attributes; override
-`setupTheme()` to change the accent with `SetupTheme.withAccent(int)`.
+product colours. The Overview header uses the host package's label and icon; the
+palette comes from the activity theme's standard Android attributes, and a host
+can override `setupTheme()` to change the accent with
+`SetupTheme.withAccent(int)`. On the HOME stage a persistent top bar shows the
+hamburger button (`setup_menu`, content description "Open menu"), the host app
+label and the current page title. The menu is a modal platform `Dialog`; the
+current destination is marked, every row is at least 48dp high, and the menu
+leaves a footer slot for the app/framework version added in a later issue.
 
-| screen | what it shows |
+| HOME page | what it shows | visibility |
+|---|---|---|
+| Overview | Header and tagline, a compact Termux readiness summary, the `setup_status` card, one primary action (`setup_install` when the agent is not installed, `setup_open` when it is installed and the recipe declares OPEN_AGENT, otherwise `setup_check`), the `setup_host_actions` slot and a `setup_nav_setup` "Setup details" button. | always |
+| Setup | The full `setup_preflight` card with all three checks and the grant/open-settings controls, the `setup_status` card, the message card, and install/reinstall, check, uninstall, refresh and install-Termux actions. `setup_open` stays on Overview. | always |
+| Tools | A one-line explanation and the `setup_diagnostics` entry point with its recipe, capability, preflight, status and last-command report. | only when the recipe declares `Capability.DIAGNOSTICS` |
+
+Only the selected page is built, so the `setup_*` ids are unique at runtime. The
+selected destination survives rotation through `onSaveInstanceState`. Back
+closes an open menu first, then returns a non-Overview page to Overview, then
+leaves the activity.
+
+The flow stages stay full-screen without the navigation bar:
+
+| flow screen | what it shows |
 |---|---|
-| home/status | The typed preflight, the last `SetupStatus`, and the actions the recipe and the preflight allow. |
 | consent | The title, size, sources and the exact install command; Start is disabled until the preflight can run a command. |
 | run | A `TerminalView` with live output when the host holds INTERNET; otherwise the finished command's output arrives in the result bundle. Install, check and uninstall are read-only. An OPEN command accepts input and answers terminal queries when live output is active. |
-| result/check | A success or failure summary, the exit code, and the captured output. A check also renders the parsed status card. |
+| result/check | A success or failure summary, the exit code, and the captured output. A check also renders the parsed status card. Dismissing a result returns to Setup so the refreshed readiness and status are visible. |
 | uninstall choices | Every non-destructive option and, when `PURGE` is declared, every destructive one with its warning and exact command. |
-| diagnostics | Optional. Shown only when the recipe declares `Capability.DIAGNOSTICS`; it lists the recipe, capabilities, preflight, status and last command. |
 
 The views have stable `setup_*` ids in `res/values/ids.xml` so a host or an
 instrumentation test can address them without depending on a layout. The
