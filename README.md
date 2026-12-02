@@ -460,9 +460,9 @@ F-Droid recipe still names the repository, uses `subdir: android` and has a
 The `consumer matrix` check is the merge gate for framework changes. Device e2e
 stays in each app's CI, including opencode's uninstall coverage, and so does the
 byte-identical release build: the framework job compiles and tests both apps, it
-does not pretend to replace a device or a release reproducibility check. The two
-pre-existing required checks remain `Gradle wrapper` and `build and JVM tests`;
-add `consumer matrix` to the ruleset once it has run green.
+does not pretend to replace a device or a release reproducibility check. The
+ruleset now requires `Gradle wrapper`, `build and JVM tests` and
+`consumer matrix`.
 
 The screen layer and the Termux-backed command transport run on a hosted x86_64
 emulator in `emulator.yml`. The check is named
