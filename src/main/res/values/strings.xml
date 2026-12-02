@@ -52,7 +52,7 @@
     <string name="setup_help_group_about">About this app</string>
 
     <string name="setup_help_what_title">What this app does</string>
-    <string name="setup_help_what_body">This app installs, checks, opens or removes %1$s inside Termux. Every command is shown before it runs, and the setup screen never sends anything by itself.</string>
+    <string name="setup_help_what_body">This app installs, checks, opens or removes %1$s inside Termux. Install and uninstall show the exact command and ask before sending it; check and open send only the recipe\'s declared command. The setup screen never sends anything by itself.</string>
     <string name="setup_help_what_description">About what this app does</string>
 
     <string name="setup_help_readiness_title">How readiness is checked</string>
@@ -68,7 +68,7 @@
     <string name="setup_help_permission_description">About the RUN_COMMAND permission check</string>
 
     <string name="setup_help_external_title">allow-external-apps</string>
-    <string name="setup_help_external_body">Termux only accepts commands from other apps when allow-external-apps is enabled in its private settings. The app cannot read that setting, so the check may stay unknown. If Termux refuses a command, run the echo command shown on the Setup page inside Termux and reload its settings.</string>
+    <string name="setup_help_external_body">Termux only accepts commands from other apps when allow-external-apps is enabled in its private settings. The app cannot read that setting, so the check may stay unknown. If Termux refuses a command, run the command shown in the allow-external-apps row on the Setup page inside Termux.</string>
     <string name="setup_help_external_description">About the allow-external-apps check</string>
 
     <string name="setup_help_status_title">What the status means</string>
@@ -88,7 +88,7 @@
     <string name="setup_help_check_description">About Check setup</string>
 
     <string name="setup_help_uninstall_title">Uninstall</string>
-    <string name="setup_help_uninstall_body">Uninstall offers only the removal options the recipe declares. You choose one, see its exact command and confirm before anything runs. An option marked as destructive also deletes %1$s user data.</string>
+    <string name="setup_help_uninstall_body">Uninstall offers only the removal options the recipe declares. You choose one, see its exact command and confirm before anything runs. An option marked as destructive may also delete %1$s user data.</string>
     <string name="setup_help_uninstall_description">About Uninstall</string>
 
     <string name="setup_help_refresh_title">Refresh</string>
