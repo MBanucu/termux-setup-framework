@@ -56,8 +56,10 @@ public final class TermuxPreflightTest {
         assertEquals(TermuxPreflight.State.MISSING,
                 report.result(TermuxPreflight.Check.RUN_COMMAND_PERMISSION).state());
         assertFalse(report.canRunCommands());
-        assertTrue(report.result(TermuxPreflight.Check.RUN_COMMAND_PERMISSION)
-                .remediation().contains("RUN_COMMAND"));
+        String remediation = report.result(TermuxPreflight.Check.RUN_COMMAND_PERMISSION)
+                .remediation();
+        assertTrue(remediation.contains("Grant Termux permission"));
+        assertTrue(remediation.contains("RUN_COMMAND"));
     }
 
     @Test

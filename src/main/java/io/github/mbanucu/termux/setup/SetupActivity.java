@@ -17,6 +17,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -263,6 +264,11 @@ public abstract class SetupActivity extends Activity {
         } else {
             for (TermuxPreflight.Result result : report.results()) {
                 addCheckRow(preflight, result);
+                if (result.check() == TermuxPreflight.Check.RUN_COMMAND_PERMISSION
+                        && result.state() != TermuxPreflight.State.OK
+                        && report.isTermuxInstalled()) {
+                    addGrantActions(preflight);
+                }
             }
             if (!report.canRunCommands()) {
                 addMuted(preflight, getString(R.string.setup_cannot_run));
@@ -319,12 +325,6 @@ public abstract class SetupActivity extends Activity {
                 false, flow::refreshPreflight);
         addAction(page.column, refresh);
 
-        if (report != null && report.isTermuxInstalled()
-                && !report.hasRunCommandPermission()) {
-            Button grant = actionButton(R.id.setup_grant, getString(R.string.setup_grant),
-                    false, this::requestRunCommandPermission);
-            addAction(page.column, grant);
-        }
         if (report != null && !report.isTermuxInstalled()) {
             Button getTermux = actionButton(R.id.setup_install_termux,
                     getString(R.string.setup_install_termux), false, this::openTermuxPage);
@@ -683,6 +683,15 @@ public abstract class SetupActivity extends Activity {
         }
     }
 
+    private void addGrantActions(LinearLayout parent) {
+        Button grant = actionButton(R.id.setup_grant, getString(R.string.setup_grant),
+                true, this::requestRunCommandPermission);
+        addAction(parent, grant);
+        Button settings = actionButton(R.id.setup_open_settings,
+                getString(R.string.setup_open_settings), false, this::openAppSettings);
+        addAction(parent, settings);
+    }
+
     private String checkLabel(TermuxPreflight.Check check) {
         switch (check) {
             case TERMUX_INSTALLED:
@@ -770,6 +779,17 @@ public abstract class SetupActivity extends Activity {
     private void requestRunCommandPermission() {
         requestPermissions(new String[] {TermuxContract.PERMISSION_RUN_COMMAND},
                 REQUEST_RUN_COMMAND);
+    }
+
+    private void openAppSettings() {
+        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + getPackageName()));
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException missing) {
+            Toast.makeText(this, R.string.setup_open_settings_failed,
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     private void openTermuxPage() {

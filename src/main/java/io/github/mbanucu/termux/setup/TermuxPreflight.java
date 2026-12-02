@@ -363,9 +363,9 @@ public final class TermuxPreflight {
     }
 
     private static String permissionRemediation() {
-        return "Grant com.termux.permission.RUN_COMMAND to this app in Android Settings, "
-                + "or run: adb shell pm grant <app> "
-                + TermuxContract.PERMISSION_RUN_COMMAND + ".";
+        return "Tap Grant Termux permission, or allow "
+                + TermuxContract.PERMISSION_RUN_COMMAND
+                + " for this app in Android Settings.";
     }
 
     private static String allowExternalAppsRemediation() {
