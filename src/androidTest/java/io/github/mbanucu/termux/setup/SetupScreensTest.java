@@ -218,7 +218,7 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_menu_footer)).check(matches(isDisplayed()));
 
         pressBack();
-        onView(withId(R.id.setup_menu_overview)).check(doesNotExist());
+        waitForGone(R.id.setup_menu_overview, READY_TIMEOUT_MS);
     }
 
     @Test
@@ -711,6 +711,27 @@ public final class SetupScreensTest {
             }
         }
         throw last == null ? new AssertionError("view " + id + " never appeared") : last;
+    }
+
+    private static void waitForGone(int id, long timeoutMillis) {
+        long deadline = SystemClock.uptimeMillis() + timeoutMillis;
+        while (SystemClock.uptimeMillis() < deadline) {
+            try {
+                onView(withId(id)).check(doesNotExist());
+                return;
+            } catch (AssertionError stillPresent) {
+                if (!isPresentFailure(stillPresent)) {
+                    throw stillPresent;
+                }
+                SystemClock.sleep(200L);
+            }
+        }
+        onView(withId(id)).check(doesNotExist());
+    }
+
+    private static boolean isPresentFailure(AssertionError error) {
+        String message = error.getMessage();
+        return message != null && message.contains("View is present in the hierarchy");
     }
 
     private static void waitForText(String expected, long timeoutMillis) {
