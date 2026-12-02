@@ -9,6 +9,16 @@
 <resources>
     <item name="setup_root" type="id" />
     <item name="setup_title" type="id" />
+    <item name="setup_menu" type="id" />
+    <item name="setup_menu_overview" type="id" />
+    <item name="setup_menu_setup" type="id" />
+    <item name="setup_menu_tools" type="id" />
+    <item name="setup_menu_footer" type="id" />
+    <item name="setup_page_title" type="id" />
+    <item name="setup_content" type="id" />
+    <item name="setup_nav_setup" type="id" />
+    <item name="setup_readiness" type="id" />
+    <item name="setup_host_actions" type="id" />
     <item name="setup_preflight" type="id" />
     <item name="setup_status" type="id" />
     <item name="setup_install" type="id" />

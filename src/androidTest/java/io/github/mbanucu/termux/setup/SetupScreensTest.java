@@ -5,6 +5,7 @@
 package io.github.mbanucu.termux.setup;
 
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
@@ -17,11 +18,14 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.anything;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.junit.Assert.assertEquals;
 
 import android.content.Context;
 import android.content.Intent;
 import android.os.SystemClock;
 import android.view.View;
+import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.matcher.BoundedMatcher;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -40,8 +44,8 @@ import org.junit.runner.RunWith;
  * <p>The emulator workflow installs Termux, enables {@code allow-external-apps}
  * and grants the test APK the RUN_COMMAND permission. The recipes are synthetic
  * and their commands only print, so the suite exercises the real transport,
- * preflight, consent, run, status and uninstall screens without installing a
- * product or touching the network.
+ * preflight, navigation, consent, run, status and uninstall screens without
+ * installing a product or touching the network.
  */
 @RunWith(AndroidJUnit4.class)
 public final class SetupScreensTest {
@@ -67,6 +71,8 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_uninstall)).check(doesNotExist());
         onView(withId(R.id.setup_open)).check(doesNotExist());
         onView(withId(R.id.setup_diagnostics)).check(doesNotExist());
+        onView(withId(R.id.setup_nav_setup)).perform(scrollTo())
+                .check(matches(isDisplayed()));
 
         onView(withId(R.id.setup_install)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
@@ -78,7 +84,12 @@ public final class SetupScreensTest {
         waitForEnabled(R.id.setup_primary, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
 
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
         waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_uninstall)).check(doesNotExist());
+        onView(withId(R.id.setup_open)).check(doesNotExist());
+        onView(withId(R.id.setup_diagnostics)).check(doesNotExist());
+
         onView(withId(R.id.setup_check)).perform(scrollTo(), click());
 
         waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
@@ -92,6 +103,8 @@ public final class SetupScreensTest {
     public void lfOnlyCheckOutputRendersLeftAligned() {
         launch(SetupTestAgent.LF_ONLY);
 
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
         waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_check)).perform(scrollTo(), click());
 
@@ -101,16 +114,20 @@ public final class SetupScreensTest {
     }
 
     @Test
-    public void fullRecipeExposesOpenUninstallAndDiagnostics() {
+    public void fullRecipeExposesOpenUninstallAndDiagnosticsOnTheirPages() {
         launch(SetupTestAgent.FULL);
 
         waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_open)).perform(scrollTo())
-                .check(matches(allOf(isDisplayed(), isEnabled())));
+        onView(withId(R.id.setup_open)).check(doesNotExist());
+        onView(withId(R.id.setup_uninstall)).check(doesNotExist());
+        onView(withId(R.id.setup_diagnostics)).check(doesNotExist());
+
+        navigateTo(R.id.setup_menu_setup);
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_uninstall)).perform(scrollTo())
                 .check(matches(allOf(isDisplayed(), isEnabled())));
-        onView(withId(R.id.setup_diagnostics)).perform(scrollTo())
-                .check(matches(allOf(isDisplayed(), isEnabled())));
+        onView(withId(R.id.setup_open)).check(doesNotExist());
+        onView(withId(R.id.setup_diagnostics)).check(doesNotExist());
 
         onView(withId(R.id.setup_check)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
@@ -119,18 +136,23 @@ public final class SetupScreensTest {
 
         waitForEnabled(R.id.setup_primary, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
 
+        navigateTo(R.id.setup_menu_tools);
         waitForEnabled(R.id.setup_diagnostics, READY_TIMEOUT_MS);
+        onView(withText(R.string.setup_tools_explanation)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_diagnostics)).perform(scrollTo(), click());
         onView(withText(containsString("SETUP_INSTALLED=true")))
                 .check(matches(anything()));
         onView(withText("Close")).perform(click());
 
+        navigateTo(R.id.setup_menu_overview);
         waitForEnabled(R.id.setup_open, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_open)).perform(scrollTo(), click());
         waitForTerminal(SetupTestAgent.OPEN_OUTPUT, COMMAND_TIMEOUT_MS);
         waitForEnabled(R.id.setup_primary, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
 
         waitForEnabled(R.id.setup_uninstall, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_uninstall)).perform(scrollTo(), click());
@@ -152,12 +174,18 @@ public final class SetupScreensTest {
         waitForTerminal(SetupTestAgent.UNINSTALL_OUTPUT, COMMAND_TIMEOUT_MS);
         waitForEnabled(R.id.setup_primary, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
         waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
     }
 
     @Test
     public void missingPermissionActionsLiveInThePreflightCard() {
         launch(SetupTestAgent.MINIMAL, SetupTestActivity.PROBES_MISSING_PERMISSION);
+
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        onView(withText(R.string.setup_readiness_attention)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_install)).check(matches(not(isEnabled())));
+        navigateTo(R.id.setup_menu_setup);
 
         waitForPresent(R.id.setup_grant, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_grant))
@@ -166,6 +194,125 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_open_settings))
                 .check(matches(allOf(
                         isDescendantOfA(withId(R.id.setup_preflight)), isDisplayed())));
+    }
+
+    @Test
+    public void menuOpensAndClosesOnBack() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        openMenu();
+        onView(withId(R.id.setup_menu_overview)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_menu_setup)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_menu_tools)).check(matches(isDisplayed()));
+
+        pressBack();
+        onView(withId(R.id.setup_menu_overview)).check(doesNotExist());
+    }
+
+    @Test
+    public void menuShowsEachDestinationAndOnlyTheSelectedPage() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        navigateTo(R.id.setup_menu_setup);
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_setup)));
+        onView(withId(R.id.setup_nav_setup)).check(doesNotExist());
+
+        navigateTo(R.id.setup_menu_tools);
+        waitForPresent(R.id.setup_diagnostics, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_tools)));
+        onView(withText(R.string.setup_tools_explanation)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_preflight)).check(doesNotExist());
+
+        navigateTo(R.id.setup_menu_overview);
+        waitForPresent(R.id.setup_readiness, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_overview)));
+        onView(withId(R.id.setup_nav_setup)).perform(scrollTo())
+                .check(matches(isDisplayed()));
+        onView(withId(R.id.setup_preflight)).check(doesNotExist());
+    }
+
+    @Test
+    public void backFromSetupReturnsToOverview() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+
+        scenario.onActivity(activity -> activity.onBackPressed());
+
+        waitForPresent(R.id.setup_nav_setup, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_overview)));
+        onView(withId(R.id.setup_preflight)).check(doesNotExist());
+    }
+
+    @Test
+    public void backFromOverviewFinishesActivity() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        scenario.onActivity(activity -> activity.onBackPressed());
+
+        long deadline = SystemClock.uptimeMillis() + READY_TIMEOUT_MS;
+        Lifecycle.State state = scenario.getState();
+        while (state != Lifecycle.State.DESTROYED
+                && SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(100L);
+            state = scenario.getState();
+        }
+        assertEquals(Lifecycle.State.DESTROYED, state);
+    }
+
+    @Test
+    public void rotationRetainsSelectedDestination() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_tools);
+        waitForPresent(R.id.setup_diagnostics, READY_TIMEOUT_MS);
+
+        scenario.recreate();
+
+        waitForPresent(R.id.setup_diagnostics, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_tools)));
+        onView(withId(R.id.setup_menu)).check(matches(isDisplayed()));
+    }
+
+    @Test
+    public void toolsHiddenWhenRecipeHasNoDiagnostics() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        openMenu();
+
+        onView(withId(R.id.setup_menu_tools)).check(doesNotExist());
+        onView(withId(R.id.setup_menu_setup)).check(matches(isDisplayed()));
+    }
+
+    @Test
+    public void flowResultReturnsToSetup() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_install)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+
+        waitForTerminal(SetupTestAgent.INSTALL_OUTPUT, COMMAND_TIMEOUT_MS);
+        waitForEnabled(R.id.setup_primary, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+        waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_setup)));
+        onView(withId(R.id.setup_refresh)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_nav_setup)).check(doesNotExist());
     }
 
     private void launch(String recipe) {
@@ -181,6 +328,16 @@ public final class SetupScreensTest {
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         scenario = ActivityScenario.launch(intent);
+    }
+
+    private static void openMenu() {
+        onView(withId(R.id.setup_menu)).perform(click());
+    }
+
+    private static void navigateTo(int destinationId) {
+        openMenu();
+        waitForPresent(destinationId, READY_TIMEOUT_MS);
+        onView(withId(destinationId)).perform(click());
     }
 
     private static void waitForPresent(int id, long timeoutMillis) {

@@ -6,6 +6,7 @@ package io.github.mbanucu.termux.setup;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -14,6 +15,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -21,7 +23,10 @@ import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -43,6 +48,11 @@ import java.util.Set;
  * uninstall screens from one {@link SetupFlow}; it contains no agent name, no
  * agent command and no product colour.
  *
+ * <p>The HOME stage is a navigation shell with a top bar and one content page at
+ * a time. The hamburger menu switches between Overview, Setup and the optional
+ * Tools page; consent, running, result and uninstall stay full-screen without
+ * navigation chrome.
+ *
  * <p>The framework's app label and icon are read from the host package, not
  * bundled here. The colours come from {@link SetupTheme#from(android.content.Context)},
  * which resolves the activity theme's standard attributes; a host can override
@@ -56,6 +66,7 @@ public abstract class SetupActivity extends Activity {
 
     private static final int REQUEST_RUN_COMMAND = 41;
     private static final String TERMUX_FDROID = "https://f-droid.org/packages/com.termux/";
+    private static final String STATE_DESTINATION = "setup_destination";
 
     private SetupFlow flow;
     private SetupAgent agent;
@@ -63,6 +74,10 @@ public abstract class SetupActivity extends Activity {
     private StringBuilder output = new StringBuilder();
     private SetupFlow.Stage previousStage = SetupFlow.Stage.IDLE;
     private TerminalView terminal;
+    private Destination destination = Destination.OVERVIEW;
+    private Dialog menuDialog;
+    private FrameLayout homeContent;
+    private TextView pageTitle;
 
     /**
      * The recipe this activity drives.
@@ -113,6 +128,7 @@ public abstract class SetupActivity extends Activity {
             theme = SetupTheme.from(this);
         }
         configureWindow();
+        restoreDestination(savedInstanceState);
 
         Object retained = getLastNonConfigurationInstance();
         if (retained instanceof Retained) {
@@ -145,6 +161,10 @@ public abstract class SetupActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (menuDialog != null) {
+            menuDialog.dismiss();
+            menuDialog = null;
+        }
         if (flow != null) {
             flow.removeListener(listener);
             if (!isChangingConfigurations()) {
@@ -152,6 +172,28 @@ public abstract class SetupActivity extends Activity {
             }
         }
         super.onDestroy();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(STATE_DESTINATION, destination.name());
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (menuDialog != null && menuDialog.isShowing()) {
+            menuDialog.dismiss();
+            return;
+        }
+        SetupFlow.Snapshot snapshot = flow == null ? null : flow.snapshot();
+        if (snapshot != null && snapshot.stage() == SetupFlow.Stage.HOME
+                && destination != Destination.OVERVIEW) {
+            selectDestination(Destination.OVERVIEW);
+            return;
+        }
+        super.onBackPressed();
     }
 
     @Override
@@ -251,14 +293,169 @@ public abstract class SetupActivity extends Activity {
     // --- screens --------------------------------------------------------------
 
     private void buildHome(SetupFlow.Snapshot snapshot) {
-        Page page = createPage(true);
-        addAppHeader(page.column, true);
-        addBody(page.column, getString(R.string.setup_tagline, agent.displayName()));
+        if (destination == Destination.TOOLS && !diagnosticsAvailable()) {
+            destination = Destination.OVERVIEW;
+        }
 
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(theme.background());
+        root.setFitsSystemWindows(true);
+        root.setId(R.id.setup_root);
+
+        root.addView(buildTopBar(), new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        View divider = new View(this);
+        divider.setBackgroundColor(theme.border());
+        root.addView(divider, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
+
+        homeContent = new FrameLayout(this);
+        homeContent.setId(R.id.setup_content);
+        root.addView(homeContent, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        setContentView(root);
+        renderDestination(snapshot);
+    }
+
+    private LinearLayout buildTopBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(8), dp(4), dp(16), dp(4));
+        bar.setBackgroundColor(theme.surface());
+
+        Button menu = new Button(this);
+        menu.setId(R.id.setup_menu);
+        menu.setText(R.string.setup_menu_symbol);
+        menu.setContentDescription(getString(R.string.setup_menu_open));
+        menu.setAllCaps(false);
+        menu.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        menu.setTextColor(theme.text());
+        menu.setGravity(Gravity.CENTER);
+        menu.setPadding(0, 0, 0, 0);
+        menu.setMinWidth(dp(48));
+        menu.setMinimumWidth(dp(48));
+        menu.setMinHeight(dp(48));
+        menu.setMinimumHeight(dp(48));
+        menu.setBackgroundColor(Color.TRANSPARENT);
+        menu.setOnClickListener(v -> showMenu());
+        bar.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+        LinearLayout names = new LinearLayout(this);
+        names.setOrientation(LinearLayout.VERTICAL);
+        TextView app = text(appLabel(), 12, theme.muted(), false);
+        names.addView(app);
+        pageTitle = text(destinationLabel(destination), 20, theme.text(), true);
+        pageTitle.setId(R.id.setup_page_title);
+        names.addView(pageTitle);
+        LinearLayout.LayoutParams namesParams = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        namesParams.leftMargin = dp(8);
+        bar.addView(names, namesParams);
+        return bar;
+    }
+
+    private void renderDestination(SetupFlow.Snapshot snapshot) {
+        if (snapshot == null) {
+            return;
+        }
+        if (destination == Destination.TOOLS && !diagnosticsAvailable()) {
+            destination = Destination.OVERVIEW;
+        }
+        if (pageTitle != null) {
+            pageTitle.setText(destinationLabel(destination));
+        }
+        if (homeContent == null) {
+            buildHome(snapshot);
+            return;
+        }
+        homeContent.removeAllViews();
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(theme.background());
+        scroll.setFillViewport(true);
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setPadding(dp(20), dp(16), dp(20), dp(24));
+        scroll.addView(column, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT));
+        homeContent.addView(scroll, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
+        switch (destination) {
+            case SETUP:
+                buildSetupPage(column, snapshot);
+                break;
+            case TOOLS:
+                buildToolsPage(column, snapshot);
+                break;
+            case OVERVIEW:
+            default:
+                buildOverviewPage(column, snapshot);
+                break;
+        }
+    }
+
+    private void buildOverviewPage(LinearLayout column, SetupFlow.Snapshot snapshot) {
+        addAppHeader(column, true);
+        addBody(column, getString(R.string.setup_tagline, agent.displayName()));
+
+        TermuxPreflight.Report report = snapshot.preflight();
+        LinearLayout readiness = card();
+        readiness.setId(R.id.setup_readiness);
+        addSectionTitle(readiness, getString(R.string.setup_preflight_title));
+        readiness.addView(text(readinessLabel(report), 16, readinessColor(report), true));
+        addMuted(readiness, readinessDetail(report));
+        readiness.setOnClickListener(v -> selectDestination(Destination.SETUP));
+        column.addView(readiness);
+
+        LinearLayout status = card();
+        status.setId(R.id.setup_status);
+        addSectionTitle(status, getString(R.string.setup_agent_status));
+        addStatusBody(status, snapshot.status());
+        column.addView(status);
+
+        boolean canRun = report != null && report.canRunCommands();
+        boolean installed = snapshot.status() != null && snapshot.status().installed();
+        Button primary;
+        if (!installed) {
+            primary = actionButton(R.id.setup_install,
+                    getString(R.string.setup_install, agent.displayName()),
+                    true, flow::requestInstall);
+        } else if (snapshot.openAvailable()) {
+            primary = actionButton(R.id.setup_open,
+                    getString(R.string.setup_open, agent.displayName()),
+                    true, flow::open);
+        } else {
+            primary = actionButton(R.id.setup_check, getString(R.string.setup_check),
+                    true, flow::check);
+        }
+        primary.setEnabled(canRun);
+        addAction(column, primary);
+
+        // The host-action API (#24) inserts app shortcuts into this container.
+        LinearLayout hostActions = new LinearLayout(this);
+        hostActions.setId(R.id.setup_host_actions);
+        hostActions.setOrientation(LinearLayout.VERTICAL);
+        column.addView(hostActions, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        Button details = actionButton(R.id.setup_nav_setup,
+                getString(R.string.setup_setup_details), false,
+                () -> selectDestination(Destination.SETUP));
+        addAction(column, details);
+    }
+
+    private void buildSetupPage(LinearLayout column, SetupFlow.Snapshot snapshot) {
+        TermuxPreflight.Report report = snapshot.preflight();
         LinearLayout preflight = card();
         preflight.setId(R.id.setup_preflight);
         addSectionTitle(preflight, getString(R.string.setup_preflight_title));
-        TermuxPreflight.Report report = snapshot.preflight();
         if (report == null) {
             addMuted(preflight, getString(R.string.setup_status_not_checked));
         } else {
@@ -274,16 +471,16 @@ public abstract class SetupActivity extends Activity {
                 addMuted(preflight, getString(R.string.setup_cannot_run));
             }
         }
-        page.column.addView(preflight);
+        column.addView(preflight);
 
         LinearLayout status = card();
         status.setId(R.id.setup_status);
         addSectionTitle(status, getString(R.string.setup_agent_status));
         addStatusBody(status, snapshot.status());
-        page.column.addView(status);
+        column.addView(status);
 
         if (snapshot.message() != null && !snapshot.message().trim().isEmpty()) {
-            page.column.addView(messageCard(snapshot.message()));
+            column.addView(messageCard(snapshot.message()));
         }
 
         boolean canRun = report != null && report.canRunCommands();
@@ -293,45 +490,183 @@ public abstract class SetupActivity extends Activity {
                         agent.displayName()),
                 true, flow::requestInstall);
         install.setEnabled(canRun);
-        addAction(page.column, install);
+        addAction(column, install);
 
         Button check = actionButton(R.id.setup_check, getString(R.string.setup_check),
                 false, flow::check);
         check.setEnabled(canRun);
-        addAction(page.column, check);
+        addAction(column, check);
 
         if (snapshot.uninstallAvailable()) {
             Button uninstall = actionButton(R.id.setup_uninstall,
                     getString(R.string.setup_uninstall), false, flow::requestUninstall);
             uninstall.setEnabled(canRun);
-            addAction(page.column, uninstall);
-        }
-
-        if (snapshot.openAvailable()) {
-            Button open = actionButton(R.id.setup_open,
-                    getString(R.string.setup_open, agent.displayName()), false, flow::open);
-            open.setEnabled(canRun);
-            addAction(page.column, open);
-        }
-
-        if (diagnosticsAvailable()) {
-            Button diagnostics = actionButton(R.id.setup_diagnostics,
-                    getString(R.string.setup_diagnostics), false,
-                    () -> showDiagnostics(flow.snapshot()));
-            addAction(page.column, diagnostics);
+            addAction(column, uninstall);
         }
 
         Button refresh = actionButton(R.id.setup_refresh, getString(R.string.setup_refresh),
                 false, flow::refreshPreflight);
-        addAction(page.column, refresh);
+        addAction(column, refresh);
 
         if (report != null && !report.isTermuxInstalled()) {
             Button getTermux = actionButton(R.id.setup_install_termux,
                     getString(R.string.setup_install_termux), false, this::openTermuxPage);
-            addAction(page.column, getTermux);
+            addAction(column, getTermux);
+        }
+    }
+
+    private void buildToolsPage(LinearLayout column, SetupFlow.Snapshot snapshot) {
+        addBody(column, getString(R.string.setup_tools_explanation));
+        Button diagnostics = actionButton(R.id.setup_diagnostics,
+                getString(R.string.setup_diagnostics), false,
+                () -> showDiagnostics(snapshot));
+        addAction(column, diagnostics);
+    }
+
+    private void selectDestination(Destination target) {
+        if (target == Destination.TOOLS && !diagnosticsAvailable()) {
+            target = Destination.OVERVIEW;
+        }
+        destination = target;
+        if (flow != null && flow.snapshot().stage() == SetupFlow.Stage.HOME
+                && homeContent != null) {
+            renderDestination(flow.snapshot());
+        }
+    }
+
+    private void showMenu() {
+        if (menuDialog != null && menuDialog.isShowing()) {
+            menuDialog.dismiss();
+            return;
         }
 
-        setContentView(page.root);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(8), dp(12), dp(8), dp(8));
+        content.setBackgroundColor(theme.surface());
+
+        TextView heading = text(getString(R.string.setup_menu_title), 16,
+                theme.muted(), true);
+        heading.setPadding(dp(20), dp(4), dp(20), dp(12));
+        content.addView(heading);
+
+        addMenuRow(content, Destination.OVERVIEW, R.id.setup_menu_overview);
+        addMenuRow(content, Destination.SETUP, R.id.setup_menu_setup);
+        if (diagnosticsAvailable()) {
+            addMenuRow(content, Destination.TOOLS, R.id.setup_menu_tools);
+        }
+
+        // #22 adds the app and framework version footer here.
+        LinearLayout footer = new LinearLayout(this);
+        footer.setId(R.id.setup_menu_footer);
+        footer.setOrientation(LinearLayout.VERTICAL);
+        footer.setPadding(dp(20), dp(8), dp(20), dp(8));
+        content.addView(footer);
+
+        Dialog dialog = new Dialog(this);
+        dialog.setContentView(content);
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.setOnDismissListener(closed -> {
+            if (menuDialog == closed) {
+                menuDialog = null;
+            }
+        });
+        menuDialog = dialog;
+        dialog.show();
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(theme.surface()));
+            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT);
+            window.setGravity(Gravity.TOP);
+        }
+    }
+
+    private void addMenuRow(LinearLayout parent, Destination target, int id) {
+        boolean current = destination == target;
+        String label = destinationLabel(target);
+        TextView row = text(current
+                ? getString(R.string.setup_menu_current_label, label) : label,
+                16, theme.text(), current);
+        row.setId(id);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinHeight(dp(48));
+        row.setMinimumHeight(dp(48));
+        row.setPadding(dp(20), 0, dp(20), 0);
+        row.setFocusable(true);
+        row.setClickable(true);
+        row.setContentDescription(current
+                ? getString(R.string.setup_menu_current, label) : label);
+        if (current) {
+            row.setBackground(shape(theme.background(), theme.border(), dp(10)));
+        }
+        row.setOnClickListener(v -> {
+            Dialog open = menuDialog;
+            if (open != null) {
+                open.dismiss();
+            }
+            selectDestination(target);
+        });
+        parent.addView(row, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    private String readinessLabel(TermuxPreflight.Report report) {
+        if (report == null) {
+            return getString(R.string.setup_readiness_unknown);
+        }
+        if (!report.isTermuxInstalled()) {
+            return getString(R.string.setup_readiness_missing);
+        }
+        if (report.canRunCommands()) {
+            return getString(R.string.setup_readiness_ready);
+        }
+        return getString(R.string.setup_readiness_attention);
+    }
+
+    private int readinessColor(TermuxPreflight.Report report) {
+        if (report == null) {
+            return theme.warning();
+        }
+        if (!report.isTermuxInstalled()) {
+            return theme.error();
+        }
+        return report.canRunCommands() ? theme.ok() : theme.warning();
+    }
+
+    private String readinessDetail(TermuxPreflight.Report report) {
+        if (report != null && report.canRunCommands()) {
+            return getString(R.string.setup_readiness_ready_detail);
+        }
+        return getString(R.string.setup_readiness_setup_hint);
+    }
+
+    private String destinationLabel(Destination target) {
+        switch (target) {
+            case SETUP:
+                return getString(R.string.setup_page_setup);
+            case TOOLS:
+                return getString(R.string.setup_page_tools);
+            case OVERVIEW:
+            default:
+                return getString(R.string.setup_page_overview);
+        }
+    }
+
+    private void restoreDestination(Bundle savedInstanceState) {
+        if (savedInstanceState == null) {
+            return;
+        }
+        String saved = savedInstanceState.getString(STATE_DESTINATION);
+        if (saved == null) {
+            return;
+        }
+        try {
+            destination = Destination.valueOf(saved);
+        } catch (IllegalArgumentException unknown) {
+            destination = Destination.OVERVIEW;
+        }
     }
 
     private void buildConsent(SetupFlow.Snapshot snapshot) {
@@ -490,7 +825,7 @@ public abstract class SetupActivity extends Activity {
         }
 
         Button done = actionButton(R.id.setup_primary, getString(R.string.setup_done),
-                true, flow::dismissResult);
+                true, this::dismissResultToSetup);
         addAction(page.column, done);
 
         if (last != null && (last.purpose() == Command.Purpose.INSTALL
@@ -570,6 +905,13 @@ public abstract class SetupActivity extends Activity {
         addAppHeader(page.column, false);
         addBody(page.column, message);
         setContentView(page.root);
+    }
+
+    private void dismissResultToSetup() {
+        destination = Destination.SETUP;
+        if (flow.dismissResult()) {
+            flow.refreshPreflight();
+        }
     }
 
     private void showRecipeError(RuntimeException invalid) {
@@ -1017,6 +1359,12 @@ public abstract class SetupActivity extends Activity {
 
     private static String nullToEmpty(String value) {
         return value == null ? "" : value;
+    }
+
+    private enum Destination {
+        OVERVIEW,
+        SETUP,
+        TOOLS
     }
 
     private static final class Page {
