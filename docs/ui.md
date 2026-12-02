@@ -1,0 +1,211 @@
+# Setup UI
+
+`SetupActivity` is the shared, unbranded setup UI. It has two kinds of screens:
+
+- the **HOME shell** with a top bar and five destinations: Overview, Setup,
+  Tools, Help and About;
+- the **full-screen flow stages**: consent, running, result and uninstall
+  choices.
+
+The captures below are real framebuffer dumps from the framework's synthetic
+host, `SetupTestActivity`, on the API 35 x86_64 emulator. The host label is
+"Setup test"; the recipes are the synthetic ones from `SetupTestAgent`. The
+layout, type, spacing and colours are the shipped framework, not a mockup.
+
+## Page map
+
+| Page | What belongs there |
+|---|---|
+| [Overview](#overview) | The host header and tagline, a compact readiness summary, the agent status, the primary action, host actions and a link to Setup. |
+| [Setup](#setup) | The full Termux readiness report, the agent status, and every install, check, uninstall, refresh and Termux-remediation action. |
+| [Tools](#tools) | Read-only diagnostics; shown only when the recipe declares `Capability.DIAGNOSTICS`. |
+| [Help](#help) | Every contextual-help topic, grouped by when the user needs it. |
+| [About](#about) | App, framework, recipe, license and support information. |
+| [Menu](#menu-and-version-footer) | The hamburger menu, the current-page marker, app actions and the version footer. |
+
+## Overview
+
+![Overview page with readiness, agent status and a host action](images/ui/overview.png)
+
+Overview is the landing page after the preflight finishes. It contains:
+
+- the host package's label and icon, the recipe display name in the tagline and
+  the Overview page title;
+- an `ⓘ` control beside the tagline that explains what the app does;
+- a compact **Termux readiness** card with the ready/attention/missing state.
+  Tapping the card opens Setup for the full check list and fixes;
+- an **Agent status** card from the last read-only check, or "Not checked yet";
+- one primary action: **Install** when the agent is not installed, **Open**
+  when it is installed and the recipe declares `Capability.OPEN_AGENT`,
+  otherwise **Check setup**;
+- the host's `hostActions()` shortcuts, in the declared order; and
+- a **Setup details** button to the full Setup page.
+
+Host actions are visible only on Overview and in the menu. The capture uses the
+test host's "Open host app" and "Open host tools" shortcuts.
+
+## Setup
+
+The Setup page is the full readiness and status view. It is not a repeat of
+Overview with more buttons; it is where every check and remediation lives.
+
+![Setup page with ready Termux and the full readiness report](images/ui/setup-ready.png)
+
+The top card, **Termux readiness**, lists all three checks with an `ⓘ` button on
+each row:
+
+- **Termux** — installed and visible to `PackageManager`;
+- **RUN_COMMAND permission** — held by this app;
+- **allow-external-apps** — unknown until Termux itself accepts or refuses a
+  command.
+
+When Termux is installed but the permission is missing, the same card adds
+**Grant Termux permission** and **Open app settings** controls. The capture
+below is the deterministic missing-permission state from
+`EXTRA_PROBES=missing-permission`.
+
+![Setup page with the missing RUN_COMMAND permission remediation](images/ui/setup-missing-permission.png)
+
+Below readiness are the **Agent status** card, an optional message card, and
+the actions the recipe allows: install/reinstall, check setup, uninstall (when
+the recipe declares options), refresh, and install Termux (only when the
+package is missing). **Open** stays on Overview.
+
+## Tools
+
+Tools is optional and appears in the menu only when the recipe declares
+`Capability.DIAGNOSTICS`. It explains what diagnostics contains and has one
+entry point.
+
+![Tools page with the diagnostics entry point](images/ui/tools.png)
+
+The diagnostics dialog is read-only: it lists the recipe and capabilities, the
+three readiness results, the parsed agent status, and the last command with its
+exit code and output. Its text is selectable and copyable.
+
+## Help
+
+Help is built from the same `SetupHelp` registry as every inline `ⓘ` control,
+so the page and the dialogs cannot drift apart.
+
+![Help page grouped before you start, setup actions, failures and about](images/ui/help.png)
+
+The four fixed groups are:
+
+| Group | Topics |
+|---|---|
+| **Before you start** | What this app does, how readiness is checked, Termux, RUN_COMMAND permission, allow-external-apps. |
+| **Setup actions** | What Install/Open/Check does, reinstall, check setup, uninstall, refresh, install Termux, grant Termux permission, open app settings. |
+| **If something fails** | What the status means, what diagnostics contains. |
+| **About this app** | What to include in a bug report. |
+
+Each row is a full-width, 48dp target. Tapping it opens the same platform
+`AlertDialog` as the matching inline `ⓘ` button.
+
+## About
+
+![About page with app, framework, recipe and license details](images/ui/about.png)
+
+About contains the support information a user or maintainer needs:
+
+- **App**: host label, package name and `versionName (versionCode)` from
+  `PackageManager`;
+- **Framework**: the framework version, the `GPL-3.0-or-later` license and the
+  framework source link;
+- **Recipe**: the recipe id and display name, and the declared capabilities in
+  words;
+- **Copy version info**: puts a short support block on the clipboard. It
+  contains only the app label/version, framework version, recipe id and Android
+  API level — no device, account or command data.
+
+## Menu and version footer
+
+The hamburger button is the leading control in the HOME top bar. It opens a
+modal menu over the current page; it does not replace the page.
+
+![Open menu with the current Setup page marked and the version footer](images/ui/menu.png)
+
+The menu lists Overview, Setup, Tools (only with `Capability.DIAGNOSTICS`),
+Help and About. The current destination is marked with a check and a bordered
+row, for example `Setup  ✓`; it is also announced as "Setup, current page" to a
+screen reader. Every row is at least 48dp high.
+
+When the host declares actions, an **App actions** heading and one row per
+action appear before the footer. The footer shows the host label, the app
+version and the framework version, for example:
+
+```text
+Setup test
+Version 1.2.3 (42) · Framework 0.3.0
+```
+
+The footer is itself a 48dp target with a TalkBack description; tapping it
+closes the menu and opens About. This keeps the version reachable from every
+HOME page without adding it to the top bar.
+
+## Back behavior
+
+On a HOME page, Back is a small navigation stack:
+
+1. If the menu is open, Back closes it and stays on the page.
+2. Otherwise, if the current page is not Overview, Back returns to Overview.
+   This includes Setup, Tools, Help and About.
+3. On Overview, Back leaves the activity (Android's default).
+
+The selected destination survives rotation through `onSaveInstanceState`.
+
+Consent, running, result and uninstall are **full-screen flow stages**. They
+replace the HOME shell instead of opening as pages inside it, so the top bar,
+hamburger menu and page title are absent. They are not part of the Back stack
+above HOME; use their own actions to leave them: consent **Cancel** returns
+HOME, result **Done** returns to Setup and refreshes the preflight, uninstall
+**Cancel** returns HOME, and **Stop listening** stops the run. Back on a
+full-screen stage uses Android's default and leaves the activity.
+
+## Host actions
+
+A host adds app-specific shortcuts by overriding `hostActions()` and returning
+`SetupHostAction` values:
+
+```java
+@Override
+protected List<SetupHostAction> hostActions() {
+    return List.of(
+            SetupHostAction.of("open-agent", "Open Example Agent",
+                    "Starts Example Agent in Termux", this::openAgent),
+            SetupHostAction.of("open-terminal", "Open Termux", this::openTermux));
+}
+```
+
+The framework calls the hook on the UI thread on every HOME render. It preserves
+the returned order, treats a `null` list as empty, skips `null` entries and
+keeps the first action when two ids match. The action runs on the UI thread
+when tapped, either on its Overview button or in the menu's **App actions**
+section. The host owns the side effect, such as `startActivity()`, and must not
+retain the activity beyond its lifetime. The hook adds no permission and no
+dependency. The second `SetupHostAction.of` overload above omits the
+description; the description is used as the accessibility content description.
+
+Host actions never appear on Setup, Tools, Help or About, and never inside the
+full-screen flow stages.
+
+## Info buttons and help
+
+Small `ⓘ` buttons explain the nearby control. The icon is a 24dp vector in a
+48dp `ImageButton`, tinted with the theme's muted colour, and its content
+description comes from the help registry.
+
+Tapping `ⓘ`:
+
+- closes the hamburger menu first if it is open;
+- opens a platform `AlertDialog` with the topic title, body and an OK button
+  over the current page;
+- does not navigate, open a browser or run a command.
+
+The controls sit beside the Overview tagline, the readiness card title, each
+readiness row, the agent status title, the primary action, every Setup action,
+the Tools diagnostics entry point and the About version fields. The Help page
+iterates the same `SetupHelp` registry by group, so adding a topic there also
+adds its row. A topic has one stable id, one title, one body, one content
+description and exactly one group; `SetupHelpTest` rejects duplicates, missing
+resources and empty groups.

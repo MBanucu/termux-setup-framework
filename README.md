@@ -13,6 +13,20 @@ the host supply those.
 [![ci](https://github.com/MBanucu/termux-setup-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/MBanucu/termux-setup-framework/actions/workflows/ci.yml)
 [![emulator](https://github.com/MBanucu/termux-setup-framework/actions/workflows/emulator.yml/badge.svg)](https://github.com/MBanucu/termux-setup-framework/actions/workflows/emulator.yml)
 
+## Screens
+
+The shared page structure is documented in [docs/ui.md](docs/ui.md). The
+captures are real framebuffer dumps from the synthetic `SetupTestActivity` on
+the API 35 x86_64 emulator, not mockups.
+
+| Overview | Setup | Menu |
+|---|---|---|
+| [![Overview page with readiness, agent status and a host action](docs/images/ui/overview.png)](docs/ui.md#overview) | [![Setup page with ready Termux and the full readiness report](docs/images/ui/setup-ready.png)](docs/ui.md#setup) | [![Open menu with the current Setup page marked and the version footer](docs/images/ui/menu.png)](docs/ui.md#menu-and-version-footer) |
+| **Tools** | **Help** | **About** |
+| [![Tools page with the diagnostics entry point](docs/images/ui/tools.png)](docs/ui.md#tools) | [![Help page grouped before you start, setup actions, failures and about](docs/images/ui/help.png)](docs/ui.md#help) | [![About page with app, framework, recipe and license details](docs/images/ui/about.png)](docs/ui.md#about) |
+| **Setup, missing permission** | | |
+| [![Setup page with the missing RUN_COMMAND permission remediation](docs/images/ui/setup-missing-permission.png)](docs/ui.md#setup) | | |
+
 ## Coordinates
 
 | item | value |
@@ -287,7 +301,7 @@ and a one-line summary. The library declares no service of its own, schedules no
 background work and posts no notification. It hands each command to Termux's
 `RUN_COMMAND` service; Termux runs the command and owns its notification.
 
-### Screens
+### Screen contract
 
 `SetupActivity` turns the flow into a small navigation shell and the flow
 screens every app needs. A host subclasses it, returns its recipe and declares
