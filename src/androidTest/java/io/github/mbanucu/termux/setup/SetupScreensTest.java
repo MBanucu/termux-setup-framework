@@ -8,6 +8,7 @@ import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.action.ViewActions.swipeDown;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
@@ -35,6 +36,7 @@ import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
@@ -234,6 +236,69 @@ public final class SetupScreensTest {
             assertEquals(runningWidth[0], resultWidth[0]);
             assertEquals(running[0], result[0]);
             assertEquals(running[1], result[1]);
+        } finally {
+            device.executeShellCommand("wm size reset");
+            SystemClock.sleep(500L);
+        }
+    }
+
+    @Test
+    public void resultTerminalDragScrollsHistoryWithoutMovingThePage() throws IOException {
+        UiDevice device = UiDevice.getInstance(
+                InstrumentationRegistry.getInstrumentation());
+        try {
+            // A shorter page leaves room for the result to scroll, so the drag
+            // has a page offset that must survive.
+            device.executeShellCommand("wm size 1080x1600");
+            SystemClock.sleep(500L);
+            launch(SetupTestAgent.HISTORY);
+
+            waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+            navigateTo(R.id.setup_menu_setup);
+            waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+            onView(withId(R.id.setup_check)).perform(scrollTo(), click());
+
+            waitForEnabled(R.id.setup_primary, COMMAND_TIMEOUT_MS);
+            waitForTerminal(SetupTestAgent.HISTORY_LAST_LINE, COMMAND_TIMEOUT_MS);
+
+            int[] before = new int[3];
+            scenario.onActivity(activity -> {
+                ScrollView page = activity.findViewById(R.id.setup_root);
+                TerminalView terminal = activity.findViewById(R.id.setup_terminal);
+                int maxScroll = Math.max(0,
+                        page.getChildAt(0).getHeight() - page.getHeight());
+                page.scrollTo(0, maxScroll);
+                before[0] = maxScroll;
+                before[1] = page.getScrollY();
+                before[2] = terminal.scrollOffset();
+            });
+            assertTrue("the result page must scroll for the check to be meaningful",
+                    before[0] > 0);
+            assertTrue("the result page did not reach an offset", before[1] > 0);
+            assertEquals("the result terminal must start at the bottom", 0, before[2]);
+            onView(withId(R.id.setup_terminal)).check(matches(isDisplayed()));
+
+            onView(withId(R.id.setup_terminal)).perform(swipeDown());
+
+            int[] after = new int[2];
+            long deadline = SystemClock.uptimeMillis() + 5_000L;
+            do {
+                scenario.onActivity(activity -> {
+                    ScrollView page = activity.findViewById(R.id.setup_root);
+                    TerminalView terminal = activity.findViewById(R.id.setup_terminal);
+                    after[0] = page.getScrollY();
+                    after[1] = terminal.scrollOffset();
+                });
+                if (after[1] > before[2]) {
+                    break;
+                }
+                SystemClock.sleep(100L);
+            } while (SystemClock.uptimeMillis() < deadline);
+
+            assertTrue("a drag in the result terminal must scroll its history",
+                    after[1] > before[2]);
+            assertEquals("a terminal drag must not move the result page",
+                    before[1], after[0]);
         } finally {
             device.executeShellCommand("wm size reset");
             SystemClock.sleep(500L);

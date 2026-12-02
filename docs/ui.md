@@ -80,7 +80,9 @@ keeps the 16dp card inset, while the read-only terminal keeps the run page's
 terminal has its final size, so the replay uses the same grid as the live run
 and a long line wraps at the same columns on a tablet or wide landscape window.
 The summary, status and action cards keep their standard padding. The output
-keeps the same 3000-row history limit and **Copy output** action as before.
+keeps the same 3000-row history limit and **Copy output** action as before. A
+drag that starts in the terminal scrolls its history without moving the result
+page.
 
 ## Tools
 

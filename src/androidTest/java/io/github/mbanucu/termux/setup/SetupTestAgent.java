@@ -19,7 +19,8 @@ import java.util.Set;
  * uninstall, a destructive purge and diagnostics; the LF-only recipe checks
  * that multi-line output without carriage returns renders left-aligned; the
  * progress recipe checks that carriage-return redraws collapse into one row and
- * that the diagnostics terminal replays them the same way.
+ * that the diagnostics terminal replays them the same way; the history recipe
+ * fills the result terminal's scrollback for the nested-scroll check.
  */
 final class SetupTestAgent implements SetupAgent {
 
@@ -28,6 +29,7 @@ final class SetupTestAgent implements SetupAgent {
     static final String LF_ONLY = "lf-only";
     static final String PROGRESS = "progress";
     static final String GRID = "grid";
+    static final String HISTORY = "history";
 
     static final String INSTALL_OUTPUT = "synthetic install complete";
     static final String OPEN_OUTPUT = "synthetic open";
@@ -39,6 +41,9 @@ final class SetupTestAgent implements SetupAgent {
     static final String PROGRESS_FINAL = PROGRESS_PREFIX + " Done";
     static final String GRID_MARKER = "GRID_LINE=";
     static final String GRID_LINE = GRID_MARKER + repeat('x', 200);
+    static final int HISTORY_LINES = 120;
+    static final String HISTORY_LINE_PREFIX = "HISTORY_ROW=";
+    static final String HISTORY_LAST_LINE = HISTORY_LINE_PREFIX + HISTORY_LINES;
 
     private static final String INSTALL_COMMAND = "printf '" + INSTALL_OUTPUT + "\\n'";
     private static final String CHECK_COMMAND =
@@ -63,6 +68,12 @@ final class SetupTestAgent implements SetupAgent {
                     + "SETUP_VERSION=1.2.3\\n"
                     + "SETUP_PACKAGE=installed\\n"
                     + "SETUP_RUNTIME=ready\\n'; sleep 8";
+    private static final String HISTORY_CHECK_COMMAND =
+            "printf '" + HISTORY_LINE_PREFIX + "%d\\n' {1.." + HISTORY_LINES + "}; "
+                    + "printf 'SETUP_INSTALLED=true\\n"
+                    + "SETUP_VERSION=1.2.3\\n"
+                    + "SETUP_PACKAGE=installed\\n"
+                    + "SETUP_RUNTIME=ready\\n'";
     private static final String OPEN_COMMAND = "printf '" + OPEN_OUTPUT + "\\n'";
     private static final String UNINSTALL_COMMAND =
             "printf '" + UNINSTALL_OUTPUT + "\\n'";
@@ -87,6 +98,9 @@ final class SetupTestAgent implements SetupAgent {
         if (GRID.equals(recipe)) {
             return new SetupTestAgent(GRID);
         }
+        if (HISTORY.equals(recipe)) {
+            return new SetupTestAgent(HISTORY);
+        }
         return new SetupTestAgent(MINIMAL);
     }
 
@@ -106,6 +120,10 @@ final class SetupTestAgent implements SetupAgent {
         return GRID.equals(recipe);
     }
 
+    private boolean history() {
+        return HISTORY.equals(recipe);
+    }
+
     @Override
     public String id() {
         if (full()) {
@@ -116,6 +134,9 @@ final class SetupTestAgent implements SetupAgent {
         }
         if (grid()) {
             return "synthetic-grid";
+        }
+        if (history()) {
+            return "synthetic-history";
         }
         return lfOnly() ? "synthetic-lf-only" : "synthetic-minimal";
     }
@@ -130,6 +151,9 @@ final class SetupTestAgent implements SetupAgent {
         }
         if (grid()) {
             return "Synthetic Grid";
+        }
+        if (history()) {
+            return "Synthetic History";
         }
         return lfOnly() ? "Synthetic LF Only" : "Synthetic Minimal";
     }
@@ -155,6 +179,9 @@ final class SetupTestAgent implements SetupAgent {
         }
         if (grid()) {
             return GRID_CHECK_COMMAND;
+        }
+        if (history()) {
+            return HISTORY_CHECK_COMMAND;
         }
         return lfOnly() ? LF_ONLY_CHECK_COMMAND : CHECK_COMMAND;
     }

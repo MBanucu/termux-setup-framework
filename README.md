@@ -63,7 +63,7 @@ composite substitution to verify the next change against both apps before it is
 released. The low-level libraries are pinned by the framework itself:
 
 ```kotlin
-implementation("io.github.mbanucu:android-accessible-terminal:0.3.2")
+implementation("io.github.mbanucu:android-accessible-terminal:0.3.3")
 implementation("io.github.mbanucu:termux-run-command:0.1.0")
 implementation("io.github.mbanucu:termux-result:0.1.0")
 ```
