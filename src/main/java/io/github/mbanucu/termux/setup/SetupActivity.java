@@ -1090,18 +1090,21 @@ public abstract class SetupActivity extends Activity {
             }
             page.column.addView(summary);
 
-            String capturedOutput = resultOutput(result);
+            String capturedOutput = ResultText.forDisplay(result, output);
             if (isBlank(capturedOutput)) {
                 capturedOutput = getString(R.string.setup_no_output);
             }
             final String outputText = capturedOutput;
+            String copyOutput = ResultText.forCopy(result, output);
+            final String copyText = isBlank(copyOutput)
+                    ? getString(R.string.setup_no_output) : copyOutput;
             LinearLayout outputCard = card();
             addSectionTitle(outputCard, getString(R.string.setup_output));
             TerminalView view = new TerminalView(this);
             view.setId(R.id.setup_terminal);
             view.setReadOnly(true);
             view.setHistoryLimit(3000);
-            view.feed(TerminalText.forTerminal(outputText));
+            view.feed(outputText);
             LinearLayout.LayoutParams outputParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(240));
             outputCard.addView(view, outputParams);
@@ -1109,7 +1112,7 @@ public abstract class SetupActivity extends Activity {
             terminal = view;
 
             Button copy = actionButton(0, getString(R.string.setup_copy_output), false,
-                    () -> copyToClipboard(outputText));
+                    () -> copyToClipboard(copyText));
             addAction(page.column, copy);
         }
 
@@ -1487,20 +1490,6 @@ public abstract class SetupActivity extends Activity {
         if (!isBlank(status.lastError())) {
             addMuted(parent, getString(R.string.setup_status_error, status.lastError()));
         }
-    }
-
-    private String resultOutput(CommandResult result) {
-        if (result == null) {
-            return "";
-        }
-        // The result bundle is the authoritative, complete output. The live
-        // buffer is a fallback only: older Termux versions or a recreated
-        // activity can leave it empty even though the command produced output.
-        String bundle = result.output();
-        if (!bundle.isEmpty()) {
-            return bundle;
-        }
-        return result.streamed() ? output.toString() : "";
     }
 
     private void copyToClipboard(String text) {

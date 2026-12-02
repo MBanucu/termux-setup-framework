@@ -17,13 +17,15 @@ import java.util.Set;
  * print text: no package manager, no network and no file is touched. The
  * minimal recipe has only install and check; the full one adds open, a safe
  * uninstall, a destructive purge and diagnostics; the LF-only recipe checks
- * that multi-line output without carriage returns renders left-aligned.
+ * that multi-line output without carriage returns renders left-aligned; the
+ * progress recipe checks that carriage-return redraws collapse into one row.
  */
 final class SetupTestAgent implements SetupAgent {
 
     static final String MINIMAL = "minimal";
     static final String FULL = "full";
     static final String LF_ONLY = "lf-only";
+    static final String PROGRESS = "progress";
 
     static final String INSTALL_OUTPUT = "synthetic install complete";
     static final String OPEN_OUTPUT = "synthetic open";
@@ -31,6 +33,8 @@ final class SetupTestAgent implements SetupAgent {
     static final String PURGE_OUTPUT = "synthetic purge --purge";
     static final String LF_ONLY_FIRST_LINE = "SETUP_INSTALLED=false";
     static final String LF_ONLY_SECOND_LINE = "SETUP_PACKAGE=installed";
+    static final String PROGRESS_PREFIX = "Building dependency tree...";
+    static final String PROGRESS_FINAL = PROGRESS_PREFIX + " Done";
 
     private static final String INSTALL_COMMAND = "printf '" + INSTALL_OUTPUT + "\\n'";
     private static final String CHECK_COMMAND =
@@ -41,6 +45,14 @@ final class SetupTestAgent implements SetupAgent {
     private static final String LF_ONLY_CHECK_COMMAND =
             "printf '" + LF_ONLY_FIRST_LINE + "\\n"
                     + LF_ONLY_SECOND_LINE + "\\n'";
+    private static final String PROGRESS_CHECK_COMMAND =
+            "printf '" + PROGRESS_PREFIX + " 50%%\\r"
+                    + PROGRESS_PREFIX + " 50%%\\r"
+                    + PROGRESS_FINAL + "\\n"
+                    + "SETUP_INSTALLED=true\\n"
+                    + "SETUP_VERSION=1.2.3\\n"
+                    + "SETUP_PACKAGE=installed\\n"
+                    + "SETUP_RUNTIME=ready\\n'";
     private static final String OPEN_COMMAND = "printf '" + OPEN_OUTPUT + "\\n'";
     private static final String UNINSTALL_COMMAND =
             "printf '" + UNINSTALL_OUTPUT + "\\n'";
@@ -59,6 +71,9 @@ final class SetupTestAgent implements SetupAgent {
         if (LF_ONLY.equals(recipe)) {
             return new SetupTestAgent(LF_ONLY);
         }
+        if (PROGRESS.equals(recipe)) {
+            return new SetupTestAgent(PROGRESS);
+        }
         return new SetupTestAgent(MINIMAL);
     }
 
@@ -70,10 +85,17 @@ final class SetupTestAgent implements SetupAgent {
         return LF_ONLY.equals(recipe);
     }
 
+    private boolean progress() {
+        return PROGRESS.equals(recipe);
+    }
+
     @Override
     public String id() {
         if (full()) {
             return "synthetic-full";
+        }
+        if (progress()) {
+            return "synthetic-progress";
         }
         return lfOnly() ? "synthetic-lf-only" : "synthetic-minimal";
     }
@@ -82,6 +104,9 @@ final class SetupTestAgent implements SetupAgent {
     public String displayName() {
         if (full()) {
             return "Synthetic Full";
+        }
+        if (progress()) {
+            return "Synthetic Progress";
         }
         return lfOnly() ? "Synthetic LF Only" : "Synthetic Minimal";
     }
@@ -102,6 +127,9 @@ final class SetupTestAgent implements SetupAgent {
 
     @Override
     public String checkCommand() {
+        if (progress()) {
+            return PROGRESS_CHECK_COMMAND;
+        }
         return lfOnly() ? LF_ONLY_CHECK_COMMAND : CHECK_COMMAND;
     }
 
