@@ -89,3 +89,133 @@ jobs:
         run: >-
           ./gradlew --no-daemon --warning-mode all
           nmcpZipAggregation
+
+  # Consumer parity: both apps pin a released framework version, so clone them
+  # at main and build them with Gradle composite substitution (--include-build)
+  # against this checkout, not the pinned AAR. The app pins are compared to each
+  # other, not to projectVersion: a framework bump must merge before either app
+  # can bump. Device e2e and the byte-identical release build stay in the app
+  # repositories.
+  consumer-matrix:
+    name: consumer matrix
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Android SDK
+        run: |
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          manager=$(command -v sdkmanager || echo "$sdk/cmdline-tools/latest/bin/sdkmanager")
+          yes | "$manager" --licenses >/dev/null 2>&1 || true
+          "$manager" "platforms;android-35" "build-tools;36.0.0" >/dev/null
+          echo "ANDROID_HOME=$sdk" >>"$GITHUB_ENV"
+
+      - name: Clone consumers at main
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/consumers"
+          git clone --depth 1 --branch main \
+            https://github.com/MBanucu/opencode-termux-setup.git \
+            "$RUNNER_TEMP/consumers/opencode"
+          git clone --depth 1 --branch main \
+            https://github.com/MBanucu/freebuff-native-termux.git \
+            "$RUNNER_TEMP/consumers/freebuff"
+          for app in opencode freebuff; do
+            echo "$app $(git -C "$RUNNER_TEMP/consumers/$app" rev-parse HEAD)"
+          done
+
+      - name: Check pins, entry points and F-Droid recipes
+        run: |
+          python3 test/consumer-matrix.py \
+            --framework-root "$GITHUB_WORKSPACE" \
+            --opencode "$RUNNER_TEMP/consumers/opencode" \
+            --freebuff "$RUNNER_TEMP/consumers/freebuff"
+
+      # The framework AAR is replaced by the project in this checkout for the
+      # whole build: debug, instrumentation APK, release and unit tests.
+      - name: Build opencode against the framework checkout
+        run: |
+          set -o pipefail
+          cd "$RUNNER_TEMP/consumers/opencode/android"
+          log="$RUNNER_TEMP/consumer-opencode.log"
+          for attempt in 1 2 3 4; do
+            if ./gradlew --no-daemon --include-build "$GITHUB_WORKSPACE" \
+                assembleDebug assembleDebugAndroidTest assembleRelease \
+                testDebugUnitTest 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            echo "::warning::opencode consumer build attempt $attempt failed"
+            grep -E 'error:|429|Could not (resolve|find)|FAILURE|What went wrong' \
+              "$log" | head -15 || true
+            [ "$attempt" -lt 4 ] || break
+            sleep $((attempt * 25))
+          done
+          echo "::error::opencode consumer build failed after 4 attempts"
+          exit 1
+
+      - name: Prove opencode used the framework checkout
+        run: |
+          set -o pipefail
+          cd "$RUNNER_TEMP/consumers/opencode/android"
+          insight="$RUNNER_TEMP/consumer-opencode-dependency-insight.txt"
+          ./gradlew --no-daemon -q --include-build "$GITHUB_WORKSPACE" \
+            :app:dependencyInsight --configuration debugRuntimeClasspath \
+            --dependency termux-setup-framework 2>&1 | tee "$insight"
+          if ! grep -Eq -- '->[[:space:]]*project|project[[:space:]]*:termux-setup-framework' \
+              "$insight"; then
+            echo "::error::opencode resolved the published AAR, not the framework checkout"
+            exit 1
+          fi
+
+      - name: Build freebuff against the framework checkout
+        run: |
+          set -o pipefail
+          cd "$RUNNER_TEMP/consumers/freebuff/android"
+          log="$RUNNER_TEMP/consumer-freebuff.log"
+          for attempt in 1 2 3 4; do
+            if ./gradlew --no-daemon --include-build "$GITHUB_WORKSPACE" \
+                assembleDebug assembleDebugAndroidTest assembleRelease \
+                testDebugUnitTest 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            echo "::warning::freebuff consumer build attempt $attempt failed"
+            grep -E 'error:|429|Could not (resolve|find)|FAILURE|What went wrong' \
+              "$log" | head -15 || true
+            [ "$attempt" -lt 4 ] || break
+            sleep $((attempt * 25))
+          done
+          echo "::error::freebuff consumer build failed after 4 attempts"
+          exit 1
+
+      - name: Prove freebuff used the framework checkout
+        run: |
+          set -o pipefail
+          cd "$RUNNER_TEMP/consumers/freebuff/android"
+          insight="$RUNNER_TEMP/consumer-freebuff-dependency-insight.txt"
+          ./gradlew --no-daemon -q --include-build "$GITHUB_WORKSPACE" \
+            :app:dependencyInsight --configuration debugRuntimeClasspath \
+            --dependency termux-setup-framework 2>&1 | tee "$insight"
+          if ! grep -Eq -- '->[[:space:]]*project|project[[:space:]]*:termux-setup-framework' \
+              "$insight"; then
+            echo "::error::freebuff resolved the published AAR, not the framework checkout"
+            exit 1
+          fi
+
+      - name: Upload consumer logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: consumer-matrix-logs
+          path: |
+            ${{ runner.temp }}/consumer-*.log
+            ${{ runner.temp }}/consumer-*.txt
+          if-no-files-found: ignore

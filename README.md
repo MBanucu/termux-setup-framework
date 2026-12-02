@@ -37,9 +37,11 @@ reusable screens, the Termux transport and the on-demand `Supervisor` described
 below. `0.2.1` fixes LF-only command output rendering as a staircase in the
 result terminal ([#14](https://github.com/MBanucu/termux-setup-framework/issues/14)).
 
-They do not use the framework as a source project or a Gradle composite build.
-A framework change is released as a new version, and each app pins the version it
-has tested. The low-level libraries are pinned by the framework itself:
+The apps consume the framework as a published AAR, not as a source project or a
+Gradle composite build in their own repositories. A framework change is released
+as a new version, and each app pins the version it has tested. Framework CI uses
+composite substitution to verify the next change against both apps before it is
+released. The low-level libraries are pinned by the framework itself:
 
 ```kotlin
 implementation("io.github.mbanucu:android-accessible-terminal:0.3.2")
@@ -400,10 +402,12 @@ Neither is published or names a real product.
 │       └── package-info.java
 ├── src/test/java/...                 JVM tests and the synthetic contract recipe
 ├── src/androidTest/                  emulator host, synthetic recipes and screen tests
+├── test/consumer-matrix.py           consumer pin, entry-point and recipe checks
 └── .github/
     ├── scripts/emulator-setup-test.sh  Termux install, bootstrap and instrumentation
     └── workflows/
-        ├── ci.yml                    wrapper check, AAR build, JVM tests, publishing smoke
+        ├── ci.yml                    wrapper check, AAR build, JVM tests, publishing smoke,
+        │                             consumer matrix
         ├── emulator.yml              hosted x86_64 screen instrumentation (not required)
         └── release.yml               Central Portal publication on a version tag
 ```
@@ -430,11 +434,40 @@ key. It does not run on a phone. The JVM tests cover the preflight combinations,
 invalid recipes, consent, capability gating, destructive uninstall gating, every
 dispatch path, status parsing and listener transitions.
 
+### Consumer matrix
+
+Every framework pull request also builds the real consumers. The `consumer
+matrix` job clones `MBanucu/opencode-termux-setup` and
+`MBanucu/freebuff-native-termux` at `main`, then runs `assembleDebug`,
+`assembleDebugAndroidTest`, `assembleRelease` and `testDebugUnitTest` in each
+`android/` directory with `--include-build` pointing at the framework checkout.
+The Gradle composite substitutes this checkout for the published
+`termux-setup-framework` AAR, so a framework API break fails here before a
+release, while the apps keep pinning a released version. One run covers the
+framework AAR and JVM tests plus both consumers' debug, instrumentation, release
+and unit-test builds; a dependency-insight step fails if the substitution did
+not actually replace the AAR.
+
+The static check reads both version catalogs and fails when the
+`termux-setup-framework` pin is missing or the two pins disagree. It does not
+compare them to the framework's in-development `projectVersion`: a version bump
+merges here before either app can pin it. The same check requires each main
+Activity to extend `SetupActivity`, rejects a reappearing local `SetupActivity`,
+`ConsentDialog`, `SetupFlow` or `SetupState`, and validates that each app's
+F-Droid recipe still names the repository, uses `subdir: android` and has a
+`gradle:` build.
+
+The `consumer matrix` check is the merge gate for framework changes. Device e2e
+stays in each app's CI, including opencode's uninstall coverage, and so does the
+byte-identical release build: the framework job compiles and tests both apps, it
+does not pretend to replace a device or a release reproducibility check. The two
+pre-existing required checks remain `Gradle wrapper` and `build and JVM tests`;
+add `consumer matrix` to the ruleset once it has run green.
+
 The screen layer and the Termux-backed command transport run on a hosted x86_64
 emulator in `emulator.yml`. The check is named
 `emulator instrumentation (API 35)`; it is deliberately **not** a required
-check, so an emulator outage cannot block a contract-only change. The two
-required checks remain `Gradle wrapper` and `build and JVM tests`.
+check, so an emulator outage cannot block a contract-only change.
 
 The emulator job builds only `:assembleDebugAndroidTest`, installs the
 debuggable Termux x86_64 build, writes `allow-external-apps=true` through
