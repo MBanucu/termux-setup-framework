@@ -143,16 +143,32 @@ adb shell "pm grant $test_package com.termux.permission.RUN_COMMAND" \
 phase "check no system dialog came back"
 clear_system_dialogs
 
+# The capture test writes to the instrumentation target's external files dir.
+# The emulator is gone after this script, so pull the files while it is alive.
+screenshot_source="/sdcard/Android/data/$test_package/files/ui-captures"
+screenshot_dir="$log_dir/ui-captures"
+adb shell rm -rf "$screenshot_source" >/dev/null 2>&1 || true
+
 phase "run the instrumentation"
 log="$log_dir/instrumentation.txt"
 set +e
 timeout "${INSTRUMENT_TIMEOUT:-900}" adb shell am instrument -w -r \
-    -e class io.github.mbanucu.termux.setup.SetupScreensTest \
+    -e class io.github.mbanucu.termux.setup.SetupScreensTest,\
+io.github.mbanucu.termux.setup.SetupScreensCaptureTest \
     "$test_package/androidx.test.runner.AndroidJUnitRunner" \
     >"$log" 2>&1
 status=$?
 set -e
 cat "$log"
+
+phase "collect screenshots"
+rm -rf "$screenshot_dir"
+mkdir -p "$screenshot_dir"
+if ! adb pull "$screenshot_source/." "$screenshot_dir/" >/dev/null 2>&1; then
+    echo "::warning::could not pull $screenshot_source" >&2
+fi
+ls -l "$screenshot_dir"
+
 if [ "$status" -ne 0 ]; then
     echo "::error::instrumentation exited $status" >&2
     exit "$status"
@@ -161,6 +177,12 @@ if ! grep -qE '^OK \([1-9][0-9]* tests?\)' "$log"; then
     echo "::error::instrumentation produced no successful test summary" >&2
     exit 1
 fi
+for name in overview setup-ready setup-missing-permission tools help about menu; do
+    if [ ! -s "$screenshot_dir/$name.png" ]; then
+        echo "::error::capture test produced no $name.png" >&2
+        exit 1
+    fi
+done
 
 phase "collect logs"
 adb logcat -d -b all >"$log_dir/logcat.txt" 2>&1 || true

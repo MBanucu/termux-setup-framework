@@ -1,0 +1,227 @@
+/*
+ * Copyright (C) 2026 MBanucu
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package io.github.mbanucu.termux.setup;
+
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.anything;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+import android.content.Intent;
+import android.os.SystemClock;
+import android.view.View;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.UiDevice;
+import io.github.mbanucu.R;
+import java.io.File;
+import org.hamcrest.Matcher;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+/**
+ * Captures the real screen pixels for {@code docs/ui.md} on the emulator.
+ *
+ * <p>The tests drive the same synthetic host, menu and controls as
+ * {@link SetupScreensTest}, then ask {@link UiDevice#takeScreenshot(File)} for
+ * the framebuffer. Nothing is drawn or composited here: each file is exactly
+ * what the emulator displayed for that state. The files go to the test app's
+ * external files directory, which
+ * {@code .github/scripts/emulator-setup-test.sh} pulls before the emulator
+ * shuts down.
+ */
+@RunWith(AndroidJUnit4.class)
+public final class SetupScreensCaptureTest {
+
+    private static final long READY_TIMEOUT_MS = 30_000L;
+    private static final String CAPTURE_DIR = "ui-captures";
+
+    private ActivityScenario<SetupTestActivity> scenario;
+    private UiDevice device;
+    private File outputDir;
+
+    @Before
+    public void setUp() {
+        device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        outputDir = InstrumentationRegistry.getInstrumentation().getTargetContext()
+                .getExternalFilesDir(CAPTURE_DIR);
+        assertNotNull("the test app has no external files directory", outputDir);
+        assertTrue("cannot create " + outputDir, outputDir.isDirectory() || outputDir.mkdirs());
+    }
+
+    @After
+    public void tearDown() {
+        if (scenario != null) {
+            scenario.close();
+            scenario = null;
+        }
+    }
+
+    @Test
+    public void capturesOverviewWithHostActions() {
+        launch(SetupTestAgent.MINIMAL, null, SetupTestActivity.HOST_ACTIONS_SINGLE);
+        waitForPage(R.string.setup_page_overview);
+        onView(withText(SetupTestActivity.HOST_ACTION_LABEL)).perform(scrollTo())
+                .check(matches(isDisplayed()));
+
+        capture("overview");
+    }
+
+    @Test
+    public void capturesSetupWithReadyTermux() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPage(R.string.setup_page_overview);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPage(R.string.setup_page_setup);
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+
+        capture("setup-ready");
+    }
+
+    @Test
+    public void capturesSetupWithMissingPermission() {
+        launch(SetupTestAgent.MINIMAL, SetupTestActivity.PROBES_MISSING_PERMISSION);
+        waitForPage(R.string.setup_page_overview);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPage(R.string.setup_page_setup);
+        waitForPresent(R.id.setup_grant, READY_TIMEOUT_MS);
+        waitForPresent(R.id.setup_open_settings, READY_TIMEOUT_MS);
+
+        capture("setup-missing-permission");
+    }
+
+    @Test
+    public void capturesToolsPage() {
+        launch(SetupTestAgent.FULL);
+        waitForPage(R.string.setup_page_overview);
+        navigateTo(R.id.setup_menu_tools);
+        waitForPage(R.string.setup_page_tools);
+        waitForPresent(R.id.setup_diagnostics, READY_TIMEOUT_MS);
+
+        capture("tools");
+    }
+
+    @Test
+    public void capturesHelpPage() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPage(R.string.setup_page_overview);
+        navigateTo(R.id.setup_menu_help);
+        waitForPage(R.string.setup_page_help);
+        waitForPresent(R.id.setup_help_group_before, READY_TIMEOUT_MS);
+
+        capture("help");
+    }
+
+    @Test
+    public void capturesAboutPage() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPage(R.string.setup_page_overview);
+        navigateTo(R.id.setup_menu_about);
+        waitForPage(R.string.setup_page_about);
+        waitForPresent(R.id.setup_about_app, READY_TIMEOUT_MS);
+
+        capture("about");
+    }
+
+    @Test
+    public void capturesMenuWithCurrentPageMarkerAndVersionFooter() {
+        launch(SetupTestAgent.FULL);
+        waitForPage(R.string.setup_page_overview);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPage(R.string.setup_page_setup);
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+
+        openMenu();
+        waitForPresent(R.id.setup_menu_footer, READY_TIMEOUT_MS);
+        String[] currentLabel = new String[1];
+        scenario.onActivity(activity -> currentLabel[0] = activity.getString(
+                R.string.setup_menu_current_label,
+                activity.getString(R.string.setup_page_setup)));
+        onView(withId(R.id.setup_menu_setup)).inRoot(isDialog())
+                .check(matches(allOf(isDisplayed(), withText(currentLabel[0]))));
+
+        capture("menu");
+    }
+
+    private void capture(String name) {
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        SystemClock.sleep(300L);
+        File file = new File(outputDir, name + ".png");
+        if (file.exists() && !file.delete()) {
+            throw new AssertionError("cannot replace " + file);
+        }
+        assertTrue("UiDevice could not write " + file, device.takeScreenshot(file));
+        assertTrue("screenshot is missing: " + file, file.isFile());
+        assertTrue("screenshot is empty: " + file, file.length() > 0L);
+    }
+
+    private void waitForPage(int titleRes) {
+        waitFor(R.id.setup_page_title, READY_TIMEOUT_MS, withText(titleRes));
+    }
+
+    private void launch(String recipe) {
+        launch(recipe, null, null);
+    }
+
+    private void launch(String recipe, String probes) {
+        launch(recipe, probes, null);
+    }
+
+    private void launch(String recipe, String probes, String hostActions) {
+        Context context = InstrumentationRegistry.getInstrumentation().getContext();
+        Intent intent = new Intent(context, SetupTestActivity.class);
+        intent.putExtra(SetupTestActivity.EXTRA_RECIPE, recipe);
+        if (probes != null) {
+            intent.putExtra(SetupTestActivity.EXTRA_PROBES, probes);
+        }
+        if (hostActions != null) {
+            intent.putExtra(SetupTestActivity.EXTRA_HOST_ACTIONS, hostActions);
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        scenario = ActivityScenario.launch(intent);
+    }
+
+    private static void openMenu() {
+        onView(withId(R.id.setup_menu)).perform(click());
+    }
+
+    private static void navigateTo(int destinationId) {
+        openMenu();
+        waitForPresent(destinationId, READY_TIMEOUT_MS);
+        onView(withId(destinationId)).perform(click());
+    }
+
+    private static void waitForPresent(int id, long timeoutMillis) {
+        waitFor(id, timeoutMillis, anything());
+    }
+
+    private static void waitFor(int id, long timeoutMillis, Matcher<? super View> check) {
+        long deadline = SystemClock.uptimeMillis() + timeoutMillis;
+        AssertionError last = null;
+        while (SystemClock.uptimeMillis() < deadline) {
+            try {
+                onView(withId(id)).check(matches(check));
+                return;
+            } catch (AssertionError | RuntimeException notYet) {
+                last = notYet instanceof AssertionError
+                        ? (AssertionError) notYet : new AssertionError(notYet);
+                SystemClock.sleep(200L);
+            }
+        }
+        throw last == null ? new AssertionError("view " + id + " never appeared") : last;
+    }
+}
