@@ -22,6 +22,7 @@ import static org.hamcrest.Matchers.anything;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -40,8 +41,10 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.matcher.BoundedMatcher;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.UiDevice;
 import io.github.mbanucu.R;
 import io.github.mbanucu.terminal.TerminalView;
+import java.io.IOException;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.junit.After;
@@ -180,6 +183,61 @@ public final class SetupScreensTest {
                 .check(matches(not(hasTerminalText("50%"))));
         onView(withText(R.string.setup_diagnostics_close)).inRoot(isDialog())
                 .perform(click());
+    }
+
+    @Test
+    public void wideResultReplaysAtTheLiveGridWidth() throws IOException {
+        UiDevice device = UiDevice.getInstance(
+                InstrumentationRegistry.getInstrumentation());
+        try {
+            device.executeShellCommand("wm size 1600x2560");
+            SystemClock.sleep(500L);
+            launch(SetupTestAgent.GRID);
+
+            waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+            navigateTo(R.id.setup_menu_setup);
+            waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+            onView(withId(R.id.setup_check)).perform(scrollTo(), click());
+
+            waitForTerminal(SetupTestAgent.GRID_LINE, COMMAND_TIMEOUT_MS);
+            waitForTerminal("SETUP_RUNTIME=ready", COMMAND_TIMEOUT_MS);
+
+            String[] running = new String[2];
+            int[] runningWidth = new int[1];
+            boolean[] stillRunning = new boolean[1];
+            scenario.onActivity(activity -> {
+                stillRunning[0] = activity.findViewById(R.id.setup_secondary) != null
+                        && activity.findViewById(R.id.setup_primary) == null;
+                TerminalView view = activity.findViewById(R.id.setup_terminal);
+                if (view != null) {
+                    runningWidth[0] = view.getWidth();
+                    running[0] = view.screenText();
+                    running[1] = view.cursor();
+                }
+            });
+            assertTrue("the command finished before the running grid was captured",
+                    stillRunning[0]);
+            assertTrue("the run terminal was not laid out", runningWidth[0] > 0);
+
+            waitForEnabled(R.id.setup_primary, COMMAND_TIMEOUT_MS);
+            waitForTerminal(SetupTestAgent.GRID_LINE, COMMAND_TIMEOUT_MS);
+
+            String[] result = new String[2];
+            int[] resultWidth = new int[1];
+            scenario.onActivity(activity -> {
+                TerminalView view = activity.findViewById(R.id.setup_terminal);
+                resultWidth[0] = view.getWidth();
+                result[0] = view.screenText();
+                result[1] = view.cursor();
+            });
+            assertTrue("the result terminal was not laid out", resultWidth[0] > 0);
+            assertEquals(runningWidth[0], resultWidth[0]);
+            assertEquals(running[0], result[0]);
+            assertEquals(running[1], result[1]);
+        } finally {
+            device.executeShellCommand("wm size reset");
+            SystemClock.sleep(500L);
+        }
     }
 
     @Test
