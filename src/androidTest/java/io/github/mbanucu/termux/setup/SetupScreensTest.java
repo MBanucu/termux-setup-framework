@@ -125,6 +125,38 @@ public final class SetupScreensTest {
     }
 
     @Test
+    public void progressCheckReplaysTheStreamedPtyAsOneRow() {
+        launch(SetupTestAgent.PROGRESS);
+
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_check)).perform(scrollTo(), click());
+
+        waitForEnabled(R.id.setup_primary, COMMAND_TIMEOUT_MS);
+        waitForTerminal(SetupTestAgent.PROGRESS_FINAL, COMMAND_TIMEOUT_MS);
+
+        int[] rows = new int[3];
+        scenario.onActivity(activity -> {
+            TerminalView view = activity.findViewById(R.id.setup_terminal);
+            String screen = view == null ? "" : view.screenText();
+            for (String row : screen.split("\n", -1)) {
+                if (row.startsWith(SetupTestAgent.PROGRESS_FINAL)) {
+                    rows[0]++;
+                } else if (row.startsWith(SetupTestAgent.PROGRESS_PREFIX)) {
+                    rows[1]++;
+                }
+                if (row.contains("50%")) {
+                    rows[2]++;
+                }
+            }
+        });
+        assertEquals(1, rows[0]);
+        assertEquals(0, rows[1]);
+        assertEquals(0, rows[2]);
+    }
+
+    @Test
     public void fullRecipeExposesOpenUninstallAndDiagnosticsOnTheirPages() {
         launch(SetupTestAgent.FULL);
 

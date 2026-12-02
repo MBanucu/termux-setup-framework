@@ -441,7 +441,7 @@ The flow stages stay full-screen without the navigation bar:
 |---|---|
 | consent | The title, size, sources and the exact install command; Start is disabled until the preflight can run a command. |
 | run | A `TerminalView` with live output when the host holds INTERNET; otherwise the finished command's output arrives in the result bundle. Install, check and uninstall are read-only. An OPEN command accepts input and answers terminal queries when live output is active. |
-| result/check | A success or failure summary, the exit code, and the captured output. A check also renders the parsed status card. Dismissing a result returns to Setup so the refreshed readiness and status are visible. |
+| result/check | A success or failure summary, the exit code, and the captured output. The output pane replays the streamed PTY buffer when live output was available, so carriage-return progress redraws in place, and falls back to the finalized result bundle otherwise. "Copy output" uses the logical bundle text rather than the raw stream. A check also renders the parsed status card. Dismissing a result returns to Setup so the refreshed readiness and status are visible. |
 | uninstall choices | Every non-destructive option and, when `PURGE` is declared, every destructive one with its warning and exact command. |
 
 The views have stable `setup_*` ids in `res/values/ids.xml` so a host or an
@@ -478,7 +478,9 @@ crash or a hidden requirement.
 The command wrapper uses `script(1)` for a PTY and `stdbuf(1)` when Termux has
 them. Without `script` it runs `bash -lc` directly; without `stdbuf` the tee is
 still usable, only less prompt. In both cases the result bundle carries the
-complete output. The framework still requires Termux and the
+complete output. The result page replays the streamed buffer when there was one
+and falls back to that bundle otherwise, so a host without live output still
+shows the finished command. The framework still requires Termux and the
 `com.termux.permission.RUN_COMMAND` grant; the manifest carries the package
 query needed to see Termux on Android 11+, and the dependency contributes the
 permission declaration. Neither the library nor its manifest requests INTERNET.
