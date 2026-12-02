@@ -23,6 +23,7 @@ public final class SetupTestActivity extends SetupActivity {
     static final String EXTRA_RECIPE = "setup_test_recipe";
     static final String EXTRA_PROBES = "setup_test_probes";
     static final String PROBES_MISSING_PERMISSION = "missing-permission";
+    static final String PROBES_NO_TERMUX = "no-termux";
 
     @Override
     protected SetupAgent agent() {
@@ -35,9 +36,14 @@ public final class SetupTestActivity extends SetupActivity {
     @Override
     protected TermuxPreflight.Probes probes() {
         Intent intent = getIntent();
-        if (intent != null && PROBES_MISSING_PERMISSION.equals(
-                intent.getStringExtra(EXTRA_PROBES))) {
-            return new MissingPermissionProbes();
+        if (intent != null) {
+            String probes = intent.getStringExtra(EXTRA_PROBES);
+            if (PROBES_MISSING_PERMISSION.equals(probes)) {
+                return new MissingPermissionProbes();
+            }
+            if (PROBES_NO_TERMUX.equals(probes)) {
+                return new NoTermuxProbes();
+            }
         }
         return super.probes();
     }
@@ -47,6 +53,19 @@ public final class SetupTestActivity extends SetupActivity {
         @Override
         public boolean isTermuxInstalled() {
             return true;
+        }
+
+        @Override
+        public boolean isRunCommandPermissionGranted() {
+            return false;
+        }
+    }
+
+    private static final class NoTermuxProbes implements TermuxPreflight.Probes {
+
+        @Override
+        public boolean isTermuxInstalled() {
+            return false;
         }
 
         @Override

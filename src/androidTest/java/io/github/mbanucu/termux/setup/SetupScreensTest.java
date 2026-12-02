@@ -10,6 +10,7 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
@@ -61,6 +62,7 @@ public final class SetupScreensTest {
     private static final long COMMAND_TIMEOUT_MS = 60_000L;
 
     private ActivityScenario<SetupTestActivity> scenario;
+    private String recipe;
 
     @After
     public void tearDown() {
@@ -434,6 +436,184 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_nav_setup)).check(doesNotExist());
     }
 
+    @Test
+    public void overviewInfoButtonsExplainEachPart() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        openInfo(R.id.setup_info_what, SetupHelp.WHAT_THIS_APP_DOES);
+        closeInfo();
+        openInfo(R.id.setup_info_readiness, SetupHelp.HOW_READINESS_IS_CHECKED);
+        closeInfo();
+        openInfo(R.id.setup_info_status, SetupHelp.STATUS);
+        closeInfo();
+        openInfo(R.id.setup_info_primary_action, SetupHelp.PRIMARY_ACTION);
+        closeInfo();
+
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_overview)));
+    }
+
+    @Test
+    public void setupReadinessInfoButtonsExplainEveryCheck() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPresent(R.id.setup_info_termux, READY_TIMEOUT_MS);
+
+        openInfo(R.id.setup_info_termux, SetupHelp.TERMUX);
+        closeInfo();
+        openInfo(R.id.setup_info_permission, SetupHelp.RUN_COMMAND_PERMISSION);
+        closeInfo();
+        openInfo(R.id.setup_info_external, SetupHelp.ALLOW_EXTERNAL_APPS);
+        closeInfo();
+
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_setup)));
+    }
+
+    @Test
+    public void setupActionInfoButtonsExplainEveryAction() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPresent(R.id.setup_info_reinstall, READY_TIMEOUT_MS);
+
+        openInfo(R.id.setup_info_reinstall, SetupHelp.REINSTALL);
+        closeInfo();
+        openInfo(R.id.setup_info_check, SetupHelp.CHECK_SETUP);
+        closeInfo();
+        openInfo(R.id.setup_info_uninstall, SetupHelp.UNINSTALL);
+        closeInfo();
+        openInfo(R.id.setup_info_refresh, SetupHelp.REFRESH);
+        closeInfo();
+
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_setup)));
+    }
+
+    @Test
+    public void setupMissingPermissionActionsHaveInfoButtons() {
+        launch(SetupTestAgent.MINIMAL, SetupTestActivity.PROBES_MISSING_PERMISSION);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPresent(R.id.setup_info_grant, READY_TIMEOUT_MS);
+
+        openInfo(R.id.setup_info_grant, SetupHelp.GRANT_TERMUX_PERMISSION);
+        closeInfo();
+        openInfo(R.id.setup_info_open_settings, SetupHelp.OPEN_APP_SETTINGS);
+        closeInfo();
+
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_setup)));
+    }
+
+    @Test
+    public void setupMissingTermuxActionHasAnInfoButton() {
+        launch(SetupTestAgent.MINIMAL, SetupTestActivity.PROBES_NO_TERMUX);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPresent(R.id.setup_info_install_termux, READY_TIMEOUT_MS);
+
+        openInfo(R.id.setup_info_install_termux, SetupHelp.INSTALL_TERMUX);
+        closeInfo();
+
+        onView(withId(R.id.setup_install_termux)).check(matches(isDisplayed()));
+    }
+
+    @Test
+    public void toolsAndAboutInfoButtonsExplainTheirPages() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_tools);
+        waitForPresent(R.id.setup_info_diagnostics, READY_TIMEOUT_MS);
+        openInfo(R.id.setup_info_diagnostics, SetupHelp.DIAGNOSTICS);
+        closeInfo();
+        onView(withId(R.id.setup_diagnostics)).check(matches(isDisplayed()));
+
+        navigateTo(R.id.setup_menu_about);
+        waitForPresent(R.id.setup_info_about_version, READY_TIMEOUT_MS);
+        openInfo(R.id.setup_info_about_version, SetupHelp.BUG_REPORT);
+        closeInfo();
+        openInfo(R.id.setup_info_about_framework, SetupHelp.BUG_REPORT);
+        closeInfo();
+
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_about)));
+    }
+
+    @Test
+    public void helpPageListsEveryRegistryTopicInItsGroup() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_help);
+        waitForPresent(R.id.setup_help_group_before, READY_TIMEOUT_MS);
+
+        onView(withId(R.id.setup_help_group_before)).check(matches(
+                withText(R.string.setup_help_group_before)));
+        onView(withId(R.id.setup_help_group_setup)).check(matches(
+                withText(R.string.setup_help_group_setup)));
+        onView(withId(R.id.setup_help_group_failures)).check(matches(
+                withText(R.string.setup_help_group_failures)));
+        onView(withId(R.id.setup_help_group_about)).check(matches(
+                withText(R.string.setup_help_group_about)));
+
+        for (SetupHelp topic : SetupHelp.values()) {
+            onView(withText(topic.titleRes())).perform(scrollTo())
+                    .check(matches(isDisplayed()));
+        }
+
+        onView(withText(SetupHelp.TERMUX.titleRes())).perform(scrollTo(), click());
+        assertHelpDialog(SetupHelp.TERMUX);
+        closeInfo();
+
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_help)));
+    }
+
+    @Test
+    public void infoButtonClosesAnOpenMenuBeforeShowingHelp() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        openMenu();
+        waitForPresent(R.id.setup_menu_overview, READY_TIMEOUT_MS);
+
+        scenario.onActivity(activity ->
+                activity.findViewById(R.id.setup_info_what).performClick());
+
+        assertHelpDialog(SetupHelp.WHAT_THIS_APP_DOES);
+        closeInfo();
+
+        onView(withId(R.id.setup_menu_overview)).check(doesNotExist());
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_overview)));
+    }
+
+    private void openInfo(int id, SetupHelp topic) {
+        onView(withId(id)).check(matches(
+                withContentDescription(topic.contentDescriptionRes())));
+        onView(withId(id)).perform(scrollTo(), click());
+        assertHelpDialog(topic);
+    }
+
+    private void assertHelpDialog(SetupHelp topic) {
+        onView(withText(topic.titleRes())).inRoot(isDialog())
+                .check(matches(isDisplayed()));
+        onView(withText(expectedBody(topic))).inRoot(isDialog())
+                .check(matches(isDisplayed()));
+    }
+
+    private String expectedBody(SetupHelp topic) {
+        String[] value = new String[1];
+        scenario.onActivity(activity -> value[0] = activity.getString(
+                topic.bodyRes(), SetupTestAgent.of(recipe).displayName()));
+        return value[0];
+    }
+
+    private static void closeInfo() {
+        onView(withText(R.string.setup_help_close)).inRoot(isDialog()).perform(click());
+    }
+
     private static String expectedMenuVersion(SetupTestActivity activity) {
         PackageInfo info = packageInfo(activity);
         return activity.getString(R.string.setup_menu_version, appLabel(activity),
@@ -488,6 +668,7 @@ public final class SetupScreensTest {
     }
 
     private void launch(String recipe, String probes) {
+        this.recipe = recipe;
         Context context = InstrumentationRegistry.getInstrumentation().getContext();
         Intent intent = new Intent(context, SetupTestActivity.class);
         intent.putExtra(SetupTestActivity.EXTRA_RECIPE, recipe);

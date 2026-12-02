@@ -17,6 +17,7 @@
     <string name="setup_page_overview">Overview</string>
     <string name="setup_page_setup">Setup</string>
     <string name="setup_page_tools">Tools</string>
+    <string name="setup_page_help">Help</string>
     <string name="setup_page_about">About</string>
     <string name="setup_setup_details">Setup details</string>
     <string name="setup_menu_version">%1$s\nVersion %2$s · Framework %3$s</string>
@@ -41,6 +42,78 @@
     <string name="setup_about_capability_adb_command">ADB command</string>
     <string name="setup_about_copy">Copy version info</string>
     <string name="setup_about_copied">Version info copied.</string>
+
+    <string name="setup_help_intro">Short explanations for the checks and actions in this app.</string>
+    <string name="setup_help_close">OK</string>
+    <string name="setup_help_row">%1$s, opens explanation</string>
+    <string name="setup_help_group_before">Before you start</string>
+    <string name="setup_help_group_setup">Setup actions</string>
+    <string name="setup_help_group_failures">If something fails</string>
+    <string name="setup_help_group_about">About this app</string>
+
+    <string name="setup_help_what_title">What this app does</string>
+    <string name="setup_help_what_body">This app installs, checks, opens or removes %1$s inside Termux. Every command is shown before it runs, and the setup screen never sends anything by itself.</string>
+    <string name="setup_help_what_description">About what this app does</string>
+
+    <string name="setup_help_readiness_title">How readiness is checked</string>
+    <string name="setup_help_readiness_body">The app asks Android whether Termux is installed and whether this app holds the RUN_COMMAND permission. Termux keeps allow-external-apps in its private files, so the app cannot read it directly; that check stays unknown until Termux accepts or refuses a command.</string>
+    <string name="setup_help_readiness_description">About how readiness is checked</string>
+
+    <string name="setup_help_termux_title">Termux</string>
+    <string name="setup_help_termux_body">Termux is the terminal app that runs %1$s. If it is missing, install it from F-Droid or Google Play, open it once so it finishes setting up, then refresh this check.</string>
+    <string name="setup_help_termux_description">About the Termux check</string>
+
+    <string name="setup_help_permission_title">RUN_COMMAND permission</string>
+    <string name="setup_help_permission_body">Android must grant this app the com.termux.permission.RUN_COMMAND permission before it can ask Termux to run a command. Use Grant Termux permission and allow the request. If the request does not appear, allow the permission in Android app settings.</string>
+    <string name="setup_help_permission_description">About the RUN_COMMAND permission check</string>
+
+    <string name="setup_help_external_title">allow-external-apps</string>
+    <string name="setup_help_external_body">Termux only accepts commands from other apps when allow-external-apps is enabled in its private settings. The app cannot read that setting, so the check may stay unknown. If Termux refuses a command, run the echo command shown on the Setup page inside Termux and reload its settings.</string>
+    <string name="setup_help_external_description">About the allow-external-apps check</string>
+
+    <string name="setup_help_status_title">What the status means</string>
+    <string name="setup_help_status_body">The status comes from the recipe\'s read-only check command. Installed, version, package and runtime values are reported by that command. A missing status means no check has run yet; an error line is the command\'s own explanation. Nothing here is guessed by the app.</string>
+    <string name="setup_help_status_description">About the agent status</string>
+
+    <string name="setup_help_primary_title">What Install/Open/Check does</string>
+    <string name="setup_help_primary_body">Install shows the exact command and asks before sending it to Termux. Open starts %1$s in Termux when the recipe supports it. Check runs a read-only status command and reports what it finds; it does not change the installation.</string>
+    <string name="setup_help_primary_description">About the primary action</string>
+
+    <string name="setup_help_reinstall_title">Reinstall</string>
+    <string name="setup_help_reinstall_body">Reinstall runs the same install command again. On a fresh setup the button says Install and creates the first installation; later it replaces or updates %1$s. The command preview is shown before anything runs.</string>
+    <string name="setup_help_reinstall_description">About install or reinstall</string>
+
+    <string name="setup_help_check_title">Check setup</string>
+    <string name="setup_help_check_body">Check setup runs the recipe\'s read-only check command in Termux and shows the parsed status. Use it after a change, or when the status looks out of date. It does not install or remove anything.</string>
+    <string name="setup_help_check_description">About Check setup</string>
+
+    <string name="setup_help_uninstall_title">Uninstall</string>
+    <string name="setup_help_uninstall_body">Uninstall offers only the removal options the recipe declares. You choose one, see its exact command and confirm before anything runs. An option marked as destructive also deletes %1$s user data.</string>
+    <string name="setup_help_uninstall_description">About Uninstall</string>
+
+    <string name="setup_help_refresh_title">Refresh</string>
+    <string name="setup_help_refresh_body">Refresh runs the Termux readiness checks again. Use it after installing Termux, granting the RUN_COMMAND permission, or changing allow-external-apps. It does not run the recipe\'s install or check command.</string>
+    <string name="setup_help_refresh_description">About Refresh</string>
+
+    <string name="setup_help_install_termux_title">Install Termux</string>
+    <string name="setup_help_install_termux_body">Install Termux opens the Termux listing on F-Droid in your browser. Install Termux there, open it once so its bootstrap finishes, then return and refresh the readiness check.</string>
+    <string name="setup_help_install_termux_description">About Install Termux</string>
+
+    <string name="setup_help_grant_title">Grant Termux permission</string>
+    <string name="setup_help_grant_body">Grant Termux permission asks Android for com.termux.permission.RUN_COMMAND. Allow the request so this app can ask Termux to run commands. If Android does not show the request, use Open app settings instead.</string>
+    <string name="setup_help_grant_description">About Grant Termux permission</string>
+
+    <string name="setup_help_settings_title">Open app settings</string>
+    <string name="setup_help_settings_body">Open app settings opens this app\'s Android settings page. Use it when the permission request does not appear or was denied permanently. Allow the RUN_COMMAND permission there, then return and refresh.</string>
+    <string name="setup_help_settings_description">About Open app settings</string>
+
+    <string name="setup_help_diagnostics_title">What diagnostics contains</string>
+    <string name="setup_help_diagnostics_body">Diagnostics lists the recipe and its capabilities, the three Termux readiness results, the parsed agent status, and the last command with its exit code and output. It is read-only, and its text can be selected and copied.</string>
+    <string name="setup_help_diagnostics_description">About diagnostics</string>
+
+    <string name="setup_help_report_title">What to include in a bug report</string>
+    <string name="setup_help_report_body">Include the app version, the framework version, the recipe id, the Android version and the exact error or command output. Copy version info on this page puts the first four values on the clipboard. Remove anything private before sharing.</string>
+    <string name="setup_help_report_description">About what to include in a bug report</string>
 
     <string name="setup_readiness_ready">Termux is ready</string>
     <string name="setup_readiness_attention">Termux needs attention</string>
