@@ -19,7 +19,7 @@ the host supply those.
 |---|---|
 | group | `io.github.mbanucu` |
 | artifact | `termux-setup-framework` |
-| version | `0.2.1` |
+| version | `0.3.0` |
 | packaging | Android AAR, Java 17 |
 | minSdk / targetSdk | 24 / 35 |
 | license | GPL-3.0-or-later |
@@ -28,7 +28,7 @@ The apps depend on a **published** version:
 
 ```kotlin
 dependencies {
-    implementation("io.github.mbanucu:termux-setup-framework:0.2.1")
+    implementation("io.github.mbanucu:termux-setup-framework:0.3.0")
 }
 ```
 
@@ -36,6 +36,8 @@ dependencies {
 reusable screens, the Termux transport and the on-demand `Supervisor` described
 below. `0.2.1` fixes LF-only command output rendering as a staircase in the
 result terminal ([#14](https://github.com/MBanucu/termux-setup-framework/issues/14)).
+`0.3.0` adds the five-destination navigation shell, the About page, contextual
+help and the `SetupHostAction` API ([#20](https://github.com/MBanucu/termux-setup-framework/issues/20)).
 
 The apps consume the framework as a published AAR, not as a source project or a
 Gradle composite build in their own repositories. A framework change is released
@@ -409,7 +411,7 @@ the device, user, accounts or command output:
 
 ```text
 App: Setup test 1.2.3 (42)
-Framework: 0.2.1
+Framework: 0.3.0
 Recipe: synthetic-minimal
 Android API: 35
 ```
@@ -598,12 +600,18 @@ Portal. The tag is the version; a branch ref or a mismatched `workflow_dispatch`
 input is refused before anything is built. See [`RELEASING.md`](RELEASING.md) for
 the one-time namespace, token, PGP key and repository-secret setup.
 
-`0.1.0` was the contract-only release. `0.2.1` is the current release: LF-only
-command output now renders as separate left-aligned lines in the result terminal
-([#14](https://github.com/MBanucu/termux-setup-framework/issues/14)). The setup
-flow, the reusable screens, the Termux transport and `Supervisor` arrived in
-`0.2.0` ([#7](https://github.com/MBanucu/termux-setup-framework/issues/7)). The
-apps pin the published version they have tested.
+`0.1.0` was the contract-only release. `0.2.0` added the setup flow, the reusable
+screens, the Termux transport and `Supervisor`
+([#7](https://github.com/MBanucu/termux-setup-framework/issues/7)). `0.2.1` fixed
+LF-only command output rendering as separate left-aligned lines in the result
+terminal ([#14](https://github.com/MBanucu/termux-setup-framework/issues/14)).
+`0.3.0` is the current release: the five destinations (Overview, Setup, Tools,
+Help and About), the hamburger menu and version footer, the About page,
+contextual help for every check and action, and the `SetupHostAction` API for
+app-specific shortcuts ([#20](https://github.com/MBanucu/termux-setup-framework/issues/20)).
+It is additive; existing `SetupActivity` subclasses compile unchanged, and no
+permission or runtime dependency was added. The apps pin the published version
+they have tested.
 
 ## License
 
