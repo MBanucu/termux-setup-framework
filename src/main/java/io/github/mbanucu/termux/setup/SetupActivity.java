@@ -12,8 +12,10 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -49,9 +51,10 @@ import java.util.Set;
  * agent command and no product colour.
  *
  * <p>The HOME stage is a navigation shell with a top bar and one content page at
- * a time. The hamburger menu switches between Overview, Setup and the optional
- * Tools page; consent, running, result and uninstall stay full-screen without
- * navigation chrome.
+ * a time. The hamburger menu switches between Overview, Setup, the optional
+ * Tools page and About; consent, running, result and uninstall stay full-screen
+ * without navigation chrome. The menu footer shows the host app version and the
+ * framework version and opens About.
  *
  * <p>The framework's app label and icon are read from the host package, not
  * bundled here. The colours come from {@link SetupTheme#from(android.content.Context)},
@@ -393,6 +396,9 @@ public abstract class SetupActivity extends Activity {
             case TOOLS:
                 buildToolsPage(column, snapshot);
                 break;
+            case ABOUT:
+                buildAboutPage(column);
+                break;
             case OVERVIEW:
             default:
                 buildOverviewPage(column, snapshot);
@@ -523,6 +529,66 @@ public abstract class SetupActivity extends Activity {
         addAction(column, diagnostics);
     }
 
+    private void buildAboutPage(LinearLayout column) {
+        addAppHeader(column, true);
+        addBody(column, getString(R.string.setup_about_intro, agent.displayName()));
+
+        PackageInfo info = packageInfo();
+
+        LinearLayout app = card();
+        addSectionTitle(app, getString(R.string.setup_about_app_section));
+        addField(app, R.id.setup_about_app,
+                getString(R.string.setup_about_app_label), appLabel());
+        addField(app, R.id.setup_about_package,
+                getString(R.string.setup_about_package_label), getPackageName());
+        addField(app, R.id.setup_about_version,
+                getString(R.string.setup_about_version_label),
+                SetupVersionText.appVersion(versionName(info), versionCode(info)));
+        column.addView(app);
+
+        LinearLayout framework = card();
+        addSectionTitle(framework, getString(R.string.setup_about_framework_section));
+        addField(framework, R.id.setup_about_framework,
+                getString(R.string.setup_about_framework_label), frameworkVersion());
+        addField(framework, R.id.setup_about_license,
+                getString(R.string.setup_about_license_label), SetupVersionText.LICENSE);
+        TextView source = addField(framework, R.id.setup_about_source,
+                getString(R.string.setup_about_source_label), SetupVersionText.SOURCE_URL);
+        source.setTextColor(theme.accent());
+        source.setPaintFlags(source.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        source.setMinHeight(dp(48));
+        source.setGravity(Gravity.CENTER_VERTICAL);
+        source.setOnClickListener(v -> openFrameworkSource());
+        column.addView(framework);
+
+        LinearLayout recipe = card();
+        addSectionTitle(recipe, getString(R.string.setup_about_recipe_section));
+        addField(recipe, R.id.setup_about_recipe,
+                getString(R.string.setup_about_recipe_label),
+                getString(R.string.setup_about_recipe_value,
+                        agent.id(), agent.displayName()));
+        addField(recipe, R.id.setup_about_capabilities,
+                getString(R.string.setup_about_capabilities_label), aboutCapabilitiesText());
+        column.addView(recipe);
+
+        Button copy = actionButton(R.id.setup_about_copy,
+                getString(R.string.setup_about_copy), true, this::copyVersionInfo);
+        addAction(column, copy);
+    }
+
+    private TextView addField(LinearLayout parent, int id, String label, String value) {
+        TextView labelView = text(label, 12, theme.muted(), true);
+        labelView.setAllCaps(true);
+        labelView.setPadding(0, dp(8), 0, 0);
+        parent.addView(labelView);
+        TextView valueView = text(value, 15, theme.text(), false);
+        valueView.setId(id);
+        valueView.setTextIsSelectable(true);
+        valueView.setPadding(0, dp(2), 0, 0);
+        parent.addView(valueView);
+        return valueView;
+    }
+
     private void selectDestination(Destination target) {
         if (target == Destination.TOOLS && !diagnosticsAvailable()) {
             target = Destination.OVERVIEW;
@@ -555,12 +621,27 @@ public abstract class SetupActivity extends Activity {
         if (diagnosticsAvailable()) {
             addMenuRow(content, Destination.TOOLS, R.id.setup_menu_tools);
         }
+        addMenuRow(content, Destination.ABOUT, R.id.setup_menu_about);
 
-        // #22 adds the app and framework version footer here.
+        String versionText = menuVersionText();
         LinearLayout footer = new LinearLayout(this);
         footer.setId(R.id.setup_menu_footer);
         footer.setOrientation(LinearLayout.VERTICAL);
-        footer.setPadding(dp(20), dp(8), dp(20), dp(8));
+        footer.setPadding(dp(20), dp(10), dp(20), dp(10));
+        footer.setMinimumHeight(dp(48));
+        footer.setFocusable(true);
+        footer.setClickable(true);
+        footer.setContentDescription(versionText);
+        TextView version = text(versionText, 13, theme.muted(), false);
+        version.setLineSpacing(0f, 1.15f);
+        footer.addView(version);
+        footer.setOnClickListener(v -> {
+            Dialog open = menuDialog;
+            if (open != null) {
+                open.dismiss();
+            }
+            selectDestination(Destination.ABOUT);
+        });
         content.addView(footer);
 
         Dialog dialog = new Dialog(this);
@@ -648,6 +729,8 @@ public abstract class SetupActivity extends Activity {
                 return getString(R.string.setup_page_setup);
             case TOOLS:
                 return getString(R.string.setup_page_tools);
+            case ABOUT:
+                return getString(R.string.setup_page_about);
             case OVERVIEW:
             default:
                 return getString(R.string.setup_page_overview);
@@ -1004,6 +1087,74 @@ public abstract class SetupActivity extends Activity {
         }
     }
 
+    private PackageInfo packageInfo() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0);
+        } catch (PackageManager.NameNotFoundException missing) {
+            return null;
+        }
+    }
+
+    private static String versionName(PackageInfo info) {
+        return info == null ? null : info.versionName;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static long versionCode(PackageInfo info) {
+        if (info == null) {
+            return -1L;
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            return info.getLongVersionCode();
+        }
+        return info.versionCode;
+    }
+
+    private String frameworkVersion() {
+        return SetupVersionText.frameworkVersion(getString(R.string.setup_framework_version));
+    }
+
+    private String menuVersionText() {
+        PackageInfo info = packageInfo();
+        return getString(R.string.setup_menu_version, appLabel(),
+                SetupVersionText.appVersion(versionName(info), versionCode(info)),
+                frameworkVersion());
+    }
+
+    private String aboutCapabilitiesText() {
+        Set<Capability> capabilities = agent == null ? null : agent.capabilities();
+        if (capabilities == null || capabilities.isEmpty()) {
+            return getString(R.string.setup_about_capabilities_none);
+        }
+        StringBuilder text = new StringBuilder();
+        for (Capability capability : Capability.values()) {
+            if (capability == null || !capabilities.contains(capability)) {
+                continue;
+            }
+            if (text.length() > 0) {
+                text.append(", ");
+            }
+            text.append(capabilityLabel(capability));
+        }
+        return text.length() == 0
+                ? getString(R.string.setup_about_capabilities_none) : text.toString();
+    }
+
+    private String capabilityLabel(Capability capability) {
+        switch (capability) {
+            case OPEN_AGENT:
+                return getString(R.string.setup_about_capability_open_agent);
+            case PURGE:
+                return getString(R.string.setup_about_capability_purge);
+            case DIAGNOSTICS:
+                return getString(R.string.setup_about_capability_diagnostics);
+            case ADB_COMMAND:
+                return getString(R.string.setup_about_capability_adb_command);
+            default:
+                return capability.name();
+        }
+    }
+
     private void addCheckRow(LinearLayout parent, TermuxPreflight.Result result) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1109,12 +1260,33 @@ public abstract class SetupActivity extends Activity {
     }
 
     private void copyToClipboard(String text) {
+        copyToClipboard(getString(R.string.setup_result), text, R.string.setup_copied);
+    }
+
+    private void copyToClipboard(CharSequence label, String text, int toast) {
         ClipboardManager clipboard =
                 (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (clipboard != null) {
-            clipboard.setPrimaryClip(ClipData.newPlainText(
-                    getString(R.string.setup_result), text));
-            Toast.makeText(this, R.string.setup_copied, Toast.LENGTH_SHORT).show();
+            clipboard.setPrimaryClip(ClipData.newPlainText(label, text));
+            Toast.makeText(this, toast, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void copyVersionInfo() {
+        PackageInfo info = packageInfo();
+        String support = SetupVersionText.supportBlock(appLabel(),
+                versionName(info), versionCode(info), frameworkVersion(),
+                agent.id(), android.os.Build.VERSION.SDK_INT);
+        copyToClipboard(getString(R.string.setup_about_copy), support,
+                R.string.setup_about_copied);
+    }
+
+    private void openFrameworkSource() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse(SetupVersionText.SOURCE_URL)));
+        } catch (ActivityNotFoundException noBrowser) {
+            Toast.makeText(this, SetupVersionText.SOURCE_URL, Toast.LENGTH_LONG).show();
         }
     }
 
@@ -1364,7 +1536,8 @@ public abstract class SetupActivity extends Activity {
     private enum Destination {
         OVERVIEW,
         SETUP,
-        TOOLS
+        TOOLS,
+        ABOUT
     }
 
     private static final class Page {

@@ -313,19 +313,45 @@ can override `setupTheme()` to change the accent with
 `SetupTheme.withAccent(int)`. On the HOME stage a persistent top bar shows the
 hamburger button (`setup_menu`, content description "Open menu"), the host app
 label and the current page title. The menu is a modal platform `Dialog`; the
-current destination is marked, every row is at least 48dp high, and the menu
-leaves a footer slot for the app/framework version added in a later issue.
+current destination is marked, every row including About is at least 48dp high,
+and the footer (`setup_menu_footer`) shows the app label, the app version as
+`versionName (versionCode)`, and the framework version. The footer is itself a
+48dp clickable row with a TalkBack description and opens About.
 
 | HOME page | what it shows | visibility |
 |---|---|---|
 | Overview | Header and tagline, a compact Termux readiness summary, the `setup_status` card, one primary action (`setup_install` when the agent is not installed, `setup_open` when it is installed and the recipe declares OPEN_AGENT, otherwise `setup_check`), the `setup_host_actions` slot and a `setup_nav_setup` "Setup details" button. | always |
 | Setup | The full `setup_preflight` card with all three checks and the grant/open-settings controls, the `setup_status` card, the message card, and install/reinstall, check, uninstall, refresh and install-Termux actions. `setup_open` stays on Overview. | always |
 | Tools | A one-line explanation and the `setup_diagnostics` entry point with its recipe, capability, preflight, status and last-command report. | only when the recipe declares `Capability.DIAGNOSTICS` |
+| About | The host app label and package, the PackageManager `versionName`/`versionCode`, the framework version, recipe id and display name, the declared capabilities in words, the `GPL-3.0-or-later` license, the framework source link and a `setup_about_copy` "Copy version info" action. | always |
 
 Only the selected page is built, so the `setup_*` ids are unique at runtime. The
 selected destination survives rotation through `onSaveInstanceState`. Back
-closes an open menu first, then returns a non-Overview page to Overview, then
-leaves the activity.
+closes an open menu first, then returns a non-Overview page to Overview
+(including About), then leaves the activity.
+
+The framework version is generated at build time as `setup_framework_version`
+with `resValue`: a release's `-PVERSION_NAME`, the `-Pversion` smoke-build
+override, or otherwise `projectVersion` in `gradle/libs.versions.toml`. It is
+the same resolved value the AAR publishes, so the About page and the menu footer
+cannot drift from the artifact. No Java constant and no `BuildConfig` field is
+involved.
+
+"Copy version info" puts a short, plain-text support block on the clipboard and
+shows a confirmation toast. It contains only these four lines and nothing about
+the device, user, accounts or command output:
+
+```text
+App: Setup test 1.2.3 (42)
+Framework: 0.2.1
+Recipe: synthetic-minimal
+Android API: 35
+```
+
+`SetupVersionText` is the pure-Java formatter behind the app version, framework
+version and support block; the activity supplies the resource,
+`PackageManager` and `Build.VERSION.SDK_INT` values. Missing values become
+`unknown` instead of disappearing.
 
 The flow stages stay full-screen without the navigation bar:
 
@@ -413,6 +439,7 @@ Neither is published or names a real product.
 │       ├── Supervisor.java
 │       ├── SetupActivity.java
 │       ├── SetupTheme.java
+│       ├── SetupVersionText.java
 │       ├── TermuxCommandTransport.java
 │       ├── TermuxResultAdapter.java
 │       └── package-info.java
@@ -448,7 +475,8 @@ validation, `test assembleRelease`, a Maven Local publication check for the AAR,
 POM, sources and javadoc, and a signed release-bundle smoke test with a throwaway
 key. It does not run on a phone. The JVM tests cover the preflight combinations,
 invalid recipes, consent, capability gating, destructive uninstall gating, every
-dispatch path, status parsing and listener transitions.
+dispatch path, status parsing, listener transitions and the version/support
+formatting (including empty and unknown values).
 
 ### Consumer matrix
 

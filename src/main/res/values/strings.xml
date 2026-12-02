@@ -17,7 +17,30 @@
     <string name="setup_page_overview">Overview</string>
     <string name="setup_page_setup">Setup</string>
     <string name="setup_page_tools">Tools</string>
+    <string name="setup_page_about">About</string>
     <string name="setup_setup_details">Setup details</string>
+    <string name="setup_menu_version">%1$s\nVersion %2$s · Framework %3$s</string>
+
+    <string name="setup_about_intro">Version and support details for %1$s.</string>
+    <string name="setup_about_app_section">App</string>
+    <string name="setup_about_app_label">App label</string>
+    <string name="setup_about_package_label">Package</string>
+    <string name="setup_about_version_label">App version</string>
+    <string name="setup_about_framework_section">Framework</string>
+    <string name="setup_about_framework_label">Framework version</string>
+    <string name="setup_about_license_label">License</string>
+    <string name="setup_about_source_label">Source</string>
+    <string name="setup_about_recipe_section">Recipe</string>
+    <string name="setup_about_recipe_label">Recipe</string>
+    <string name="setup_about_recipe_value">%1$s (%2$s)</string>
+    <string name="setup_about_capabilities_label">Capabilities</string>
+    <string name="setup_about_capabilities_none">None declared</string>
+    <string name="setup_about_capability_open_agent">Open agent</string>
+    <string name="setup_about_capability_purge">Data purge</string>
+    <string name="setup_about_capability_diagnostics">Diagnostics</string>
+    <string name="setup_about_capability_adb_command">ADB command</string>
+    <string name="setup_about_copy">Copy version info</string>
+    <string name="setup_about_copied">Version info copied.</string>
 
     <string name="setup_readiness_ready">Termux is ready</string>
     <string name="setup_readiness_attention">Termux needs attention</string>

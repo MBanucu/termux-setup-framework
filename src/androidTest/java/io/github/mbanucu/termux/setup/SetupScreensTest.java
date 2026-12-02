@@ -13,6 +13,7 @@ import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
@@ -21,8 +22,14 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
 import androidx.lifecycle.Lifecycle;
@@ -205,6 +212,8 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_menu_overview)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_menu_setup)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_menu_tools)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_menu_about)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_menu_footer)).check(matches(isDisplayed()));
 
         pressBack();
         onView(withId(R.id.setup_menu_overview)).check(doesNotExist());
@@ -285,6 +294,116 @@ public final class SetupScreensTest {
     }
 
     @Test
+    public void menuFooterMatchesPackageManagerAndOpensAbout() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        String[] expected = new String[1];
+        scenario.onActivity(activity -> expected[0] = expectedMenuVersion(activity));
+
+        openMenu();
+        onView(withId(R.id.setup_menu_footer)).check(matches(allOf(
+                isDisplayed(), withContentDescription(expected[0]))));
+        onView(withId(R.id.setup_menu_footer)).perform(click());
+
+        waitForPresent(R.id.setup_about_app, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_about)));
+        onView(withId(R.id.setup_preflight)).check(doesNotExist());
+
+        scenario.onActivity(activity -> activity.onBackPressed());
+        waitForPresent(R.id.setup_nav_setup, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_overview)));
+    }
+
+    @Test
+    public void aboutShowsAppFrameworkRecipeAndLicense() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_about);
+        waitForPresent(R.id.setup_about_app, READY_TIMEOUT_MS);
+
+        String[] expected = new String[4];
+        scenario.onActivity(activity -> {
+            PackageInfo info = packageInfo(activity);
+            expected[0] = appLabel(activity);
+            expected[1] = activity.getPackageName();
+            expected[2] = SetupVersionText.appVersion(
+                    info == null ? null : info.versionName, versionCode(info));
+            expected[3] = SetupVersionText.frameworkVersion(
+                    activity.getString(R.string.setup_framework_version));
+        });
+
+        onView(withId(R.id.setup_about_app)).perform(scrollTo()).check(matches(
+                allOf(withText(expected[0]), isDisplayed())));
+        onView(withId(R.id.setup_about_package)).perform(scrollTo()).check(matches(
+                allOf(withText(expected[1]), isDisplayed())));
+        onView(withId(R.id.setup_about_version)).perform(scrollTo()).check(matches(
+                allOf(withText(expected[2]), isDisplayed())));
+        onView(withId(R.id.setup_about_framework)).perform(scrollTo()).check(matches(
+                allOf(withText(expected[3]), isDisplayed())));
+        onView(withId(R.id.setup_about_recipe)).perform(scrollTo()).check(matches(
+                allOf(withText(containsString("synthetic-minimal")), isDisplayed())));
+        onView(withId(R.id.setup_about_recipe)).check(matches(
+                withText(containsString("Synthetic Minimal"))));
+        onView(withId(R.id.setup_about_capabilities)).perform(scrollTo()).check(matches(
+                allOf(withText(R.string.setup_about_capabilities_none), isDisplayed())));
+        onView(withId(R.id.setup_about_license)).perform(scrollTo()).check(matches(
+                allOf(withText(SetupVersionText.LICENSE), isDisplayed())));
+        onView(withId(R.id.setup_about_source)).perform(scrollTo()).check(matches(
+                allOf(withText(SetupVersionText.SOURCE_URL), isDisplayed())));
+    }
+
+    @Test
+    public void aboutShowsCapabilitiesInHumanReadableForm() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_about);
+        waitForPresent(R.id.setup_about_capabilities, READY_TIMEOUT_MS);
+
+        onView(withId(R.id.setup_about_capabilities)).perform(scrollTo()).check(matches(
+                allOf(withText("Open agent, Data purge, Diagnostics"), isDisplayed())));
+    }
+
+    @Test
+    public void aboutCopyPutsSupportBlockOnClipboard() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_about);
+        waitForPresent(R.id.setup_about_copy, READY_TIMEOUT_MS);
+
+        String[] expected = new String[1];
+        scenario.onActivity(activity -> expected[0] = expectedSupportBlock(activity));
+
+        onView(withId(R.id.setup_about_copy)).perform(scrollTo(), click());
+
+        String[] actual = new String[1];
+        scenario.onActivity(activity -> {
+            ClipboardManager clipboard =
+                    (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+            ClipData clip = clipboard == null ? null : clipboard.getPrimaryClip();
+            actual[0] = clip == null || clip.getItemCount() == 0
+                    ? null : clip.getItemAt(0).coerceToText(activity).toString();
+        });
+        assertEquals(expected[0], actual[0]);
+    }
+
+    @Test
+    public void aboutSurvivesRotation() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_about);
+        waitForPresent(R.id.setup_about_app, READY_TIMEOUT_MS);
+
+        scenario.recreate();
+
+        waitForPresent(R.id.setup_about_app, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_about)));
+    }
+
+    @Test
     public void toolsHiddenWhenRecipeHasNoDiagnostics() {
         launch(SetupTestAgent.MINIMAL);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
@@ -313,6 +432,55 @@ public final class SetupScreensTest {
                 .check(matches(withText(R.string.setup_page_setup)));
         onView(withId(R.id.setup_refresh)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_nav_setup)).check(doesNotExist());
+    }
+
+    private static String expectedMenuVersion(SetupTestActivity activity) {
+        PackageInfo info = packageInfo(activity);
+        return activity.getString(R.string.setup_menu_version, appLabel(activity),
+                SetupVersionText.appVersion(
+                        info == null ? null : info.versionName, versionCode(info)),
+                SetupVersionText.frameworkVersion(
+                        activity.getString(R.string.setup_framework_version)));
+    }
+
+    private static String expectedSupportBlock(SetupTestActivity activity) {
+        PackageInfo info = packageInfo(activity);
+        return SetupVersionText.supportBlock(appLabel(activity),
+                info == null ? null : info.versionName, versionCode(info),
+                activity.getString(R.string.setup_framework_version),
+                "synthetic-minimal", Build.VERSION.SDK_INT);
+    }
+
+    private static String appLabel(SetupTestActivity activity) {
+        try {
+            ApplicationInfo info = activity.getPackageManager()
+                    .getApplicationInfo(activity.getPackageName(), 0);
+            CharSequence label = info.loadLabel(activity.getPackageManager());
+            return label == null || label.length() == 0
+                    ? activity.getString(R.string.setup_app_fallback) : label.toString();
+        } catch (PackageManager.NameNotFoundException missing) {
+            return activity.getString(R.string.setup_app_fallback);
+        }
+    }
+
+    private static PackageInfo packageInfo(SetupTestActivity activity) {
+        try {
+            return activity.getPackageManager()
+                    .getPackageInfo(activity.getPackageName(), 0);
+        } catch (PackageManager.NameNotFoundException missing) {
+            return null;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static long versionCode(PackageInfo info) {
+        if (info == null) {
+            return -1L;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return info.getLongVersionCode();
+        }
+        return info.versionCode;
     }
 
     private void launch(String recipe) {

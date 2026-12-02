@@ -13,12 +13,22 @@
     <item name="setup_menu_overview" type="id" />
     <item name="setup_menu_setup" type="id" />
     <item name="setup_menu_tools" type="id" />
+    <item name="setup_menu_about" type="id" />
     <item name="setup_menu_footer" type="id" />
     <item name="setup_page_title" type="id" />
     <item name="setup_content" type="id" />
     <item name="setup_nav_setup" type="id" />
     <item name="setup_readiness" type="id" />
     <item name="setup_host_actions" type="id" />
+    <item name="setup_about_app" type="id" />
+    <item name="setup_about_package" type="id" />
+    <item name="setup_about_version" type="id" />
+    <item name="setup_about_framework" type="id" />
+    <item name="setup_about_license" type="id" />
+    <item name="setup_about_source" type="id" />
+    <item name="setup_about_recipe" type="id" />
+    <item name="setup_about_capabilities" type="id" />
+    <item name="setup_about_copy" type="id" />
     <item name="setup_preflight" type="id" />
     <item name="setup_status" type="id" />
     <item name="setup_install" type="id" />
