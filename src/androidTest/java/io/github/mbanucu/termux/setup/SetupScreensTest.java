@@ -157,6 +157,32 @@ public final class SetupScreensTest {
     }
 
     @Test
+    public void diagnosticsRendersTheProgressCheckInTerminal() {
+        launch(SetupTestAgent.PROGRESS);
+
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_check)).perform(scrollTo(), click());
+
+        waitForEnabled(R.id.setup_primary, COMMAND_TIMEOUT_MS);
+        waitForTerminal(SetupTestAgent.PROGRESS_FINAL, COMMAND_TIMEOUT_MS);
+        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+
+        navigateTo(R.id.setup_menu_tools);
+        waitForEnabled(R.id.setup_diagnostics, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_diagnostics)).perform(scrollTo(), click());
+
+        onView(withId(R.id.setup_diagnostics_terminal)).inRoot(isDialog())
+                .check(matches(hasSingleTerminalRow(SetupTestAgent.PROGRESS_FINAL)));
+        onView(withId(R.id.setup_diagnostics_terminal)).inRoot(isDialog())
+                .check(matches(not(hasTerminalText("50%"))));
+        onView(withText(R.string.setup_diagnostics_close)).inRoot(isDialog())
+                .perform(click());
+    }
+
+    @Test
     public void fullRecipeExposesOpenUninstallAndDiagnosticsOnTheirPages() {
         launch(SetupTestAgent.FULL);
 
@@ -185,9 +211,10 @@ public final class SetupScreensTest {
         waitForEnabled(R.id.setup_diagnostics, READY_TIMEOUT_MS);
         onView(withText(R.string.setup_tools_explanation)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_diagnostics)).perform(scrollTo(), click());
-        onView(withText(containsString("SETUP_INSTALLED=true")))
-                .check(matches(anything()));
-        onView(withText("Close")).perform(click());
+        onView(withId(R.id.setup_diagnostics_terminal)).inRoot(isDialog())
+                .check(matches(hasTerminalText("SETUP_INSTALLED=true")));
+        onView(withText(R.string.setup_diagnostics_close)).inRoot(isDialog())
+                .perform(click());
 
         navigateTo(R.id.setup_menu_overview);
         waitForEnabled(R.id.setup_open, READY_TIMEOUT_MS);
@@ -997,6 +1024,27 @@ public final class SetupScreensTest {
                     }
                 }
                 return false;
+            }
+        };
+    }
+
+    private static Matcher<View> hasSingleTerminalRow(final String expected) {
+        return new BoundedMatcher<View, TerminalView>(TerminalView.class) {
+            @Override
+            public void describeTo(Description description) {
+                description.appendText("terminal with exactly one row starting at column 0 with ")
+                        .appendText(expected);
+            }
+
+            @Override
+            protected boolean matchesSafely(TerminalView view) {
+                int rows = 0;
+                for (String row : view.screenText().split("\n", -1)) {
+                    if (row.startsWith(expected)) {
+                        rows++;
+                    }
+                }
+                return rows == 1;
             }
         };
     }

@@ -109,7 +109,7 @@
     <string name="setup_help_settings_description">About Open app settings</string>
 
     <string name="setup_help_diagnostics_title">What diagnostics contains</string>
-    <string name="setup_help_diagnostics_body">Diagnostics lists the recipe and its capabilities, the three Termux readiness results, the parsed agent status, and the last command with its exit code and output. It is read-only, and its text can be selected and copied.</string>
+    <string name="setup_help_diagnostics_body">Diagnostics lists the recipe and its capabilities, the three Termux readiness results, the parsed agent status, and the last command with its exit code. The command output is shown in a read-only terminal and can be selected and copied.</string>
     <string name="setup_help_diagnostics_description">About diagnostics</string>
 
     <string name="setup_help_report_title">What to include in a bug report</string>
@@ -188,6 +188,9 @@
     <string name="setup_diagnostics_preflight">Preflight</string>
     <string name="setup_diagnostics_status">Status</string>
     <string name="setup_diagnostics_last">Last command</string>
+    <string name="setup_diagnostics_output">Output</string>
+    <string name="setup_diagnostics_check_output">Check output</string>
+    <string name="setup_diagnostics_command_output">Last command output</string>
     <string name="setup_diagnostics_none">none</string>
 
     <string name="setup_recipe_invalid">This setup recipe is invalid.</string>

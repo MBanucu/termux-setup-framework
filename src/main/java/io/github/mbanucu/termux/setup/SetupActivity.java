@@ -22,6 +22,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -1563,11 +1564,11 @@ public abstract class SetupActivity extends Activity {
         if (snapshot.preflight() == null) {
             text.append(getString(R.string.setup_diagnostics_none)).append('\n');
         } else {
-            for (TermuxPreflight.Result result : snapshot.preflight().results()) {
-                text.append(result.check()).append('=').append(result.state())
-                        .append(' ').append(result.detail()).append('\n');
-                if (!isBlank(result.remediation())) {
-                    text.append("  ").append(result.remediation()).append('\n');
+            for (TermuxPreflight.Result preflight : snapshot.preflight().results()) {
+                text.append(preflight.check()).append('=').append(preflight.state())
+                        .append(' ').append(preflight.detail()).append('\n');
+                if (!isBlank(preflight.remediation())) {
+                    text.append("  ").append(preflight.remediation()).append('\n');
                 }
             }
         }
@@ -1583,8 +1584,7 @@ public abstract class SetupActivity extends Activity {
                     .append("SETUP_RUNTIME=").append(nullToEmpty(status.runtimeState()))
                     .append('\n')
                     .append("SETUP_ERROR=").append(nullToEmpty(status.lastError()))
-                    .append('\n')
-                    .append(status.rawOutput());
+                    .append('\n');
         }
         text.append('\n').append(getString(R.string.setup_diagnostics_last)).append('\n');
         Command last = snapshot.lastCommand();
@@ -1599,24 +1599,88 @@ public abstract class SetupActivity extends Activity {
         if (result != null) {
             text.append("exit=").append(result.exitCode()).append('\n')
                     .append("success=").append(result.success()).append('\n')
-                    .append("error=").append(nullToEmpty(result.error())).append('\n')
-                    .append(result.output());
+                    .append("error=").append(nullToEmpty(result.error())).append('\n');
         }
 
-        TextView view = new TextView(this);
-        view.setText(text.toString());
-        view.setTypeface(Typeface.MONOSPACE);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        view.setTextColor(theme.text());
-        view.setTextIsSelectable(true);
-        view.setPadding(dp(16), dp(12), dp(16), dp(12));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(view);
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.setup_diagnostics_title)
-                .setView(scroll)
-                .setPositiveButton(R.string.setup_diagnostics_close, null)
-                .show();
+        TextView details = new TextView(this);
+        details.setText(text.toString());
+        details.setTypeface(Typeface.MONOSPACE);
+        details.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        details.setTextColor(theme.text());
+        details.setTextIsSelectable(true);
+        details.setPadding(0, 0, 0, dp(8));
+
+        ScrollView detailsScroll = new ScrollView(this);
+        detailsScroll.addView(details);
+
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        int dialogWidth = Math.max(dp(240),
+                Math.min(metrics.widthPixels - dp(32), dp(560)));
+        int dialogHeight = Math.min((int) (metrics.heightPixels * 0.82f), dp(640));
+        int terminalHeight = Math.min(dp(220), Math.max(dp(120), dialogHeight / 3));
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setBackground(shape(theme.surface(), theme.border(), dp(14)));
+        content.setPadding(dp(20), dp(16), dp(20), dp(8));
+
+        TextView title = text(getString(R.string.setup_diagnostics_title), 20,
+                theme.text(), true);
+        content.addView(title);
+
+        content.addView(detailsScroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        boolean checkIsLastResult = last != null
+                && last.purpose() == Command.Purpose.CHECK && result != null;
+        String checkOutput = status == null || checkIsLastResult
+                ? "" : status.rawOutput();
+        String commandOutput = result == null
+                ? "" : ResultText.forDisplay(result, output);
+        String outputText = DiagnosticsText.forTerminal(checkOutput, commandOutput,
+                getString(R.string.setup_diagnostics_check_output),
+                getString(R.string.setup_diagnostics_command_output));
+        if (!isBlank(outputText)) {
+            TextView outputTitle = text(getString(R.string.setup_diagnostics_output),
+                    14, theme.muted(), true);
+            outputTitle.setAllCaps(true);
+            outputTitle.setPadding(0, dp(10), 0, dp(8));
+            content.addView(outputTitle);
+
+            TerminalView outputView = new TerminalView(this);
+            outputView.setId(R.id.setup_diagnostics_terminal);
+            outputView.setReadOnly(true);
+            outputView.setHistoryLimit(3000);
+            outputView.feed(outputText);
+            content.addView(outputView, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, terminalHeight));
+        }
+
+        // A platform AlertDialog wraps its custom view in a ScrollView. The
+        // pinned AAT 0.3.2 does not claim vertical drags back from a parent
+        // scroller (android-accessible-terminal#78), so the terminal must stay
+        // outside one. This Dialog keeps the metadata in its own ScrollView and
+        // the terminal as a sibling with a bounded height and its own history.
+        Dialog dialog = new Dialog(this);
+        dialog.setContentView(content, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        dialog.setCanceledOnTouchOutside(true);
+
+        Button close = actionButton(0, getString(R.string.setup_diagnostics_close),
+                false, dialog::dismiss);
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        closeParams.topMargin = dp(10);
+        content.addView(close, closeParams);
+
+        dialog.show();
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setLayout(dialogWidth, dialogHeight);
+        }
     }
 
     private String capabilitiesText(Set<Capability> capabilities) {
