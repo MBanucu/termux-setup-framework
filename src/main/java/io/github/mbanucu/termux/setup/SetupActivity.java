@@ -1690,11 +1690,11 @@ public abstract class SetupActivity extends Activity {
                     LinearLayout.LayoutParams.MATCH_PARENT, terminalHeight));
         }
 
-        // A platform AlertDialog wraps its custom view in a ScrollView. The
-        // pinned AAT 0.3.2 does not claim vertical drags back from a parent
-        // scroller (android-accessible-terminal#78), so the terminal must stay
-        // outside one. This Dialog keeps the metadata in its own ScrollView and
-        // the terminal as a sibling with a bounded height and its own history.
+        // A platform AlertDialog wraps its custom view in a ScrollView. This
+        // Dialog keeps the metadata in its own ScrollView and the terminal as a
+        // sibling with a bounded height and its own history, so the two scroll
+        // independently. The pinned AAT 0.3.3 also keeps a terminal drag from
+        // being intercepted by a scrolling parent.
         Dialog dialog = new Dialog(this);
         dialog.setContentView(content, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
