@@ -29,6 +29,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -52,9 +53,14 @@ import java.util.Set;
  *
  * <p>The HOME stage is a navigation shell with a top bar and one content page at
  * a time. The hamburger menu switches between Overview, Setup, the optional
- * Tools page and About; consent, running, result and uninstall stay full-screen
- * without navigation chrome. The menu footer shows the host app version and the
- * framework version and opens About.
+ * Tools page, Help and About; consent, running, result and uninstall stay
+ * full-screen without navigation chrome. The menu footer shows the host app
+ * version and the framework version and opens About.
+ *
+ * <p>Small info buttons next to the checks and actions open a platform dialog
+ * from the {@link SetupHelp} registry; the Help page lists the same topics by
+ * group. The registry is the only topic list, so inline help and the Help page
+ * cannot drift apart.
  *
  * <p>The framework's app label and icon are read from the host package, not
  * bundled here. The colours come from {@link SetupTheme#from(android.content.Context)},
@@ -396,6 +402,9 @@ public abstract class SetupActivity extends Activity {
             case TOOLS:
                 buildToolsPage(column, snapshot);
                 break;
+            case HELP:
+                buildHelpPage(column);
+                break;
             case ABOUT:
                 buildAboutPage(column);
                 break;
@@ -408,12 +417,15 @@ public abstract class SetupActivity extends Activity {
 
     private void buildOverviewPage(LinearLayout column, SetupFlow.Snapshot snapshot) {
         addAppHeader(column, true);
-        addBody(column, getString(R.string.setup_tagline, agent.displayName()));
+        addBodyWithInfo(column,
+                getString(R.string.setup_tagline, agent.displayName()),
+                R.id.setup_info_what, SetupHelp.WHAT_THIS_APP_DOES);
 
         TermuxPreflight.Report report = snapshot.preflight();
         LinearLayout readiness = card();
         readiness.setId(R.id.setup_readiness);
-        addSectionTitle(readiness, getString(R.string.setup_preflight_title));
+        addSectionTitle(readiness, getString(R.string.setup_preflight_title),
+                R.id.setup_info_readiness, SetupHelp.HOW_READINESS_IS_CHECKED);
         readiness.addView(text(readinessLabel(report), 16, readinessColor(report), true));
         addMuted(readiness, readinessDetail(report));
         readiness.setOnClickListener(v -> selectDestination(Destination.SETUP));
@@ -421,7 +433,8 @@ public abstract class SetupActivity extends Activity {
 
         LinearLayout status = card();
         status.setId(R.id.setup_status);
-        addSectionTitle(status, getString(R.string.setup_agent_status));
+        addSectionTitle(status, getString(R.string.setup_agent_status),
+                R.id.setup_info_status, SetupHelp.STATUS);
         addStatusBody(status, snapshot.status());
         column.addView(status);
 
@@ -441,7 +454,8 @@ public abstract class SetupActivity extends Activity {
                     true, flow::check);
         }
         primary.setEnabled(canRun);
-        addAction(column, primary);
+        addActionWithInfo(column, primary, R.id.setup_info_primary_action,
+                SetupHelp.PRIMARY_ACTION);
 
         // The host-action API (#24) inserts app shortcuts into this container.
         LinearLayout hostActions = new LinearLayout(this);
@@ -461,7 +475,8 @@ public abstract class SetupActivity extends Activity {
         TermuxPreflight.Report report = snapshot.preflight();
         LinearLayout preflight = card();
         preflight.setId(R.id.setup_preflight);
-        addSectionTitle(preflight, getString(R.string.setup_preflight_title));
+        addSectionTitle(preflight, getString(R.string.setup_preflight_title),
+                R.id.setup_info_readiness, SetupHelp.HOW_READINESS_IS_CHECKED);
         if (report == null) {
             addMuted(preflight, getString(R.string.setup_status_not_checked));
         } else {
@@ -481,7 +496,8 @@ public abstract class SetupActivity extends Activity {
 
         LinearLayout status = card();
         status.setId(R.id.setup_status);
-        addSectionTitle(status, getString(R.string.setup_agent_status));
+        addSectionTitle(status, getString(R.string.setup_agent_status),
+                R.id.setup_info_status, SetupHelp.STATUS);
         addStatusBody(status, snapshot.status());
         column.addView(status);
 
@@ -496,28 +512,30 @@ public abstract class SetupActivity extends Activity {
                         agent.displayName()),
                 true, flow::requestInstall);
         install.setEnabled(canRun);
-        addAction(column, install);
+        addActionWithInfo(column, install, R.id.setup_info_reinstall, SetupHelp.REINSTALL);
 
         Button check = actionButton(R.id.setup_check, getString(R.string.setup_check),
                 false, flow::check);
         check.setEnabled(canRun);
-        addAction(column, check);
+        addActionWithInfo(column, check, R.id.setup_info_check, SetupHelp.CHECK_SETUP);
 
         if (snapshot.uninstallAvailable()) {
             Button uninstall = actionButton(R.id.setup_uninstall,
                     getString(R.string.setup_uninstall), false, flow::requestUninstall);
             uninstall.setEnabled(canRun);
-            addAction(column, uninstall);
+            addActionWithInfo(column, uninstall, R.id.setup_info_uninstall,
+                    SetupHelp.UNINSTALL);
         }
 
         Button refresh = actionButton(R.id.setup_refresh, getString(R.string.setup_refresh),
                 false, flow::refreshPreflight);
-        addAction(column, refresh);
+        addActionWithInfo(column, refresh, R.id.setup_info_refresh, SetupHelp.REFRESH);
 
         if (report != null && !report.isTermuxInstalled()) {
             Button getTermux = actionButton(R.id.setup_install_termux,
                     getString(R.string.setup_install_termux), false, this::openTermuxPage);
-            addAction(column, getTermux);
+            addActionWithInfo(column, getTermux, R.id.setup_info_install_termux,
+                    SetupHelp.INSTALL_TERMUX);
         }
     }
 
@@ -526,7 +544,18 @@ public abstract class SetupActivity extends Activity {
         Button diagnostics = actionButton(R.id.setup_diagnostics,
                 getString(R.string.setup_diagnostics), false,
                 () -> showDiagnostics(snapshot));
-        addAction(column, diagnostics);
+        addActionWithInfo(column, diagnostics, R.id.setup_info_diagnostics,
+                SetupHelp.DIAGNOSTICS);
+    }
+
+    private void buildHelpPage(LinearLayout column) {
+        addBody(column, getString(R.string.setup_help_intro));
+        for (SetupHelp.Group group : SetupHelp.Group.values()) {
+            addHelpGroupTitle(column, group);
+            for (SetupHelp topic : SetupHelp.forGroup(group)) {
+                addHelpRow(column, topic);
+            }
+        }
     }
 
     private void buildAboutPage(LinearLayout column) {
@@ -543,13 +572,15 @@ public abstract class SetupActivity extends Activity {
                 getString(R.string.setup_about_package_label), getPackageName());
         addField(app, R.id.setup_about_version,
                 getString(R.string.setup_about_version_label),
-                SetupVersionText.appVersion(versionName(info), versionCode(info)));
+                SetupVersionText.appVersion(versionName(info), versionCode(info)),
+                R.id.setup_info_about_version, SetupHelp.BUG_REPORT);
         column.addView(app);
 
         LinearLayout framework = card();
         addSectionTitle(framework, getString(R.string.setup_about_framework_section));
         addField(framework, R.id.setup_about_framework,
-                getString(R.string.setup_about_framework_label), frameworkVersion());
+                getString(R.string.setup_about_framework_label), frameworkVersion(),
+                R.id.setup_info_about_framework, SetupHelp.BUG_REPORT);
         addField(framework, R.id.setup_about_license,
                 getString(R.string.setup_about_license_label), SetupVersionText.LICENSE);
         TextView source = addField(framework, R.id.setup_about_source,
@@ -577,10 +608,26 @@ public abstract class SetupActivity extends Activity {
     }
 
     private TextView addField(LinearLayout parent, int id, String label, String value) {
+        return addField(parent, id, label, value, 0, null);
+    }
+
+    private TextView addField(LinearLayout parent, int id, String label, String value,
+            int infoId, SetupHelp topic) {
         TextView labelView = text(label, 12, theme.muted(), true);
         labelView.setAllCaps(true);
         labelView.setPadding(0, dp(8), 0, 0);
-        parent.addView(labelView);
+        if (topic == null) {
+            parent.addView(labelView);
+        } else {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(labelView, new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(infoButton(infoId, topic), new LinearLayout.LayoutParams(
+                    dp(48), dp(48)));
+            parent.addView(row);
+        }
         TextView valueView = text(value, 15, theme.text(), false);
         valueView.setId(id);
         valueView.setTextIsSelectable(true);
@@ -598,6 +645,20 @@ public abstract class SetupActivity extends Activity {
                 && homeContent != null) {
             renderDestination(flow.snapshot());
         }
+    }
+
+    private void showHelp(SetupHelp topic) {
+        if (menuDialog != null && menuDialog.isShowing()) {
+            menuDialog.dismiss();
+        }
+        if (topic == null || agent == null) {
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(topic.titleRes())
+                .setMessage(getString(topic.bodyRes(), agent.displayName()))
+                .setPositiveButton(R.string.setup_help_close, null)
+                .show();
     }
 
     private void showMenu() {
@@ -621,6 +682,7 @@ public abstract class SetupActivity extends Activity {
         if (diagnosticsAvailable()) {
             addMenuRow(content, Destination.TOOLS, R.id.setup_menu_tools);
         }
+        addMenuRow(content, Destination.HELP, R.id.setup_menu_help);
         addMenuRow(content, Destination.ABOUT, R.id.setup_menu_about);
 
         String versionText = menuVersionText();
@@ -693,6 +755,62 @@ public abstract class SetupActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT));
     }
 
+    private ImageButton infoButton(int id, SetupHelp topic) {
+        ImageButton button = new ImageButton(this);
+        button.setId(id);
+        button.setImageResource(R.drawable.ic_info);
+        button.setColorFilter(theme.muted());
+        button.setContentDescription(getString(topic.contentDescriptionRes()));
+        button.setBackgroundColor(Color.TRANSPARENT);
+        button.setScaleType(ImageView.ScaleType.CENTER);
+        button.setPadding(dp(12), dp(12), dp(12), dp(12));
+        button.setMinimumWidth(dp(48));
+        button.setMinimumHeight(dp(48));
+        button.setOnClickListener(v -> showHelp(topic));
+        return button;
+    }
+
+    private void addHelpGroupTitle(LinearLayout parent, SetupHelp.Group group) {
+        TextView view = text(getString(group.titleRes()), 14, theme.muted(), true);
+        view.setId(helpGroupId(group));
+        view.setAllCaps(true);
+        view.setPadding(0, dp(12), 0, dp(8));
+        parent.addView(view);
+    }
+
+    private void addHelpRow(LinearLayout parent, SetupHelp topic) {
+        String title = getString(topic.titleRes());
+        TextView row = text(title, 16, theme.text(), false);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinHeight(dp(48));
+        row.setMinimumHeight(dp(48));
+        row.setPadding(dp(16), 0, dp(16), 0);
+        row.setBackground(shape(theme.surface(), theme.border(), dp(10)));
+        row.setFocusable(true);
+        row.setClickable(true);
+        row.setContentDescription(getString(R.string.setup_help_row, title));
+        row.setOnClickListener(v -> showHelp(topic));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(8);
+        parent.addView(row, params);
+    }
+
+    private int helpGroupId(SetupHelp.Group group) {
+        switch (group) {
+            case BEFORE_YOU_START:
+                return R.id.setup_help_group_before;
+            case SETUP_ACTIONS:
+                return R.id.setup_help_group_setup;
+            case IF_SOMETHING_FAILS:
+                return R.id.setup_help_group_failures;
+            case ABOUT_THIS_APP:
+            default:
+                return R.id.setup_help_group_about;
+        }
+    }
+
     private String readinessLabel(TermuxPreflight.Report report) {
         if (report == null) {
             return getString(R.string.setup_readiness_unknown);
@@ -729,6 +847,8 @@ public abstract class SetupActivity extends Activity {
                 return getString(R.string.setup_page_setup);
             case TOOLS:
                 return getString(R.string.setup_page_tools);
+            case HELP:
+                return getString(R.string.setup_page_help);
             case ABOUT:
                 return getString(R.string.setup_page_about);
             case OVERVIEW:
@@ -858,7 +978,8 @@ public abstract class SetupActivity extends Activity {
                 && snapshot.status() != null) {
             LinearLayout status = card();
             status.setId(R.id.setup_status);
-            addSectionTitle(status, getString(R.string.setup_agent_status));
+            addSectionTitle(status, getString(R.string.setup_agent_status),
+                    R.id.setup_info_status, SetupHelp.STATUS);
             addStatusBody(status, snapshot.status());
             page.column.addView(status);
         }
@@ -1162,6 +1283,11 @@ public abstract class SetupActivity extends Activity {
         TextView name = text(checkLabel(result.check()), 14, theme.text(), false);
         row.addView(name, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        SetupHelp topic = helpForCheck(result.check());
+        if (topic != null) {
+            row.addView(infoButton(infoIdForCheck(result.check()),
+                    topic), new LinearLayout.LayoutParams(dp(48), dp(48)));
+        }
         TextView state = text(stateLabel(result.state()), 13, stateColor(result.state()), true);
         state.setGravity(Gravity.END);
         row.addView(state);
@@ -1176,13 +1302,41 @@ public abstract class SetupActivity extends Activity {
         }
     }
 
+    private SetupHelp helpForCheck(TermuxPreflight.Check check) {
+        switch (check) {
+            case TERMUX_INSTALLED:
+                return SetupHelp.TERMUX;
+            case RUN_COMMAND_PERMISSION:
+                return SetupHelp.RUN_COMMAND_PERMISSION;
+            case ALLOW_EXTERNAL_APPS:
+                return SetupHelp.ALLOW_EXTERNAL_APPS;
+            default:
+                return null;
+        }
+    }
+
+    private int infoIdForCheck(TermuxPreflight.Check check) {
+        switch (check) {
+            case TERMUX_INSTALLED:
+                return R.id.setup_info_termux;
+            case RUN_COMMAND_PERMISSION:
+                return R.id.setup_info_permission;
+            case ALLOW_EXTERNAL_APPS:
+                return R.id.setup_info_external;
+            default:
+                return 0;
+        }
+    }
+
     private void addGrantActions(LinearLayout parent) {
         Button grant = actionButton(R.id.setup_grant, getString(R.string.setup_grant),
                 true, this::requestRunCommandPermission);
-        addAction(parent, grant);
+        addActionWithInfo(parent, grant, R.id.setup_info_grant,
+                SetupHelp.GRANT_TERMUX_PERMISSION);
         Button settings = actionButton(R.id.setup_open_settings,
                 getString(R.string.setup_open_settings), false, this::openAppSettings);
-        addAction(parent, settings);
+        addActionWithInfo(parent, settings, R.id.setup_info_open_settings,
+                SetupHelp.OPEN_APP_SETTINGS);
     }
 
     private String checkLabel(TermuxPreflight.Check check) {
@@ -1430,10 +1584,44 @@ public abstract class SetupActivity extends Activity {
         parent.addView(view);
     }
 
+    private void addSectionTitle(LinearLayout parent, String title, int infoId,
+            SetupHelp topic) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView view = text(title, 14, theme.muted(), true);
+        view.setAllCaps(true);
+        row.addView(view, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(infoButton(infoId, topic), new LinearLayout.LayoutParams(
+                dp(48), dp(48)));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(8);
+        parent.addView(row, params);
+    }
+
     private void addBody(LinearLayout parent, String body) {
         TextView view = text(body, 15, theme.muted(), false);
         view.setPadding(0, dp(2), 0, dp(14));
         parent.addView(view);
+    }
+
+    private void addBodyWithInfo(LinearLayout parent, String body, int infoId,
+            SetupHelp topic) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.TOP);
+        TextView view = text(body, 15, theme.muted(), false);
+        view.setPadding(0, dp(2), 0, dp(14));
+        row.addView(view, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(
+                dp(48), dp(48));
+        infoParams.leftMargin = dp(4);
+        row.addView(infoButton(infoId, topic), infoParams);
+        parent.addView(row);
     }
 
     private void addMuted(LinearLayout parent, String text) {
@@ -1511,6 +1699,24 @@ public abstract class SetupActivity extends Activity {
         parent.addView(button, params);
     }
 
+    private void addActionWithInfo(LinearLayout parent, Button button, int infoId,
+            SetupHelp topic) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(button, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(
+                dp(48), dp(48));
+        infoParams.leftMargin = dp(8);
+        row.addView(infoButton(infoId, topic), infoParams);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(8);
+        parent.addView(row, params);
+    }
+
     private GradientDrawable shape(int fill, int stroke, int radius) {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(fill);
@@ -1537,6 +1743,7 @@ public abstract class SetupActivity extends Activity {
         OVERVIEW,
         SETUP,
         TOOLS,
+        HELP,
         ABOUT
     }
 

@@ -323,12 +323,53 @@ and the footer (`setup_menu_footer`) shows the app label, the app version as
 | Overview | Header and tagline, a compact Termux readiness summary, the `setup_status` card, one primary action (`setup_install` when the agent is not installed, `setup_open` when it is installed and the recipe declares OPEN_AGENT, otherwise `setup_check`), the `setup_host_actions` slot and a `setup_nav_setup` "Setup details" button. | always |
 | Setup | The full `setup_preflight` card with all three checks and the grant/open-settings controls, the `setup_status` card, the message card, and install/reinstall, check, uninstall, refresh and install-Termux actions. `setup_open` stays on Overview. | always |
 | Tools | A one-line explanation and the `setup_diagnostics` entry point with its recipe, capability, preflight, status and last-command report. | only when the recipe declares `Capability.DIAGNOSTICS` |
+| Help | Short explanations grouped as **Before you start**, **Setup actions**, **If something fails** and **About this app**; every row opens the same dialog as the matching inline `ⓘ` button. | always |
 | About | The host app label and package, the PackageManager `versionName`/`versionCode`, the framework version, recipe id and display name, the declared capabilities in words, the `GPL-3.0-or-later` license, the framework source link and a `setup_about_copy` "Copy version info" action. | always |
 
 Only the selected page is built, so the `setup_*` ids are unique at runtime. The
 selected destination survives rotation through `onSaveInstanceState`. Back
 closes an open menu first, then returns a non-Overview page to Overview
-(including About), then leaves the activity.
+(including About and Help), then leaves the activity.
+
+### Contextual help
+
+`SetupHelp` is the single topic registry behind both the inline `ⓘ` controls and
+the Help page. Every topic has a stable id, a title, a body, a content
+description and exactly one group. The groups are fixed and each has at least
+one topic:
+
+| group | topics |
+|---|---|
+| Before you start | What this app does, how readiness is checked, Termux, RUN_COMMAND permission and allow-external-apps. |
+| Setup actions | What Install/Open/Check does, reinstall, check setup, uninstall, refresh, install Termux, grant Termux permission and open app settings. |
+| If something fails | What the status means and what diagnostics contains. |
+| About this app | What to include in a bug report. |
+
+All text is in `strings.xml`; nothing names an agent. A body that needs the
+recipe's display name uses `%1$s` and the activity passes `agent.displayName()`.
+The info control is a 24dp `ic_info` vector in a 48dp `ImageButton`, tinted with
+`SetupTheme.muted()`, with the registry topic's content description. The
+controls sit next to the Overview tagline, the readiness card title, each
+readiness row, the agent status title, the Overview primary action, every Setup
+action, the Tools diagnostics entry point and the About version fields. They
+never replace the visible label, state or remediation text.
+
+Tapping an `ⓘ` closes the hamburger menu first if it is open, then shows a
+platform `AlertDialog` with the topic title, body and an OK button over the
+current page. It does not open a browser or change destination. The Help page
+(`Destination.HELP`, menu row `setup_menu_help` before About) is built by
+iterating the same registry: one 48dp row per topic under the four group
+headings, and each row opens the same dialog. There is no second topic list or
+duplicated help text to maintain.
+
+To add a topic, add its title, body and content-description strings, add one
+`SetupHelp` constant with a unique id and a group, then place a stable
+`setup_info_*` id in `ids.xml` and an `ⓘ` button next to the control. The Help
+page picks the topic up automatically. `SetupHelpTest` fails the build on a
+duplicate id, a missing resource or an empty group; the instrumentation suite
+checks the content descriptions and the dialog title/body on every page. Those
+tests assert the accessibility metadata and dialog text; they do not claim a
+manual TalkBack pass.
 
 The framework version is generated at build time as `setup_framework_version`
 with `resValue`: a release's `-PVERSION_NAME`, the `-Pversion` smoke-build
@@ -438,6 +479,7 @@ Neither is published or names a real product.
 │       ├── SetupFlow.java
 │       ├── Supervisor.java
 │       ├── SetupActivity.java
+│       ├── SetupHelp.java
 │       ├── SetupTheme.java
 │       ├── SetupVersionText.java
 │       ├── TermuxCommandTransport.java
