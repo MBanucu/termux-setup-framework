@@ -33,7 +33,7 @@ the API 35 x86_64 emulator, not mockups.
 |---|---|
 | group | `io.github.mbanucu` |
 | artifact | `termux-setup-framework` |
-| version | `0.3.0` |
+| version | `0.3.1` |
 | packaging | Android AAR, Java 17 |
 | minSdk / targetSdk | 24 / 35 |
 | license | GPL-3.0-or-later |
@@ -42,7 +42,7 @@ The apps depend on a **published** version:
 
 ```kotlin
 dependencies {
-    implementation("io.github.mbanucu:termux-setup-framework:0.3.0")
+    implementation("io.github.mbanucu:termux-setup-framework:0.3.1")
 }
 ```
 
@@ -52,6 +52,9 @@ below. `0.2.1` fixes LF-only command output rendering as a staircase in the
 result terminal ([#14](https://github.com/MBanucu/termux-setup-framework/issues/14)).
 `0.3.0` adds the five-destination navigation shell, the About page, contextual
 help and the `SetupHostAction` API ([#20](https://github.com/MBanucu/termux-setup-framework/issues/20)).
+`0.3.1` replays the streamed PTY buffer on the result page, so carriage-return
+progress redraws in place, and keeps Copy on the logical result bundle
+([#35](https://github.com/MBanucu/termux-setup-framework/issues/35)).
 
 The apps consume the framework as a published AAR, not as a source project or a
 Gradle composite build in their own repositories. A framework change is released
@@ -425,7 +428,7 @@ the device, user, accounts or command output:
 
 ```text
 App: Setup test 1.2.3 (42)
-Framework: 0.3.0
+Framework: 0.3.1
 Recipe: synthetic-minimal
 Android API: 35
 ```
@@ -621,13 +624,20 @@ screens, the Termux transport and `Supervisor`
 ([#7](https://github.com/MBanucu/termux-setup-framework/issues/7)). `0.2.1` fixed
 LF-only command output rendering as separate left-aligned lines in the result
 terminal ([#14](https://github.com/MBanucu/termux-setup-framework/issues/14)).
-`0.3.0` is the current release: the five destinations (Overview, Setup, Tools,
-Help and About), the hamburger menu and version footer, the About page,
-contextual help for every check and action, and the `SetupHostAction` API for
-app-specific shortcuts ([#20](https://github.com/MBanucu/termux-setup-framework/issues/20)).
-It is additive; existing `SetupActivity` subclasses compile unchanged, and no
-permission or runtime dependency was added. The apps pin the published version
-they have tested.
+`0.3.0` added the five destinations (Overview, Setup, Tools, Help and About),
+the hamburger menu and version footer, the About page, contextual help for every
+check and action, and the `SetupHostAction` API for app-specific shortcuts
+([#20](https://github.com/MBanucu/termux-setup-framework/issues/20)). It was
+additive; existing `SetupActivity` subclasses compile unchanged, and no
+permission or runtime dependency was added.
+
+`0.3.1` is the current release. It fixes the result page so a command that was
+streamed over the host's loopback socket is replayed from that live PTY buffer:
+carriage-return progress redraws overwrite in place instead of becoming separate
+rows, and the result matches what the run page showed. When no live output is
+available, it falls back to the normalized result bundle. Copy output stays on
+the logical bundle text ([#35](https://github.com/MBanucu/termux-setup-framework/issues/35)).
+The apps pin the published version they have tested.
 
 ## License
 
