@@ -27,6 +27,7 @@ final class SetupTestAgent implements SetupAgent {
     static final String FULL = "full";
     static final String LF_ONLY = "lf-only";
     static final String PROGRESS = "progress";
+    static final String GRID = "grid";
 
     static final String INSTALL_OUTPUT = "synthetic install complete";
     static final String OPEN_OUTPUT = "synthetic open";
@@ -36,6 +37,8 @@ final class SetupTestAgent implements SetupAgent {
     static final String LF_ONLY_SECOND_LINE = "SETUP_PACKAGE=installed";
     static final String PROGRESS_PREFIX = "Building dependency tree...";
     static final String PROGRESS_FINAL = PROGRESS_PREFIX + " Done";
+    static final String GRID_MARKER = "GRID_LINE=";
+    static final String GRID_LINE = GRID_MARKER + repeat('x', 200);
 
     private static final String INSTALL_COMMAND = "printf '" + INSTALL_OUTPUT + "\\n'";
     private static final String CHECK_COMMAND =
@@ -54,6 +57,12 @@ final class SetupTestAgent implements SetupAgent {
                     + "SETUP_VERSION=1.2.3\\n"
                     + "SETUP_PACKAGE=installed\\n"
                     + "SETUP_RUNTIME=ready\\n'";
+    private static final String GRID_CHECK_COMMAND =
+            "printf '" + GRID_LINE + "\\n"
+                    + "SETUP_INSTALLED=true\\n"
+                    + "SETUP_VERSION=1.2.3\\n"
+                    + "SETUP_PACKAGE=installed\\n"
+                    + "SETUP_RUNTIME=ready\\n'; sleep 8";
     private static final String OPEN_COMMAND = "printf '" + OPEN_OUTPUT + "\\n'";
     private static final String UNINSTALL_COMMAND =
             "printf '" + UNINSTALL_OUTPUT + "\\n'";
@@ -75,6 +84,9 @@ final class SetupTestAgent implements SetupAgent {
         if (PROGRESS.equals(recipe)) {
             return new SetupTestAgent(PROGRESS);
         }
+        if (GRID.equals(recipe)) {
+            return new SetupTestAgent(GRID);
+        }
         return new SetupTestAgent(MINIMAL);
     }
 
@@ -90,6 +102,10 @@ final class SetupTestAgent implements SetupAgent {
         return PROGRESS.equals(recipe);
     }
 
+    private boolean grid() {
+        return GRID.equals(recipe);
+    }
+
     @Override
     public String id() {
         if (full()) {
@@ -97,6 +113,9 @@ final class SetupTestAgent implements SetupAgent {
         }
         if (progress()) {
             return "synthetic-progress";
+        }
+        if (grid()) {
+            return "synthetic-grid";
         }
         return lfOnly() ? "synthetic-lf-only" : "synthetic-minimal";
     }
@@ -108,6 +127,9 @@ final class SetupTestAgent implements SetupAgent {
         }
         if (progress()) {
             return "Synthetic Progress";
+        }
+        if (grid()) {
+            return "Synthetic Grid";
         }
         return lfOnly() ? "Synthetic LF Only" : "Synthetic Minimal";
     }
@@ -130,6 +152,9 @@ final class SetupTestAgent implements SetupAgent {
     public String checkCommand() {
         if (progress()) {
             return PROGRESS_CHECK_COMMAND;
+        }
+        if (grid()) {
+            return GRID_CHECK_COMMAND;
         }
         return lfOnly() ? LF_ONLY_CHECK_COMMAND : CHECK_COMMAND;
     }
@@ -167,5 +192,11 @@ final class SetupTestAgent implements SetupAgent {
         }
         return EnumSet.of(Capability.OPEN_AGENT, Capability.PURGE,
                 Capability.DIAGNOSTICS);
+    }
+
+    private static String repeat(char value, int count) {
+        char[] chars = new char[count];
+        Arrays.fill(chars, value);
+        return new String(chars);
     }
 }

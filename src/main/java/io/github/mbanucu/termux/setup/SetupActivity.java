@@ -1038,7 +1038,8 @@ public abstract class SetupActivity extends Activity {
         }
         LinearLayout.LayoutParams terminalParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
-        terminalParams.setMargins(dp(12), 0, dp(12), 0);
+        terminalParams.setMargins(dp(SetupLayout.RUN_TERMINAL_SIDE_INSET_DP), 0,
+                dp(SetupLayout.RUN_TERMINAL_SIDE_INSET_DP), 0);
         root.addView(view, terminalParams);
         terminal = view;
         if (output.length() > 0) {
@@ -1056,13 +1057,14 @@ public abstract class SetupActivity extends Activity {
     }
 
     private void buildResult(SetupFlow.Snapshot snapshot) {
-        Page page = createPage(true);
-        addAppHeader(page.column, false);
+        Page page = createResultPage();
+        LinearLayout content = addPaddedSection(page.column);
+        addAppHeader(content, false);
         Command last = snapshot.lastCommand();
         String title = last == null ? getString(R.string.setup_result) : last.label();
         TextView heading = text(title, 22, theme.text(), true);
         heading.setId(R.id.setup_title);
-        page.column.addView(heading);
+        content.addView(heading);
 
         CommandResult result = snapshot.lastResult();
         if (last != null && last.purpose() == Command.Purpose.CHECK
@@ -1072,9 +1074,10 @@ public abstract class SetupActivity extends Activity {
             addSectionTitle(status, getString(R.string.setup_agent_status),
                     R.id.setup_info_status, SetupHelp.STATUS);
             addStatusBody(status, snapshot.status());
-            page.column.addView(status);
+            content.addView(status);
         }
 
+        LinearLayout footer = null;
         if (result != null) {
             LinearLayout summary = card();
             addSectionTitle(summary, getString(R.string.setup_result));
@@ -1089,7 +1092,7 @@ public abstract class SetupActivity extends Activity {
             if (result.exitCode() >= 0) {
                 addMuted(summary, getString(R.string.setup_exit, result.exitCode()));
             }
-            page.column.addView(summary);
+            content.addView(summary);
 
             String capturedOutput = ResultText.forDisplay(result, output);
             if (isBlank(capturedOutput)) {
@@ -1099,32 +1102,37 @@ public abstract class SetupActivity extends Activity {
             String copyOutput = ResultText.forCopy(result, output);
             final String copyText = isBlank(copyOutput)
                     ? getString(R.string.setup_no_output) : copyOutput;
-            LinearLayout outputCard = card();
-            addSectionTitle(outputCard, getString(R.string.setup_output));
+            LinearLayout outputCard = resultOutputCard();
             TerminalView view = new TerminalView(this);
             view.setId(R.id.setup_terminal);
             view.setReadOnly(true);
             view.setHistoryLimit(3000);
-            view.feed(outputText);
+            feedAfterLayout(view, outputText);
             LinearLayout.LayoutParams outputParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(240));
+            outputParams.setMargins(dp(SetupLayout.RESULT_TERMINAL_SIDE_INSET_DP), 0,
+                    dp(SetupLayout.RESULT_TERMINAL_SIDE_INSET_DP), 0);
             outputCard.addView(view, outputParams);
             page.column.addView(outputCard);
             terminal = view;
 
+            footer = addPaddedSection(page.column);
             Button copy = actionButton(0, getString(R.string.setup_copy_output), false,
                     () -> copyToClipboard(copyText));
-            addAction(page.column, copy);
+            addAction(footer, copy);
         }
 
+        if (footer == null) {
+            footer = addPaddedSection(page.column);
+        }
         if (snapshot.message() != null && !snapshot.message().trim().isEmpty()
                 && (result == null || result.error() == null)) {
-            page.column.addView(messageCard(snapshot.message()));
+            footer.addView(messageCard(snapshot.message()));
         }
 
         Button done = actionButton(R.id.setup_primary, getString(R.string.setup_done),
                 true, this::dismissResultToSetup);
-        addAction(page.column, done);
+        addAction(footer, done);
 
         if (last != null && (last.purpose() == Command.Purpose.INSTALL
                 || last.purpose() == Command.Purpose.CHECK)) {
@@ -1133,7 +1141,7 @@ public abstract class SetupActivity extends Activity {
                             ? R.string.setup_check_again : R.string.setup_check_status),
                     false, flow::check);
             again.setEnabled(snapshot.canRunCommands());
-            addAction(page.column, again);
+            addAction(footer, again);
         }
 
         setContentView(page.root);
@@ -1236,9 +1244,24 @@ public abstract class SetupActivity extends Activity {
     // --- pieces ---------------------------------------------------------------
 
     private Page createPage(boolean scrollable) {
+        return createPage(scrollable, true);
+    }
+
+    /**
+     * A page whose sections own their horizontal insets.
+     *
+     * <p>The result page keeps its cards on the standard 20dp page inset while
+     * the output card can use the run terminal's 12dp inset.
+     */
+    private Page createResultPage() {
+        return createPage(true, false);
+    }
+
+    private Page createPage(boolean scrollable, boolean horizontalPageInset) {
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(dp(20), dp(20), dp(20), dp(24));
+        int side = horizontalPageInset ? dp(SetupLayout.PAGE_SIDE_INSET_DP) : 0;
+        column.setPadding(side, dp(20), side, dp(24));
         column.setBackgroundColor(theme.background());
         if (!scrollable) {
             column.setFitsSystemWindows(true);
@@ -1254,6 +1277,17 @@ public abstract class SetupActivity extends Activity {
                 ScrollView.LayoutParams.MATCH_PARENT,
                 ScrollView.LayoutParams.WRAP_CONTENT));
         return new Page(scroll, column);
+    }
+
+    private LinearLayout addPaddedSection(LinearLayout parent) {
+        LinearLayout section = new LinearLayout(this);
+        section.setOrientation(LinearLayout.VERTICAL);
+        section.setPadding(dp(SetupLayout.PAGE_SIDE_INSET_DP), 0,
+                dp(SetupLayout.PAGE_SIDE_INSET_DP), 0);
+        parent.addView(section, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        return section;
     }
 
     private void addAppHeader(LinearLayout column, boolean markTitle) {
@@ -1713,6 +1747,55 @@ public abstract class SetupActivity extends Activity {
         return card;
     }
 
+    /**
+     * The full-bleed result output card.
+     *
+     * <p>The card spans the page while its terminal keeps the run page's 12dp
+     * side margins, so both terminals get the same grid width. The title keeps
+     * the readable 16dp card padding.
+     */
+    private LinearLayout resultOutputCard() {
+        LinearLayout card = card();
+        card.setPadding(0, dp(14), 0, dp(16));
+
+        LinearLayout title = new LinearLayout(this);
+        title.setOrientation(LinearLayout.VERTICAL);
+        title.setPadding(dp(16), 0, dp(16), 0);
+        addSectionTitle(title, getString(R.string.setup_output));
+        card.addView(title, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        return card;
+    }
+
+    /**
+     * Feeds a read-only terminal once it has its final grid.
+     *
+     * <p>{@code TerminalView} starts as an 80-column screen and a later resize
+     * copies cells instead of reflowing them. Feeding the replay before layout
+     * would therefore pin it to 80 columns even when the view is wider. The
+     * listener runs after the size change, so the replay wraps at the same
+     * columns as the live run.
+     */
+    private void feedAfterLayout(TerminalView view, String text) {
+        view.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View ignored, int left, int top, int right, int bottom,
+                    int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                if (right - left <= 0 || bottom - top <= 0) {
+                    return;
+                }
+                view.removeOnLayoutChangeListener(this);
+                // The first layout shrinks the initial 80x24 screen to the
+                // card's row count and moves its blank top rows into history.
+                // Drop them before the replay so the text starts at the real
+                // first row.
+                view.clear();
+                view.feed(text);
+            }
+        });
+    }
+
     private LinearLayout messageCard(String message) {
         LinearLayout card = card();
         TextView view = text(message, 14, theme.error(), false);
@@ -1871,7 +1954,7 @@ public abstract class SetupActivity extends Activity {
     }
 
     private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+        return SetupLayout.px(value, getResources().getDisplayMetrics().density);
     }
 
     private static boolean isBlank(String value) {

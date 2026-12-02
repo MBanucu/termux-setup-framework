@@ -444,7 +444,7 @@ The flow stages stay full-screen without the navigation bar:
 |---|---|
 | consent | The title, size, sources and the exact install command; Start is disabled until the preflight can run a command. |
 | run | A `TerminalView` with live output when the host holds INTERNET; otherwise the finished command's output arrives in the result bundle. Install, check and uninstall are read-only. An OPEN command accepts input and answers terminal queries when live output is active. |
-| result/check | A success or failure summary, the exit code, and the captured output. The output pane replays the streamed PTY buffer when live output was available, so carriage-return progress redraws in place, and falls back to the finalized result bundle otherwise. "Copy output" uses the logical bundle text rather than the raw stream. A check also renders the parsed status card. Dismissing a result returns to Setup so the refreshed readiness and status are visible. |
+| result/check | A success or failure summary, the exit code, and the captured output. The output pane replays the streamed PTY buffer when live output was available, so carriage-return progress redraws in place, and falls back to the finalized result bundle otherwise. It keeps the run terminal's 12dp side margins in a full-bleed output card, so the replay uses the same grid width and wraps long lines where the live screen did. "Copy output" uses the logical bundle text rather than the raw stream. A check also renders the parsed status card. Dismissing a result returns to Setup so the refreshed readiness and status are visible. |
 | uninstall choices | Every non-destructive option and, when `PURGE` is declared, every destructive one with its warning and exact command. |
 
 The views have stable `setup_*` ids in `res/values/ids.xml` so a host or an
@@ -483,10 +483,14 @@ them. Without `script` it runs `bash -lc` directly; without `stdbuf` the tee is
 still usable, only less prompt. In both cases the result bundle carries the
 complete output. The result page replays the streamed buffer when there was one
 and falls back to that bundle otherwise, so a host without live output still
-shows the finished command. The framework still requires Termux and the
+shows the finished command. The replay renders at the run terminal's width: the
+output card is full-bleed and its terminal keeps the same 12dp side margins,
+and the text is fed after layout, so a tablet or wide landscape window does not
+re-wrap the live grid. The framework still requires Termux and the
 `com.termux.permission.RUN_COMMAND` grant; the manifest carries the package
-query needed to see Termux on Android 11+, and the dependency contributes the
-permission declaration. Neither the library nor its manifest requests INTERNET.
+query needed to see Termux on Android 11+, and the dependency
+contributes the permission declaration. Neither the library nor its manifest
+requests INTERNET.
 
 ### Synthetic test recipe
 

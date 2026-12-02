@@ -71,6 +71,17 @@ the actions the recipe allows: install/reinstall, check setup, uninstall (when
 the recipe declares options), refresh, and install Termux (only when the
 package is missing). **Open** stays on Overview.
 
+## Result
+
+The result stage shows the command verdict, the exit code, the parsed agent
+status for a check, and the output. The output card is full-bleed and its title
+keeps the 16dp card inset, while the read-only terminal keeps the run page's
+12dp side margins instead of the page's 20dp inset. The output is fed after the
+terminal has its final size, so the replay uses the same grid as the live run
+and a long line wraps at the same columns on a tablet or wide landscape window.
+The summary, status and action cards keep their standard padding. The output
+keeps the same 3000-row history limit and **Copy output** action as before.
+
 ## Tools
 
 Tools is optional and appears in the menu only when the recipe declares
