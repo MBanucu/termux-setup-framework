@@ -154,7 +154,7 @@ version and the framework version, for example:
 
 ```text
 Setup test
-Version 1.2.3 (42) · Framework 0.3.1
+Version 1.2.3 (42) · Framework 0.3.2
 ```
 
 The footer is itself a 48dp target with a TalkBack description; tapping it

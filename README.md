@@ -33,7 +33,7 @@ the API 35 x86_64 emulator, not mockups.
 |---|---|
 | group | `io.github.mbanucu` |
 | artifact | `termux-setup-framework` |
-| version | `0.3.1` |
+| version | `0.3.2` |
 | packaging | Android AAR, Java 17 |
 | minSdk / targetSdk | 24 / 35 |
 | license | GPL-3.0-or-later |
@@ -42,7 +42,7 @@ The apps depend on a **published** version:
 
 ```kotlin
 dependencies {
-    implementation("io.github.mbanucu:termux-setup-framework:0.3.1")
+    implementation("io.github.mbanucu:termux-setup-framework:0.3.2")
 }
 ```
 
@@ -55,6 +55,13 @@ help and the `SetupHostAction` API ([#20](https://github.com/MBanucu/termux-setu
 `0.3.1` replays the streamed PTY buffer on the result page, so carriage-return
 progress redraws in place, and keeps Copy on the logical result bundle
 ([#35](https://github.com/MBanucu/termux-setup-framework/issues/35)).
+`0.3.2` renders diagnostics output in a terminal pane in a plain dialog, replays
+the result at the live terminal grid width and after layout, and adopts
+`android-accessible-terminal` `0.3.3` so a drag inside the result terminal
+scrolls its history instead of moving the page
+([#37](https://github.com/MBanucu/termux-setup-framework/issues/37),
+[#38](https://github.com/MBanucu/termux-setup-framework/issues/38),
+[#40](https://github.com/MBanucu/termux-setup-framework/issues/40)).
 
 The apps consume the framework as a published AAR, not as a source project or a
 Gradle composite build in their own repositories. A framework change is released
@@ -428,7 +435,7 @@ the device, user, accounts or command output:
 
 ```text
 App: Setup test 1.2.3 (42)
-Framework: 0.3.1
+Framework: 0.3.2
 Recipe: synthetic-minimal
 Android API: 35
 ```
@@ -635,13 +642,18 @@ check and action, and the `SetupHostAction` API for app-specific shortcuts
 additive; existing `SetupActivity` subclasses compile unchanged, and no
 permission or runtime dependency was added.
 
-`0.3.1` is the current release. It fixes the result page so a command that was
-streamed over the host's loopback socket is replayed from that live PTY buffer:
-carriage-return progress redraws overwrite in place instead of becoming separate
-rows, and the result matches what the run page showed. When no live output is
-available, it falls back to the normalized result bundle. Copy output stays on
-the logical bundle text ([#35](https://github.com/MBanucu/termux-setup-framework/issues/35)).
-The apps pin the published version they have tested.
+`0.3.1` fixed the result page so a command that was streamed over the host's
+loopback socket is replayed from that live PTY buffer: carriage-return progress
+redraws overwrite in place instead of becoming separate rows, and the result
+matches what the run page showed. When no live output is available, it falls
+back to the normalized result bundle. Copy output stays on the logical bundle
+text ([#35](https://github.com/MBanucu/termux-setup-framework/issues/35)).
+
+`0.3.2` is the current release. It moves diagnostics into a terminal pane in a
+plain dialog, makes the result output full-bleed at the run page's terminal
+width and feeds it after layout, and adopts `android-accessible-terminal` 0.3.3
+so an embedded result terminal keeps its drags. The apps pin the published
+version they have tested.
 
 ## License
 
