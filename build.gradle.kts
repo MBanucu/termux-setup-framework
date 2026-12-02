@@ -16,9 +16,12 @@ group = "io.github.mbanucu"
 // Central refuses to overwrite a version, so releases pass their version in:
 //   ./gradlew publishAggregationToCentralPortal -PVERSION_NAME=0.1.0
 // -Pversion works too, the conventional Gradle spelling used for smoke builds.
-version = providers.gradleProperty("VERSION_NAME")
+// The resolved value is used both for the AAR and for the setup_framework_version
+// resource, so About and the menu always show the published version.
+val frameworkVersion = providers.gradleProperty("VERSION_NAME")
     .orElse(providers.gradleProperty("version"))
     .getOrElse(libs.versions.projectVersion.get())
+version = frameworkVersion
 
 android {
     namespace = "io.github.mbanucu"
@@ -29,6 +32,16 @@ android {
         minSdk = libs.versions.minSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testApplicationId = "io.github.mbanucu.termux.setup.test"
+
+        // The generated resource is the runtime source of truth. BuildConfig is
+        // not enabled: the version is UI data, not a Java constant.
+        resValue("string", "setup_framework_version", frameworkVersion)
+    }
+
+    // AGP 9 keeps generated resource values behind an explicit feature flag.
+    // resValue below needs it; BuildConfig stays off.
+    buildFeatures {
+        resValues = true
     }
 
     // AGP 9 removed targetSdk from the library DSL: a library does not declare
