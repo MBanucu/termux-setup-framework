@@ -379,7 +379,7 @@ the footer.
 | Setup | The full `setup_preflight` card with all three checks and the grant/open-settings controls, the `setup_status` card, the message card, and install/reinstall, check, uninstall, refresh and install-Termux actions. `setup_open` stays on Overview. | always |
 | Tools | A one-line explanation and the `setup_diagnostics` entry point: an App, Framework, Readiness, Status and Last command report with **Copy diagnostics** and **Share** actions, plus the check and last-command output in a bounded, read-only AAT `TerminalView`. The dialog sizes to its content up to 82% / 640dp. | only when the recipe declares `Capability.DIAGNOSTICS` |
 | Help | Short explanations grouped as **Before you start**, **Setup actions**, **If something fails** and **About this app**; every row opens the same dialog as the matching inline `ⓘ` button. | always |
-| About | The host app label and package, the PackageManager `versionName`/`versionCode`, the framework version, recipe id and display name, the declared capabilities in words, the `GPL-3.0-or-later` license, the framework source link and a `setup_about_copy` "Copy version info" action. | always |
+| About | The host app name and package, the app version as `versionName · build versionCode`, the framework version, the agent display name, the declared capabilities in words, the `GPL-3.0-or-later` license, a **View source on GitHub** link with the URL as secondary text, and a compact `setup_about_copy` "Copy support info" action beside the version. | always |
 
 Only the selected page is built, so the `setup_*` ids are unique at runtime. The
 selected destination survives rotation through `onSaveInstanceState`. Back
@@ -442,9 +442,10 @@ the same resolved value the AAR publishes, so the About page and the menu footer
 cannot drift from the artifact. No Java constant and no `BuildConfig` field is
 involved.
 
-"Copy version info" puts a short, plain-text support block on the clipboard and
-shows a confirmation toast. It contains only these four lines and nothing about
-the device, user, accounts or command output:
+"Copy support info" puts a short, plain-text support block on the clipboard and
+shows a confirmation toast. The small copy icon sits beside the App version; it
+is not a page-level primary action. The block contains only these four lines and
+nothing about the device, user, accounts or command output:
 
 ```text
 App: Setup test 1.2.3 (42)

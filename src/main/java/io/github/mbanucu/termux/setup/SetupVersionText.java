@@ -49,6 +49,26 @@ public final class SetupVersionText {
     }
 
     /**
+     * Formats the About page version as {@code versionName · build versionCode}.
+     *
+     * <p>The explicit "build" word separates the PackageManager version code
+     * from the version name for a person reading the page. Both parts are still
+     * shown when the other one is unknown.
+     *
+     * @param versionName the PackageManager version name, may be blank
+     * @param versionCode the PackageManager version code; negative means unknown
+     * @return the display value, never {@code null}
+     */
+    public static String appVersionWithBuild(String versionName, long versionCode) {
+        String name = known(versionName);
+        String code = versionCode < 0 ? UNKNOWN : Long.toString(versionCode);
+        if (UNKNOWN.equals(name) && UNKNOWN.equals(code)) {
+            return UNKNOWN;
+        }
+        return name + " \u00b7 build " + code;
+    }
+
+    /**
      * Formats the framework version, replacing a missing value with
      * {@link #UNKNOWN}.
      *

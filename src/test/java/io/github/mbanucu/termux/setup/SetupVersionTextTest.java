@@ -27,6 +27,18 @@ public final class SetupVersionTextTest {
     }
 
     @Test
+    public void appVersionWithBuildSpellsOutTheVersionCode() {
+        assertEquals("1.2.3 \u00b7 build 42",
+                SetupVersionText.appVersionWithBuild("1.2.3", 42L));
+        assertEquals("1.2.3 \u00b7 build unknown",
+                SetupVersionText.appVersionWithBuild("1.2.3", -1L));
+        assertEquals("unknown \u00b7 build 42",
+                SetupVersionText.appVersionWithBuild(" ", 42L));
+        assertEquals(SetupVersionText.UNKNOWN,
+                SetupVersionText.appVersionWithBuild(null, -1L));
+    }
+
+    @Test
     public void frameworkVersionUsesUnknownForBlankValues() {
         assertEquals(SetupVersionText.UNKNOWN, SetupVersionText.frameworkVersion(null));
         assertEquals(SetupVersionText.UNKNOWN, SetupVersionText.frameworkVersion("  "));

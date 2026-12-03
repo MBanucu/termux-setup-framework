@@ -25,6 +25,7 @@
 
     <string name="setup_about_intro">Version and support details for %1$s.</string>
     <string name="setup_about_app_section">App</string>
+    <string name="setup_about_app_name_label">App name</string>
     <string name="setup_about_app_label">App label</string>
     <string name="setup_about_package_label">Package</string>
     <string name="setup_about_version_label">App version</string>
@@ -32,7 +33,10 @@
     <string name="setup_about_framework_label">Framework version</string>
     <string name="setup_about_license_label">License</string>
     <string name="setup_about_source_label">Source</string>
+    <string name="setup_about_source_link">View source on GitHub</string>
+    <string name="setup_about_source_description">View source on GitHub in your browser</string>
     <string name="setup_about_recipe_section">Recipe</string>
+    <string name="setup_about_agent_label">Agent</string>
     <string name="setup_about_recipe_label">Recipe</string>
     <string name="setup_about_recipe_value">%1$s (%2$s)</string>
     <string name="setup_about_capabilities_label">Capabilities</string>
@@ -41,8 +45,8 @@
     <string name="setup_about_capability_purge">Data purge</string>
     <string name="setup_about_capability_diagnostics">Diagnostics</string>
     <string name="setup_about_capability_adb_command">ADB command</string>
-    <string name="setup_about_copy">Copy version info</string>
-    <string name="setup_about_copied">Version info copied.</string>
+    <string name="setup_about_copy">Copy support info</string>
+    <string name="setup_about_copied">Support info copied.</string>
 
     <string name="setup_help_intro">Short explanations for the checks and actions in this app.</string>
     <string name="setup_help_close">OK</string>

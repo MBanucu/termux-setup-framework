@@ -136,13 +136,15 @@ Each row is a full-width, 48dp target. Tapping it opens the same platform
 
 About contains the support information a user or maintainer needs:
 
-- **App**: host label, package name and `versionName (versionCode)` from
-  `PackageManager`;
-- **Framework**: the framework version, the `GPL-3.0-or-later` license and the
-  framework source link;
-- **Recipe**: the recipe id and display name, and the declared capabilities in
-  words;
-- **Copy version info**: puts a short support block on the clipboard. It
+- **App**: host name and package name, with the version shown as
+  `versionName · build versionCode`; a compact **Copy support info** icon sits
+  beside the version instead of a page-level primary button;
+- **Framework**: the framework version, the `GPL-3.0-or-later` license and a
+  **View source on GitHub** link that opens the repository in a browser. The
+  full URL stays visible as smaller secondary text;
+- **Recipe**: the agent display name and the declared capabilities in words; the
+  card has one heading, so the old duplicate **Recipe** label is gone;
+- **Copy support info**: puts a short support block on the clipboard. It
   contains only the app label/version, framework version, recipe id and Android
   API level — no device, account or command data.
 

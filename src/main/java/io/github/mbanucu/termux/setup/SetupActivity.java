@@ -814,13 +814,11 @@ public abstract class SetupActivity extends Activity {
         LinearLayout app = card();
         addSectionTitle(app, getString(R.string.setup_about_app_section));
         addField(app, R.id.setup_about_app,
-                getString(R.string.setup_about_app_label), appLabel());
+                getString(R.string.setup_about_app_name_label), appLabel());
         addField(app, R.id.setup_about_package,
                 getString(R.string.setup_about_package_label), getPackageName());
-        addField(app, R.id.setup_about_version,
-                getString(R.string.setup_about_version_label),
-                SetupVersionText.appVersion(versionName(info), versionCode(info)),
-                R.id.setup_info_about_version, SetupHelp.BUG_REPORT);
+        addAboutVersionField(app, SetupVersionText.appVersionWithBuild(
+                versionName(info), versionCode(info)));
         column.addView(app);
 
         LinearLayout framework = card();
@@ -830,28 +828,101 @@ public abstract class SetupActivity extends Activity {
                 R.id.setup_info_about_framework, SetupHelp.BUG_REPORT);
         addField(framework, R.id.setup_about_license,
                 getString(R.string.setup_about_license_label), SetupVersionText.LICENSE);
-        TextView source = addField(framework, R.id.setup_about_source,
-                getString(R.string.setup_about_source_label), SetupVersionText.SOURCE_URL);
-        source.setTextColor(theme.accent());
-        source.setPaintFlags(source.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
-        source.setMinHeight(dp(48));
-        source.setGravity(Gravity.CENTER_VERTICAL);
-        source.setOnClickListener(v -> openFrameworkSource());
+        addAboutSourceField(framework);
         column.addView(framework);
 
         LinearLayout recipe = card();
         addSectionTitle(recipe, getString(R.string.setup_about_recipe_section));
         addField(recipe, R.id.setup_about_recipe,
-                getString(R.string.setup_about_recipe_label),
-                getString(R.string.setup_about_recipe_value,
-                        agent.id(), agent.displayName()));
+                getString(R.string.setup_about_agent_label), agent.displayName());
         addField(recipe, R.id.setup_about_capabilities,
                 getString(R.string.setup_about_capabilities_label), aboutCapabilitiesText());
         column.addView(recipe);
+    }
 
-        Button copy = actionButton(R.id.setup_about_copy,
-                getString(R.string.setup_about_copy), true, this::copyVersionInfo);
-        addAction(column, copy);
+    /**
+     * The App version row with the compact copy action beside its value.
+     *
+     * <p>The action keeps a 48dp touch target in the same row as the version,
+     * so it no longer reads as the page's primary button. Its content
+     * description is the visible action name for a screen reader.
+     *
+     * @param parent the App card
+     * @param value the formatted app version
+     */
+    private void addAboutVersionField(LinearLayout parent, String value) {
+        TextView labelView = text(getString(R.string.setup_about_version_label), 12,
+                theme.muted(), true);
+        labelView.setAllCaps(true);
+        labelView.setPadding(0, dp(8), 0, 0);
+        LinearLayout labelRow = new LinearLayout(this);
+        labelRow.setOrientation(LinearLayout.HORIZONTAL);
+        labelRow.setGravity(Gravity.CENTER_VERTICAL);
+        labelRow.addView(labelView, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        labelRow.addView(infoButton(R.id.setup_info_about_version, SetupHelp.BUG_REPORT),
+                new LinearLayout.LayoutParams(dp(48), dp(48)));
+        parent.addView(labelRow);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setId(R.id.setup_about_version_block);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView valueView = text(value, 15, theme.text(), false);
+        valueView.setId(R.id.setup_about_version);
+        valueView.setTextIsSelectable(true);
+        valueView.setPadding(0, dp(2), dp(8), 0);
+        row.addView(valueView, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        ImageButton copy = new ImageButton(this);
+        copy.setId(R.id.setup_about_copy);
+        copy.setImageResource(R.drawable.ic_copy);
+        copy.setColorFilter(theme.accent());
+        copy.setContentDescription(getString(R.string.setup_about_copy));
+        copy.setBackground(shape(theme.background(), theme.border(), dp(10)));
+        copy.setScaleType(ImageView.ScaleType.CENTER);
+        copy.setPadding(dp(12), dp(12), dp(12), dp(12));
+        copy.setMinimumWidth(dp(48));
+        copy.setMinimumHeight(dp(48));
+        copy.setOnClickListener(v -> copySupportInfo());
+        row.addView(copy, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        parent.addView(row);
+    }
+
+    /**
+     * A friendly source link with the full URL as secondary, selectable text.
+     *
+     * <p>The link is a plain clickable TextView so it keeps a normal 48dp touch
+     * target; it is not selectable, because selection would swallow the tap.
+     *
+     * @param parent the Framework card
+     */
+    private void addAboutSourceField(LinearLayout parent) {
+        TextView labelView = text(getString(R.string.setup_about_source_label), 12,
+                theme.muted(), true);
+        labelView.setAllCaps(true);
+        labelView.setPadding(0, dp(8), 0, 0);
+        parent.addView(labelView);
+
+        TextView link = text(getString(R.string.setup_about_source_link), 15,
+                theme.accent(), false);
+        link.setId(R.id.setup_about_source);
+        link.setPaintFlags(link.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        link.setTextIsSelectable(false);
+        link.setFocusable(true);
+        link.setClickable(true);
+        link.setGravity(Gravity.CENTER_VERTICAL);
+        link.setMinHeight(dp(48));
+        link.setContentDescription(getString(R.string.setup_about_source_description));
+        link.setOnClickListener(v -> openFrameworkSource());
+        parent.addView(link);
+
+        TextView url = text(SetupVersionText.SOURCE_URL, 12, theme.muted(), false);
+        url.setId(R.id.setup_about_source_url);
+        url.setTextIsSelectable(true);
+        url.setPadding(0, dp(2), 0, dp(4));
+        parent.addView(url);
     }
 
     private TextView addField(LinearLayout parent, int id, String label, String value) {
@@ -1799,7 +1870,7 @@ public abstract class SetupActivity extends Activity {
         }
     }
 
-    private void copyVersionInfo() {
+    private void copySupportInfo() {
         PackageInfo info = packageInfo();
         String support = SetupVersionText.supportBlock(appLabel(),
                 versionName(info), versionCode(info), frameworkVersion(),
