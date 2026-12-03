@@ -179,7 +179,8 @@ if ! grep -qE '^OK \([1-9][0-9]* tests?\)' "$log"; then
     echo "::error::instrumentation produced no successful test summary" >&2
     exit 1
 fi
-for name in overview setup-ready setup-missing-permission check-result check-result-raw \
+for name in overview setup-ready setup-missing-permission setup-info-dialog \
+        setup-large-font help-linked check-result check-result-raw \
         tools help about menu landscape tablet \
         consent consent-large-font uninstall uninstall-large-font \
         uninstall-destructive night-uninstall-destructive \

@@ -92,17 +92,17 @@ Overview is the landing page after the preflight finishes. It contains:
 
 - the host package's label and icon, the recipe display name in the tagline and
   the Overview page title;
-- an `ⓘ` control beside the tagline that explains what the app does;
-- a compact **Termux readiness** card with the ready/attention/missing state.
-  Tapping the card opens Setup for the full check list and fixes;
-- an **Agent status** card from the last read-only check, or "Not checked yet".
-  An installed status shows the version and the relative check time. When the
-  status is missing or older than 15 minutes, the card adds a **Check now** text
-  button that runs the same check as Setup through the run and result stages
-  and returns to Overview with the refreshed card. A check started on Setup
-  returns to Setup instead;
-- **Install** as the primary action when the agent is not installed. Once a
-  check says it is installed, the install action reads **Reinstall** and
+- a compact **Termux readiness** card with the ready/attention/missing state and
+  one `ⓘ` control on its title. Tapping the card opens Setup for the full check
+  list and fixes;
+- an **Agent status** card from the last read-only check, or "Not checked yet",
+  with one `ⓘ` control on its title. An installed status shows the version and
+  the relative check time. When the status is missing or older than 15 minutes,
+  the card adds a **Check now** text button that runs the same check as Setup
+  through the run and result stages and returns to the page that started it;
+- a **Setup actions** group with one `ⓘ` control for the whole group. The group
+  holds **Install** as the primary action when the agent is not installed. Once
+  a check says it is installed, the install action reads **Reinstall** and
   **Open** becomes primary when the recipe declares `Capability.OPEN_AGENT`;
 - the host's `hostActions()` shortcuts, in the declared order. A shortcut can
   supply an enabled predicate; one gated on an installed status stays visible
@@ -119,27 +119,41 @@ Overview with more buttons; it is where every check and remediation lives.
 
 ![Setup page with ready Termux and the full readiness report](images/ui/setup-ready.png)
 
-The top card, **Termux readiness**, lists all three checks with an `ⓘ` button on
-each row:
+The top card, **Termux readiness**, lists all three checks with one `ⓘ` on the
+card title instead of one on every row:
 
 - **Termux** — installed and visible to `PackageManager`;
 - **RUN_COMMAND permission** — held by this app;
 - **allow-external-apps** — unknown until Termux itself accepts or refuses a
   command.
 
-When Termux is installed but the permission is missing, the same card adds
-**Grant Termux permission** and **Open app settings** controls. The capture
-below is the deterministic missing-permission state from
+Each row is a single TalkBack node that reads the label and state together, for
+example "Termux: Ready". The state stays visible as words, not colour alone.
+
+When Termux is installed but the permission is missing, a **Fix Termux** group
+adds **Grant Termux permission** and **Open app settings** controls with one
+`ⓘ` for the group. When Termux itself is missing, the same group holds **Install
+Termux**. The capture below is the deterministic missing-permission state from
 `EXTRA_PROBES=missing-permission`.
 
 ![Setup page with the missing RUN_COMMAND permission remediation](images/ui/setup-missing-permission.png)
 
-Below readiness are the **Agent status** card, an optional message card, and
-the actions the recipe allows: install/reinstall, check setup, uninstall (when
-the recipe declares options), refresh, and install Termux (only when the
-package is missing). The status card also shows **Check now** when its check is
-missing or older than 15 minutes. A check started here returns here when it
-finishes. **Open** stays on Overview.
+Below the readiness card and the optional **Fix Termux** group are the **Agent
+status** card, an optional message card, and a **Setup actions** group with one
+`ⓘ`: install/reinstall, check setup, uninstall (when the recipe declares
+options) and refresh. Install Termux lives in **Fix Termux**, not at the bottom
+of the page. The status card also shows **Check now** when its check is missing
+or older than 15 minutes. A check started here returns here when it finishes.
+**Open** stays on Overview.
+
+Each remaining dialog is short. It uses the exact Help topic title and body and
+adds **Learn more in Help**; the capture below shows the readiness topic.
+
+![Readiness info dialog with a Learn more in Help action](images/ui/setup-info-dialog.png)
+
+The same page at 1.3x system font scale keeps every 48dp target apart:
+
+![Setup page at 1.3x font scale](images/ui/setup-large-font.png)
 
 ## Consent and uninstall
 
@@ -256,7 +270,7 @@ The four fixed groups are:
 | Group | Topics |
 |---|---|
 | **Before you start** | What this app does, how readiness is checked, Termux, RUN_COMMAND permission, allow-external-apps. |
-| **Setup actions** | Install, open and check, reinstall, check setup and Check now, uninstall, refresh, install Termux, grant Termux permission, open app settings. |
+| **Setup actions** | What the setup actions do, reinstall, check setup and Check now, uninstall, refresh, install Termux, grant Termux permission, open app settings. |
 | **If something fails** | What the status means, what diagnostics contains. |
 | **About this app** | What to include in a bug report. |
 
@@ -264,13 +278,24 @@ Each group is one card with hairline dividers. Every topic is a full-width, 48dp
 row with a trailing chevron. Tapping the row expands its explanation in place
 and rotates the chevron a quarter turn; tapping the open row closes it. Only one
 row is expanded at a time, so opening another row collapses the previous one.
-The Help page never opens a dialog: the inline explanation uses the same
-`SetupHelp` body as the matching `ⓘ` control.
+The Help page never opens a dialog: its rows are the full copy behind the
+`ⓘ` dialogs for the topics they share.
 
 The row is one focusable control. TalkBack reads the title, the `collapsed` or
 `expanded` state from the row's state description, and whether the row opens or
 closes the explanation. The chevron is decorative and is not a separate focus
 stop.
+
+A **Learn more in Help** action in an info dialog opens this page, expands the
+matching row and scrolls it into view. The capture below was reached from the
+Setup status card and is already scrolled to the expanded **What the status
+means** row.
+
+![Help page opened from an info dialog with the matching row expanded](images/ui/help-linked.png)
+
+On Help, Back returns to the page that opened the dialog, not always to
+Overview. A Help page opened from the hamburger menu keeps the normal Back rule
+and returns to Overview.
 
 ## About
 
@@ -343,9 +368,11 @@ scrim is not a TalkBack stop; only the drawer's heading, rows and footer are.
 On a HOME page, Back is a small navigation stack:
 
 1. If the menu is open, Back closes it and stays on the page.
-2. Otherwise, if the current page is not Overview, Back returns to Overview.
+2. Otherwise, if Help was opened from an info dialog's **Learn more in Help**
+   action, Back returns to the page that opened the dialog.
+3. Otherwise, if the current page is not Overview, Back returns to Overview.
    This includes Setup, Tools, Help and About.
-3. On Overview, Back leaves the activity (Android's default).
+4. On Overview, Back leaves the activity (Android's default).
 
 The selected destination survives rotation through `onSaveInstanceState`.
 
@@ -408,21 +435,29 @@ full-screen flow stages.
 
 ## Info buttons and help
 
-Small `ⓘ` buttons explain the nearby control. The icon is a 24dp vector in a
-48dp `ImageButton`, tinted with the theme's muted colour, and its content
-description comes from the help registry.
+Inline help is deliberately sparse. One `ⓘ` sits on the **Termux readiness**
+card title, one on the **Agent status** card title, one on each **Setup actions**
+or **Fix Termux** group title, one beside the Tools diagnostics entry point, and
+one beside the About version. There are no per-readiness-row or per-action
+icons. The icon is a 24dp vector in a 48dp `ImageButton`, tinted with the theme's
+muted colour, and its content description comes from the help registry. The
+targets are in separate 48dp rows with card or section spacing, so they do not
+overlap at 1.0x or 1.3x font scale; the instrumentation suite measures their
+screen bounds at both.
 
 Tapping `ⓘ`:
 
 - closes the hamburger menu first if it is open;
-- opens a platform `AlertDialog` with the topic title, body and an OK button
-  over the current page;
-- does not navigate, open a browser or run a command.
+- opens a platform `AlertDialog` with the topic title and the exact Help body,
+  plus **Learn more in Help** and **Close**;
+- does not open a browser or run a command.
 
-The controls sit beside the Overview tagline, the readiness card title, each
-readiness row, the agent status title, the primary action, every Setup action,
-the Tools diagnostics entry point and the About version fields. The Help page
-iterates the same `SetupHelp` registry by group, so adding a topic there also
-adds its row. A topic has one stable id, one title, one body, one content
-description and exactly one group; `SetupHelpTest` rejects duplicates, missing
-resources and empty groups.
+**Learn more in Help** closes the dialog, opens Help, expands the matching row
+and scrolls it into view. Back returns to the Setup, Overview, Tools or About
+page that opened the dialog. Choosing Help from the menu instead keeps the
+normal Back-to-Overview rule.
+
+The Help page iterates the same `SetupHelp` registry by group, so adding a topic
+there also adds its row. A topic has one stable id, one title, one body, one
+content description and exactly one group; `SetupHelpTest` rejects duplicates,
+missing resources and empty groups.

@@ -69,10 +69,11 @@ import java.util.Set;
  * full-screen without navigation chrome. The menu footer shows the host app
  * version and the framework version and opens About.
  *
- * <p>Small info buttons next to the checks and actions open a platform dialog
+ * <p>One info button per card or action group opens a short platform dialog
  * from the {@link SetupHelp} registry; the Help page lists the same topics by
  * group. The registry is the only topic list, so inline help and the Help page
- * cannot drift apart.
+ * cannot drift apart. A dialog's <em>Learn more in Help</em> action opens the
+ * matching Help row and Back returns to the page that opened it.
  *
  * <p>The framework's app label and icon are read from the host package, not
  * bundled here. The colours come from {@link SetupTheme#from(android.content.Context)},
@@ -91,6 +92,7 @@ public abstract class SetupActivity extends Activity {
     private static final String TERMUX_FDROID = "https://f-droid.org/packages/com.termux/";
     private static final String STATE_DESTINATION = "setup_destination";
     private static final String STATE_CHECK_ORIGIN = "setup_check_origin";
+    private static final String STATE_HELP_RETURN = "setup_help_return";
 
     private SetupFlow flow;
     private SetupAgent agent;
@@ -120,6 +122,11 @@ public abstract class SetupActivity extends Activity {
     private View expandedHelpHeader;
     private TextView expandedHelpBody;
     private ImageView expandedHelpChevron;
+    // Set when a dialog's Learn more action requests one Help row; consumed by
+    // the next Help build. The return destination makes Back leave Help for the
+    // page that opened the dialog.
+    private SetupHelp pendingHelpTopic;
+    private Destination helpReturnDestination;
 
     /**
      * The recipe this activity drives.
@@ -245,6 +252,9 @@ public abstract class SetupActivity extends Activity {
         super.onSaveInstanceState(outState);
         outState.putString(STATE_DESTINATION, destination.name());
         outState.putString(STATE_CHECK_ORIGIN, checkOrigin.name());
+        if (helpReturnDestination != null) {
+            outState.putString(STATE_HELP_RETURN, helpReturnDestination.name());
+        }
     }
 
     @Override
@@ -274,6 +284,13 @@ public abstract class SetupActivity extends Activity {
                     confirmStopListening();
                     return;
                 case HOME:
+                    if (destination == Destination.HELP
+                            && helpReturnDestination != null) {
+                        Destination origin = helpReturnDestination;
+                        helpReturnDestination = null;
+                        selectDestination(origin);
+                        return;
+                    }
                     if (destination != Destination.OVERVIEW) {
                         selectDestination(Destination.OVERVIEW);
                         return;
@@ -509,7 +526,13 @@ public abstract class SetupActivity extends Activity {
             homeScroll = scroll;
         }
         Integer remembered = destinationScroll.get(destination);
-        int restoreY = remembered == null ? 0 : remembered;
+        // A Learn more navigation reveals one row itself; do not let an old
+        // Help offset fight that scroll.
+        boolean revealHelpRow = destination == Destination.HELP && pendingHelpTopic != null;
+        int restoreY = revealHelpRow || remembered == null ? 0 : remembered;
+        if (revealHelpRow) {
+            destinationScroll.put(Destination.HELP, 0);
+        }
         int focusId = destination == homeScrollDestination
                 ? focusedHomeViewId() : View.NO_ID;
 
@@ -665,9 +688,7 @@ public abstract class SetupActivity extends Activity {
 
     private void buildOverviewPage(LinearLayout column, SetupFlow.Snapshot snapshot) {
         addAppHeader(column, true);
-        addBodyWithInfo(column,
-                getString(R.string.setup_tagline, agent.displayName()),
-                R.id.setup_info_what, SetupHelp.WHAT_THIS_APP_DOES);
+        addBody(column, getString(R.string.setup_tagline, agent.displayName()));
 
         TermuxPreflight.Report report = snapshot.preflight();
         LinearLayout readiness = card();
@@ -683,33 +704,31 @@ public abstract class SetupActivity extends Activity {
 
         boolean canRun = report != null && report.canRunCommands();
         boolean installed = snapshot.status() != null && snapshot.status().installed();
+        addSectionTitle(column, getString(R.string.setup_help_group_setup),
+                R.id.setup_actions_title, R.id.setup_info_actions, SetupHelp.PRIMARY_ACTION);
         if (!installed) {
             Button install = actionButton(R.id.setup_install,
                     getString(R.string.setup_install, agent.displayName()),
                     true, flow::requestInstall);
             install.setEnabled(canRun);
-            addActionWithInfo(column, install, R.id.setup_info_primary_action,
-                    SetupHelp.PRIMARY_ACTION);
+            addAction(column, install);
         } else if (snapshot.openAvailable()) {
             Button open = actionButton(R.id.setup_open,
                     getString(R.string.setup_open, agent.displayName()),
                     true, flow::open);
             open.setEnabled(canRun);
-            addActionWithInfo(column, open, R.id.setup_info_primary_action,
-                    SetupHelp.PRIMARY_ACTION);
+            addAction(column, open);
             Button reinstall = actionButton(R.id.setup_install,
                     getString(R.string.setup_reinstall, agent.displayName()),
                     false, flow::requestInstall);
             reinstall.setEnabled(canRun);
-            addActionWithInfo(column, reinstall, R.id.setup_info_reinstall,
-                    SetupHelp.REINSTALL);
+            addAction(column, reinstall);
         } else {
             Button reinstall = actionButton(R.id.setup_install,
                     getString(R.string.setup_reinstall, agent.displayName()),
                     true, flow::requestInstall);
             reinstall.setEnabled(canRun);
-            addActionWithInfo(column, reinstall, R.id.setup_info_reinstall,
-                    SetupHelp.REINSTALL);
+            addAction(column, reinstall);
         }
 
         // The host-action API (#24) inserts app shortcuts into this container.
@@ -775,11 +794,6 @@ public abstract class SetupActivity extends Activity {
         } else {
             for (TermuxPreflight.Result result : report.results()) {
                 addCheckRow(preflight, result);
-                if (result.check() == TermuxPreflight.Check.RUN_COMMAND_PERMISSION
-                        && result.state() != TermuxPreflight.State.OK
-                        && report.isTermuxInstalled()) {
-                    addGrantActions(preflight);
-                }
             }
             if (!report.canRunCommands()) {
                 addMuted(preflight, getString(R.string.setup_cannot_run));
@@ -787,6 +801,7 @@ public abstract class SetupActivity extends Activity {
         }
         column.addView(preflight);
 
+        addFixTermuxGroup(column, report);
         addStatusCard(column, snapshot);
 
         if (snapshot.message() != null && !snapshot.message().trim().isEmpty()) {
@@ -795,36 +810,71 @@ public abstract class SetupActivity extends Activity {
 
         boolean canRun = report != null && report.canRunCommands();
         boolean installed = snapshot.status() != null && snapshot.status().installed();
+        addSectionTitle(column, getString(R.string.setup_help_group_setup),
+                R.id.setup_actions_title, R.id.setup_info_actions, SetupHelp.PRIMARY_ACTION);
+
         Button install = actionButton(R.id.setup_install,
                 getString(installed ? R.string.setup_reinstall : R.string.setup_install,
                         agent.displayName()),
                 true, flow::requestInstall);
         install.setEnabled(canRun);
-        addActionWithInfo(column, install, R.id.setup_info_reinstall, SetupHelp.REINSTALL);
+        addAction(column, install);
 
         Button check = actionButton(R.id.setup_check, getString(R.string.setup_check),
                 false, this::startCheck);
         check.setEnabled(canRun);
-        addActionWithInfo(column, check, R.id.setup_info_check, SetupHelp.CHECK_SETUP);
+        addAction(column, check);
 
         if (snapshot.uninstallAvailable()) {
             Button uninstall = actionButton(R.id.setup_uninstall,
                     getString(R.string.setup_uninstall), false, flow::requestUninstall);
             uninstall.setEnabled(canRun);
-            addActionWithInfo(column, uninstall, R.id.setup_info_uninstall,
-                    SetupHelp.UNINSTALL);
+            addAction(column, uninstall);
         }
 
         Button refresh = actionButton(R.id.setup_refresh, getString(R.string.setup_refresh),
                 false, flow::refreshPreflight);
-        addActionWithInfo(column, refresh, R.id.setup_info_refresh, SetupHelp.REFRESH);
+        addAction(column, refresh);
+    }
 
-        if (report != null && !report.isTermuxInstalled()) {
+    /**
+     * The one remediation group for a Termux readiness problem.
+     *
+     * <p>Only one of the cases can apply: a missing Termux is installed first,
+     * otherwise a missing RUN_COMMAND permission gets the grant and settings
+     * actions. The group has one info control; the individual buttons keep
+     * their visible labels and no longer repeat the icon.
+     */
+    private void addFixTermuxGroup(LinearLayout column, TermuxPreflight.Report report) {
+        if (report == null) {
+            return;
+        }
+        SetupHelp topic;
+        if (!report.isTermuxInstalled()) {
+            topic = SetupHelp.INSTALL_TERMUX;
+        } else if (permissionMissing(report)) {
+            topic = SetupHelp.GRANT_TERMUX_PERMISSION;
+        } else {
+            return;
+        }
+        addSectionTitle(column, getString(R.string.setup_fix_termux_title),
+                R.id.setup_fix_termux_title, R.id.setup_info_fix_termux, topic);
+        if (!report.isTermuxInstalled()) {
             Button getTermux = actionButton(R.id.setup_install_termux,
                     getString(R.string.setup_install_termux), false, this::openTermuxPage);
-            addActionWithInfo(column, getTermux, R.id.setup_info_install_termux,
-                    SetupHelp.INSTALL_TERMUX);
+            addAction(column, getTermux);
+        } else {
+            addPermissionActions(column);
         }
+    }
+
+    private boolean permissionMissing(TermuxPreflight.Report report) {
+        for (TermuxPreflight.Result result : report.results()) {
+            if (result.check() == TermuxPreflight.Check.RUN_COMMAND_PERMISSION) {
+                return result.state() != TermuxPreflight.State.OK;
+            }
+        }
+        return false;
     }
 
     private void buildToolsPage(LinearLayout column, SetupFlow.Snapshot snapshot) {
@@ -856,6 +906,36 @@ public abstract class SetupActivity extends Activity {
             }
             column.addView(card);
         }
+        if (pendingHelpTopic != null) {
+            final int rowId = pendingHelpTopic.rowId();
+            pendingHelpTopic = null;
+            if (homeScroll != null) {
+                homeScroll.post(() -> revealHelpRow(rowId));
+            }
+        }
+    }
+
+    /**
+     * Scrolls one Help row to the top of the page after a dialog link.
+     *
+     * <p>The row is expanded before layout, so this only has to move the
+     * scroll container. It also moves input focus to the row, which makes a
+     * screen reader announce the explanation the user asked for.
+     */
+    private void revealHelpRow(int rowId) {
+        if (homeScroll == null || destination != Destination.HELP) {
+            return;
+        }
+        View row = homeScroll.findViewById(rowId);
+        if (row == null) {
+            return;
+        }
+        Rect bounds = new Rect();
+        row.getDrawingRect(bounds);
+        homeScroll.offsetDescendantRectToMyCoords(row, bounds);
+        int target = homeScroll.getScrollY() + bounds.top - dp(12);
+        homeScroll.scrollTo(0, Math.max(0, target));
+        row.requestFocus();
     }
 
     private void buildAboutPage(LinearLayout column) {
@@ -877,8 +957,7 @@ public abstract class SetupActivity extends Activity {
         LinearLayout framework = card();
         addSectionTitle(framework, getString(R.string.setup_about_framework_section));
         addField(framework, R.id.setup_about_framework,
-                getString(R.string.setup_about_framework_label), frameworkVersion(),
-                R.id.setup_info_about_framework, SetupHelp.BUG_REPORT);
+                getString(R.string.setup_about_framework_label), frameworkVersion());
         addField(framework, R.id.setup_about_license,
                 getString(R.string.setup_about_license_label), SetupVersionText.LICENSE);
         addAboutSourceField(framework);
@@ -979,26 +1058,10 @@ public abstract class SetupActivity extends Activity {
     }
 
     private TextView addField(LinearLayout parent, int id, String label, String value) {
-        return addField(parent, id, label, value, 0, null);
-    }
-
-    private TextView addField(LinearLayout parent, int id, String label, String value,
-            int infoId, SetupHelp topic) {
         TextView labelView = text(label, 12, theme.muted(), true);
         labelView.setAllCaps(true);
         labelView.setPadding(0, dp(8), 0, 0);
-        if (topic == null) {
-            parent.addView(labelView);
-        } else {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.addView(labelView, new LinearLayout.LayoutParams(0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            row.addView(infoButton(infoId, topic), new LinearLayout.LayoutParams(
-                    dp(48), dp(48)));
-            parent.addView(row);
-        }
+        parent.addView(labelView);
         TextView valueView = text(value, 15, theme.text(), false);
         valueView.setId(id);
         valueView.setTextIsSelectable(true);
@@ -1010,6 +1073,13 @@ public abstract class SetupActivity extends Activity {
     private void selectDestination(Destination target) {
         if (target == Destination.TOOLS && !diagnosticsAvailable()) {
             target = Destination.OVERVIEW;
+        }
+        if (target != Destination.HELP) {
+            // Leaving Help, or choosing another page anywhere, ends the
+            // dialog-origin link. A Learn more call sets the fields first and
+            // then selects HELP, so this does not clear that request.
+            helpReturnDestination = null;
+            pendingHelpTopic = null;
         }
         if (flow != null && homeContent != null
                 && flow.snapshot().stage() == SetupFlow.Stage.HOME) {
@@ -1040,8 +1110,27 @@ public abstract class SetupActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle(topic.titleRes())
                 .setMessage(getString(topic.bodyRes(), agent.displayName()))
-                .setPositiveButton(R.string.setup_help_close, null)
+                .setPositiveButton(R.string.setup_help_learn_more,
+                        (dialog, which) -> openHelpTopic(topic))
+                .setNegativeButton(R.string.setup_help_close, null)
                 .show();
+    }
+
+    /**
+     * Opens the Help page at one topic and remembers the page to return to.
+     *
+     * <p>The Help build expands the row and scrolls it into view. Back on Help
+     * uses {@link #helpReturnDestination} instead of the usual Overview, so the
+     * dialog behaves like a link into the manual and Back returns to the reader.
+     */
+    private void openHelpTopic(SetupHelp topic) {
+        if (topic == null || flow == null
+                || flow.snapshot().stage() != SetupFlow.Stage.HOME) {
+            return;
+        }
+        helpReturnDestination = destination;
+        pendingHelpTopic = topic;
+        selectDestination(Destination.HELP);
     }
 
     private void showMenu(View anchor) {
@@ -1297,6 +1386,10 @@ public abstract class SetupActivity extends Activity {
         }
         row.setOnClickListener(v -> {
             dismissMenu(false);
+            // An explicit menu choice starts a fresh Help session; Back then
+            // follows the normal HOME rule instead of an earlier dialog origin.
+            helpReturnDestination = null;
+            pendingHelpTopic = null;
             selectDestination(target);
         });
         parent.addView(row, new LinearLayout.LayoutParams(
@@ -1408,12 +1501,19 @@ public abstract class SetupActivity extends Activity {
         TextView body = text(getString(topic.bodyRes(), agent.displayName()),
                 14, theme.muted(), false);
         body.setPaddingRelative(dp(16), 0, dp(40), dp(14));
-        body.setVisibility(View.GONE);
+        boolean expand = topic == pendingHelpTopic;
+        body.setVisibility(expand ? View.VISIBLE : View.GONE);
         item.addView(body, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        updateHelpRowState(header, chevron, topic, false);
+        updateHelpRowState(header, chevron, topic, expand);
+        if (expand) {
+            expandedHelp = topic;
+            expandedHelpHeader = header;
+            expandedHelpBody = body;
+            expandedHelpChevron = chevron;
+        }
         header.setOnClickListener(v -> toggleHelpRow(topic, header, body, chevron));
         parent.addView(item, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1550,6 +1650,10 @@ public abstract class SetupActivity extends Activity {
                 Destination.OVERVIEW);
         checkOrigin = parseDestination(savedInstanceState.getString(STATE_CHECK_ORIGIN),
                 Destination.SETUP);
+        String helpReturn = savedInstanceState.getString(STATE_HELP_RETURN);
+        if (helpReturn != null) {
+            helpReturnDestination = parseDestination(helpReturn, null);
+        }
     }
 
     private static Destination parseDestination(String saved, Destination fallback) {
@@ -2142,20 +2246,31 @@ public abstract class SetupActivity extends Activity {
         }
     }
 
+    /**
+     * One readiness row: label on the left, state on the right.
+     *
+     * <p>The row is a single accessibility node with both values, so TalkBack
+     * still hears "Termux: Ready" after the per-row info buttons are gone. The
+     * details and remediation below stay separate, readable text.
+     */
     private void addCheckRow(LinearLayout parent, TermuxPreflight.Result result) {
         LinearLayout row = new LinearLayout(this);
+        row.setId(checkRowId(result.check()));
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.TOP);
-        TextView name = text(checkLabel(result.check()), 14, theme.text(), false);
+        row.setFocusable(true);
+        row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        String label = checkLabel(result.check());
+        String stateText = stateLabel(result.state());
+        row.setContentDescription(getString(
+                R.string.setup_readiness_row_description, label, stateText));
+        TextView name = text(label, 14, theme.text(), false);
+        name.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         row.addView(name, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        SetupHelp topic = helpForCheck(result.check());
-        if (topic != null) {
-            row.addView(infoButton(infoIdForCheck(result.check()),
-                    topic), new LinearLayout.LayoutParams(dp(48), dp(48)));
-        }
-        TextView state = text(stateLabel(result.state()), 13, stateColor(result.state()), true);
+        TextView state = text(stateText, 13, stateColor(result.state()), true);
         state.setGravity(Gravity.END);
+        state.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         row.addView(state);
         parent.addView(row);
         if (result.state() != TermuxPreflight.State.OK) {
@@ -2168,41 +2283,26 @@ public abstract class SetupActivity extends Activity {
         }
     }
 
-    private SetupHelp helpForCheck(TermuxPreflight.Check check) {
+    private int checkRowId(TermuxPreflight.Check check) {
         switch (check) {
             case TERMUX_INSTALLED:
-                return SetupHelp.TERMUX;
+                return R.id.setup_readiness_row_termux;
             case RUN_COMMAND_PERMISSION:
-                return SetupHelp.RUN_COMMAND_PERMISSION;
+                return R.id.setup_readiness_row_permission;
             case ALLOW_EXTERNAL_APPS:
-                return SetupHelp.ALLOW_EXTERNAL_APPS;
+                return R.id.setup_readiness_row_external;
             default:
-                return null;
+                return View.NO_ID;
         }
     }
 
-    private int infoIdForCheck(TermuxPreflight.Check check) {
-        switch (check) {
-            case TERMUX_INSTALLED:
-                return R.id.setup_info_termux;
-            case RUN_COMMAND_PERMISSION:
-                return R.id.setup_info_permission;
-            case ALLOW_EXTERNAL_APPS:
-                return R.id.setup_info_external;
-            default:
-                return 0;
-        }
-    }
-
-    private void addGrantActions(LinearLayout parent) {
+    private void addPermissionActions(LinearLayout parent) {
         Button grant = actionButton(R.id.setup_grant, getString(R.string.setup_grant),
                 true, this::requestRunCommandPermission);
-        addActionWithInfo(parent, grant, R.id.setup_info_grant,
-                SetupHelp.GRANT_TERMUX_PERMISSION);
+        addAction(parent, grant);
         Button settings = actionButton(R.id.setup_open_settings,
                 getString(R.string.setup_open_settings), false, this::openAppSettings);
-        addActionWithInfo(parent, settings, R.id.setup_info_open_settings,
-                SetupHelp.OPEN_APP_SETTINGS);
+        addAction(parent, settings);
     }
 
     private String checkLabel(TermuxPreflight.Check check) {
@@ -2722,14 +2822,14 @@ public abstract class SetupActivity extends Activity {
      * <p>The status is the useful outcome of a check, so its installed state
      * replaces the generic "finished successfully" line. The version, package,
      * runtime, error and a failed exit code stay next to it instead of in a
-     * second card. The card keeps the status id and its contextual help button.
+     * second card. The card keeps the status id; the Help entry stays on the
+     * persistent status cards rather than repeating its icon on the result.
      */
     private void addCheckSummary(LinearLayout parent, CommandResult result,
             SetupStatus status) {
         LinearLayout summary = card();
         summary.setId(R.id.setup_status);
-        addSectionTitle(summary, getString(R.string.setup_result),
-                R.id.setup_info_status, SetupHelp.STATUS);
+        addSectionTitle(summary, getString(R.string.setup_result));
 
         String verdictText;
         int verdictColor;
@@ -3136,11 +3236,19 @@ public abstract class SetupActivity extends Activity {
 
     private void addSectionTitle(LinearLayout parent, String title, int infoId,
             SetupHelp topic) {
+        addSectionTitle(parent, title, 0, infoId, topic);
+    }
+
+    private void addSectionTitle(LinearLayout parent, String title, int titleId,
+            int infoId, SetupHelp topic) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         TextView view = text(title, 14, theme.muted(), true);
         view.setAllCaps(true);
+        if (titleId != 0) {
+            view.setId(titleId);
+        }
         row.addView(view, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(infoButton(infoId, topic), new LinearLayout.LayoutParams(
@@ -3156,22 +3264,6 @@ public abstract class SetupActivity extends Activity {
         TextView view = text(body, 15, theme.muted(), false);
         view.setPadding(0, dp(2), 0, dp(14));
         parent.addView(view);
-    }
-
-    private void addBodyWithInfo(LinearLayout parent, String body, int infoId,
-            SetupHelp topic) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.TOP);
-        TextView view = text(body, 15, theme.muted(), false);
-        view.setPadding(0, dp(2), 0, dp(14));
-        row.addView(view, new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(
-                dp(48), dp(48));
-        infoParams.leftMargin = dp(4);
-        row.addView(infoButton(infoId, topic), infoParams);
-        parent.addView(row);
     }
 
     private void addMuted(LinearLayout parent, String text) {
@@ -3255,6 +3347,12 @@ public abstract class SetupActivity extends Activity {
         parent.addView(button, params);
     }
 
+    /**
+     * A single action and its group info.
+     *
+     * <p>Only pages with one action group use this helper, for example Tools;
+     * Setup groups the info on their section title instead.
+     */
     private void addActionWithInfo(LinearLayout parent, Button button, int infoId,
             SetupHelp topic) {
         LinearLayout row = new LinearLayout(this);

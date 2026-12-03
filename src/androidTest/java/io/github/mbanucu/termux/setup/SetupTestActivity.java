@@ -62,11 +62,25 @@ public final class SetupTestActivity extends SetupActivity {
             "Opens the host app when the agent is installed";
 
     private static boolean forceNight;
+    private static float fontScaleOverride;
 
     private final Map<String, Integer> hostActionRunCounts = new HashMap<>();
     private boolean hostActionOffMainThread;
     private int sentCommandCount;
     private int closedHandleCount;
+
+    /**
+     * Sets the font scale for activities launched next.
+     *
+     * <p>The instrumentation suite uses this to exercise the same screens at
+     * 1.3x without changing the emulator's system settings. Zero restores the
+     * inherited scale.
+     *
+     * @param scale the font scale, or zero for the system value
+     */
+    static void setFontScaleOverride(float scale) {
+        fontScaleOverride = scale;
+    }
 
     @Override
     protected CommandTransport createTransport() {
@@ -120,12 +134,17 @@ public final class SetupTestActivity extends SetupActivity {
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        if (forceNight) {
-            Configuration night = new Configuration(
+        if (forceNight || fontScaleOverride > 0f) {
+            Configuration override = new Configuration(
                     newBase.getResources().getConfiguration());
-            night.uiMode = (night.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
-                    | Configuration.UI_MODE_NIGHT_YES;
-            applyOverrideConfiguration(night);
+            if (forceNight) {
+                override.uiMode = (override.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                        | Configuration.UI_MODE_NIGHT_YES;
+            }
+            if (fontScaleOverride > 0f) {
+                override.fontScale = fontScaleOverride;
+            }
+            applyOverrideConfiguration(override);
         }
         super.attachBaseContext(newBase);
     }

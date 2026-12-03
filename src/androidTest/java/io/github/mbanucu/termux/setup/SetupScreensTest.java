@@ -52,6 +52,7 @@ import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -66,6 +67,8 @@ import androidx.test.uiautomator.UiDevice;
 import io.github.mbanucu.R;
 import io.github.mbanucu.terminal.TerminalView;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.junit.After;
@@ -831,7 +834,7 @@ public final class SetupScreensTest {
     }
 
     @Test
-    public void missingPermissionActionsLiveInThePreflightCard() {
+    public void missingPermissionActionsLiveInTheFixTermuxGroup() {
         launch(SetupTestAgent.MINIMAL, SetupTestActivity.PROBES_MISSING_PERMISSION);
 
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
@@ -841,12 +844,15 @@ public final class SetupScreensTest {
         navigateTo(R.id.setup_menu_setup);
 
         waitForPresent(R.id.setup_grant, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_grant))
-                .check(matches(allOf(
-                        isDescendantOfA(withId(R.id.setup_preflight)), isDisplayed())));
-        onView(withId(R.id.setup_open_settings))
-                .check(matches(allOf(
-                        isDescendantOfA(withId(R.id.setup_preflight)), isDisplayed())));
+        onView(withId(R.id.setup_fix_termux_title)).perform(scrollTo())
+                .check(matches(allOf(isDisplayed(),
+                        withText(R.string.setup_fix_termux_title))));
+        onView(withId(R.id.setup_grant)).perform(scrollTo())
+                .check(matches(allOf(isDisplayed(), withText(R.string.setup_grant),
+                        not(isDescendantOfA(withId(R.id.setup_preflight))))));
+        onView(withId(R.id.setup_open_settings)).perform(scrollTo())
+                .check(matches(allOf(isDisplayed(),
+                        not(isDescendantOfA(withId(R.id.setup_preflight))))));
     }
 
     @Test
@@ -1686,92 +1692,96 @@ public final class SetupScreensTest {
     }
 
     @Test
-    public void overviewInfoButtonsExplainEachPart() {
+    public void overviewKeepsOneInfoPerCardAndActionGroup() {
         launch(SetupTestAgent.FULL);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
 
-        openInfo(R.id.setup_info_what, SetupHelp.WHAT_THIS_APP_DOES);
-        closeInfo();
         openInfo(R.id.setup_info_readiness, SetupHelp.HOW_READINESS_IS_CHECKED);
         closeInfo();
         openInfo(R.id.setup_info_status, SetupHelp.STATUS);
         closeInfo();
-        openInfo(R.id.setup_info_primary_action, SetupHelp.PRIMARY_ACTION);
+        openInfo(R.id.setup_info_actions, SetupHelp.PRIMARY_ACTION);
         closeInfo();
 
+        assertEquals(3, infoTargetCount());
+        assertInfoTargetsDoNotOverlap();
         onView(withId(R.id.setup_page_title))
                 .check(matches(withText(R.string.setup_page_overview)));
     }
 
     @Test
-    public void setupReadinessInfoButtonsExplainEveryCheck() {
+    public void setupReadinessHasOneInfoAndLabelledRows() {
         launch(SetupTestAgent.FULL);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
         navigateTo(R.id.setup_menu_setup);
-        waitForPresent(R.id.setup_info_termux, READY_TIMEOUT_MS);
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
 
-        openInfo(R.id.setup_info_termux, SetupHelp.TERMUX);
-        closeInfo();
-        openInfo(R.id.setup_info_permission, SetupHelp.RUN_COMMAND_PERMISSION);
-        closeInfo();
-        openInfo(R.id.setup_info_external, SetupHelp.ALLOW_EXTERNAL_APPS);
+        openInfo(R.id.setup_info_readiness, SetupHelp.HOW_READINESS_IS_CHECKED);
         closeInfo();
 
-        onView(withId(R.id.setup_page_title))
-                .check(matches(withText(R.string.setup_page_setup)));
+        assertReadinessRow(R.id.setup_readiness_row_termux, R.string.setup_check_termux);
+        assertReadinessRow(R.id.setup_readiness_row_permission,
+                R.string.setup_check_permission);
+        assertReadinessRow(R.id.setup_readiness_row_external, R.string.setup_check_external);
+        onView(allOf(isAssignableFrom(ImageButton.class),
+                isDescendantOfA(withId(R.id.setup_readiness_row_termux))))
+                .check(doesNotExist());
+        onView(allOf(isAssignableFrom(ImageButton.class),
+                isDescendantOfA(withId(R.id.setup_readiness_row_permission))))
+                .check(doesNotExist());
+        onView(allOf(isAssignableFrom(ImageButton.class),
+                isDescendantOfA(withId(R.id.setup_readiness_row_external))))
+                .check(doesNotExist());
+
+        onView(withId(R.id.setup_actions_title)).perform(scrollTo())
+                .check(matches(withText(R.string.setup_help_group_setup)));
+        onView(withId(R.id.setup_info_actions)).perform(scrollTo())
+                .check(matches(withContentDescription(
+                        SetupHelp.PRIMARY_ACTION.contentDescriptionRes())));
+        onView(withId(R.id.setup_refresh)).perform(scrollTo())
+                .check(matches(isDisplayed()));
+        assertEquals(3, infoTargetCount());
+        assertInfoTargetsDoNotOverlap();
     }
 
     @Test
-    public void setupActionInfoButtonsExplainEveryAction() {
-        launch(SetupTestAgent.FULL);
-        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
-        navigateTo(R.id.setup_menu_setup);
-        waitForPresent(R.id.setup_info_reinstall, READY_TIMEOUT_MS);
-
-        openInfo(R.id.setup_info_reinstall, SetupHelp.REINSTALL);
-        closeInfo();
-        openInfo(R.id.setup_info_check, SetupHelp.CHECK_SETUP);
-        closeInfo();
-        openInfo(R.id.setup_info_uninstall, SetupHelp.UNINSTALL);
-        closeInfo();
-        openInfo(R.id.setup_info_refresh, SetupHelp.REFRESH);
-        closeInfo();
-
-        onView(withId(R.id.setup_page_title))
-                .check(matches(withText(R.string.setup_page_setup)));
-    }
-
-    @Test
-    public void setupMissingPermissionActionsHaveInfoButtons() {
+    public void setupMissingPermissionHasOneFixGroupInfo() {
         launch(SetupTestAgent.MINIMAL, SetupTestActivity.PROBES_MISSING_PERMISSION);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
         navigateTo(R.id.setup_menu_setup);
-        waitForPresent(R.id.setup_info_grant, READY_TIMEOUT_MS);
+        waitForPresent(R.id.setup_info_fix_termux, READY_TIMEOUT_MS);
 
-        openInfo(R.id.setup_info_grant, SetupHelp.GRANT_TERMUX_PERMISSION);
+        openInfo(R.id.setup_info_fix_termux, SetupHelp.GRANT_TERMUX_PERMISSION);
         closeInfo();
-        openInfo(R.id.setup_info_open_settings, SetupHelp.OPEN_APP_SETTINGS);
-        closeInfo();
+        onView(withId(R.id.setup_grant)).perform(scrollTo()).check(matches(
+                allOf(isDisplayed(), withText(R.string.setup_grant))));
+        onView(withId(R.id.setup_open_settings)).perform(scrollTo()).check(matches(
+                allOf(isDisplayed(), withText(R.string.setup_open_settings))));
+        assertEquals(4, infoTargetCount());
+        assertInfoTargetsDoNotOverlap();
 
         onView(withId(R.id.setup_page_title))
                 .check(matches(withText(R.string.setup_page_setup)));
     }
 
     @Test
-    public void setupMissingTermuxActionHasAnInfoButton() {
+    public void setupMissingTermuxHasOneFixGroupInfo() {
         launch(SetupTestAgent.MINIMAL, SetupTestActivity.PROBES_NO_TERMUX);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
         navigateTo(R.id.setup_menu_setup);
-        waitForPresent(R.id.setup_info_install_termux, READY_TIMEOUT_MS);
+        waitForPresent(R.id.setup_info_fix_termux, READY_TIMEOUT_MS);
 
-        openInfo(R.id.setup_info_install_termux, SetupHelp.INSTALL_TERMUX);
+        openInfo(R.id.setup_info_fix_termux, SetupHelp.INSTALL_TERMUX);
         closeInfo();
-
-        onView(withId(R.id.setup_install_termux)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_install_termux)).perform(scrollTo())
+                .check(matches(allOf(isDisplayed(),
+                        withText(R.string.setup_install_termux))));
+        assertEquals(4, infoTargetCount());
+        assertInfoTargetsDoNotOverlap();
     }
 
     @Test
-    public void toolsAndAboutInfoButtonsExplainTheirPages() {
+    public void toolsAndAboutKeepOneInfoPerActionGroup() {
         launch(SetupTestAgent.FULL);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
         navigateTo(R.id.setup_menu_tools);
@@ -1779,16 +1789,188 @@ public final class SetupScreensTest {
         openInfo(R.id.setup_info_diagnostics, SetupHelp.DIAGNOSTICS);
         closeInfo();
         onView(withId(R.id.setup_diagnostics)).check(matches(isDisplayed()));
+        assertEquals(1, infoTargetCount());
 
         navigateTo(R.id.setup_menu_about);
         waitForPresent(R.id.setup_info_about_version, READY_TIMEOUT_MS);
         openInfo(R.id.setup_info_about_version, SetupHelp.BUG_REPORT);
         closeInfo();
-        openInfo(R.id.setup_info_about_framework, SetupHelp.BUG_REPORT);
-        closeInfo();
+        assertEquals(1, infoTargetCount());
+        assertInfoTargetsDoNotOverlap();
 
         onView(withId(R.id.setup_page_title))
                 .check(matches(withText(R.string.setup_page_about)));
+    }
+
+    @Test
+    public void learnMoreInHelpExpandsTheTopicAndBackReturnsToSetup() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPresent(R.id.setup_info_status, READY_TIMEOUT_MS);
+
+        onView(withId(R.id.setup_info_status)).perform(scrollTo(), click());
+        assertHelpDialog(SetupHelp.STATUS);
+        onView(withText(R.string.setup_help_learn_more)).inRoot(isDialog())
+                .check(matches(allOf(isDisplayed(),
+                        withText(R.string.setup_help_learn_more))))
+                .perform(click());
+
+        waitForPage(R.string.setup_page_help);
+        waitFor(SetupHelp.STATUS.rowId(), READY_TIMEOUT_MS, isDisplayed());
+        onView(withId(SetupHelp.STATUS.rowId()))
+                .check(matches(withContentDescription(
+                        helpRowDescription(SetupHelp.STATUS, true))));
+        onView(withText(expectedBody(SetupHelp.STATUS))).perform(scrollTo())
+                .check(matches(isDisplayed()));
+
+        pressBack();
+
+        waitForPage(R.string.setup_page_setup);
+        onView(withId(R.id.setup_info_status)).check(matches(isDisplayed()));
+    }
+
+    @Test
+    public void menuHelpStillReturnsToOverview() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_help);
+        waitForPage(R.string.setup_page_help);
+
+        pressBack();
+
+        waitForPage(R.string.setup_page_overview);
+        onView(withId(R.id.setup_preflight)).check(doesNotExist());
+    }
+
+    @Test
+    public void infoTargetsDoNotOverlapAtLargeFontScale() {
+        SetupTestActivity.setFontScaleOverride(1.3f);
+        try {
+            launch(SetupTestAgent.FULL);
+            waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+            scenario.onActivity(activity -> assertEquals("font scale override",
+                    1.3f, activity.getResources().getConfiguration().fontScale, 0.01f));
+            navigateTo(R.id.setup_menu_setup);
+            waitForPresent(R.id.setup_info_actions, READY_TIMEOUT_MS);
+
+            assertInfoTargetsDoNotOverlap();
+            assertEquals(3, infoTargetCount());
+        } finally {
+            SetupTestActivity.setFontScaleOverride(0f);
+        }
+    }
+
+    @Test
+    public void infoButtonClosesAnOpenMenuBeforeShowingHelp() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        openMenu();
+        waitForPresent(R.id.setup_menu_overview, READY_TIMEOUT_MS);
+
+        scenario.onActivity(activity ->
+                activity.findViewById(R.id.setup_info_readiness).performClick());
+
+        assertHelpDialog(SetupHelp.HOW_READINESS_IS_CHECKED);
+        closeInfo();
+
+        onView(withId(R.id.setup_menu_overview)).check(doesNotExist());
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_overview)));
+    }
+
+    private void assertReadinessRow(int rowId, int labelRes) {
+        scenario.onActivity(activity -> {
+            ViewGroup row = activity.findViewById(rowId);
+            assertNotNull("missing readiness row " + rowId, row);
+            TextView state = null;
+            for (int i = 0; i < row.getChildCount(); i++) {
+                View child = row.getChildAt(i);
+                if (child instanceof TextView) {
+                    state = (TextView) child;
+                }
+            }
+            assertNotNull("readiness row has no state", state);
+            assertEquals(activity.getString(R.string.setup_readiness_row_description,
+                            activity.getString(labelRes), state.getText()),
+                    String.valueOf(row.getContentDescription()));
+        });
+    }
+
+    private int infoTargetCount() {
+        int[] count = new int[1];
+        scenario.onActivity(activity -> count[0] = infoTargets(activity).size());
+        return count[0];
+    }
+
+    private void assertInfoTargetsDoNotOverlap() {
+        scenario.onActivity(activity -> {
+            List<ImageButton> targets = infoTargets(activity);
+            assertFalse("no info targets on the page", targets.isEmpty());
+            int minimum = Math.round(48f * activity.getResources()
+                    .getDisplayMetrics().density);
+            List<Rect> bounds = new ArrayList<>();
+            for (ImageButton target : targets) {
+                assertTrue("info target is shorter than 48dp: " + target.getId(),
+                        target.getHeight() >= minimum);
+                assertTrue("info target is narrower than 48dp: " + target.getId(),
+                        target.getWidth() >= minimum);
+                int[] location = new int[2];
+                target.getLocationOnScreen(location);
+                bounds.add(new Rect(location[0], location[1],
+                        location[0] + target.getWidth(),
+                        location[1] + target.getHeight()));
+            }
+            for (int i = 0; i < bounds.size(); i++) {
+                for (int j = i + 1; j < bounds.size(); j++) {
+                    assertFalse("info targets overlap: " + targets.get(i).getId()
+                                    + " and " + targets.get(j).getId(),
+                            Rect.intersects(bounds.get(i), bounds.get(j)));
+                }
+            }
+        });
+    }
+
+    private static List<ImageButton> infoTargets(Activity activity) {
+        List<View> images = new ArrayList<>();
+        View root = activity.findViewById(R.id.setup_scroll);
+        collectImages(root, images);
+        List<ImageButton> targets = new ArrayList<>();
+        for (View image : images) {
+            if (!(image instanceof ImageButton)) {
+                continue;
+            }
+            CharSequence description = image.getContentDescription();
+            if (description == null) {
+                continue;
+            }
+            for (SetupHelp topic : SetupHelp.values()) {
+                if (description.equals(activity.getString(topic.contentDescriptionRes()))) {
+                    targets.add((ImageButton) image);
+                    break;
+                }
+            }
+        }
+        return targets;
+    }
+
+    private static void collectImages(View view, List<View> images) {
+        if (view instanceof ImageButton) {
+            images.add(view);
+            return;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectImages(group.getChildAt(i), images);
+            }
+        }
+    }
+
+    private void waitForPage(int titleRes) {
+        waitFor(R.id.setup_page_title, READY_TIMEOUT_MS, withText(titleRes));
     }
 
     @Test
@@ -1869,24 +2051,6 @@ public final class SetupScreensTest {
         assertHelpRowExpanded(SetupHelp.RUN_COMMAND_PERMISSION, true);
         assertHelpChevronRotation(SetupHelp.TERMUX, 0f);
         assertHelpChevronRotation(SetupHelp.RUN_COMMAND_PERMISSION, 90f);
-    }
-
-    @Test
-    public void infoButtonClosesAnOpenMenuBeforeShowingHelp() {
-        launch(SetupTestAgent.MINIMAL);
-        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
-        openMenu();
-        waitForPresent(R.id.setup_menu_overview, READY_TIMEOUT_MS);
-
-        scenario.onActivity(activity ->
-                activity.findViewById(R.id.setup_info_what).performClick());
-
-        assertHelpDialog(SetupHelp.WHAT_THIS_APP_DOES);
-        closeInfo();
-
-        onView(withId(R.id.setup_menu_overview)).check(doesNotExist());
-        onView(withId(R.id.setup_page_title))
-                .check(matches(withText(R.string.setup_page_overview)));
     }
 
     private void openInfo(int id, SetupHelp topic) {

@@ -403,18 +403,19 @@ the footer.
 
 | HOME page | what it shows | visibility |
 |---|---|---|
-| Overview | Header and tagline, a compact Termux readiness summary, the `setup_status` card with the last check time and a `setup_check_now` action when the status is missing or stale, the install/reinstall and open actions (`setup_install` reads Install when the agent is not installed and Reinstall when it is; `setup_open` is the primary action when it is installed and the recipe declares OPEN_AGENT), any `hostActions()` shortcuts inside `setup_host_actions`, and a `setup_nav_setup` "Setup details" button. | always |
-| Setup | The full `setup_preflight` card with all three checks and the grant/open-settings controls, the `setup_status` card with `setup_check_now` when the status is missing or stale, the message card, and install/reinstall, check, uninstall, refresh and install-Termux actions. `setup_open` stays on Overview. | always |
+| Overview | Header and tagline, a compact Termux readiness summary, the `setup_status` card with the last check time and a `setup_check_now` action when the status is missing or stale, a **Setup actions** group with one `setup_info_actions` control for the install/reinstall and open actions (`setup_install` reads Install when the agent is not installed and Reinstall when it is; `setup_open` is the primary action when it is installed and the recipe declares OPEN_AGENT), any `hostActions()` shortcuts inside `setup_host_actions`, and a `setup_nav_setup` "Setup details" button. | always |
+| Setup | The full `setup_preflight` card with all three checks and one `setup_info_readiness` control on the card title, a **Fix Termux** group with one `setup_info_fix_termux` control when Termux or its permission needs attention, the `setup_status` card with `setup_check_now` when the status is missing or stale, the message card, and a **Setup actions** group with one `setup_info_actions` control for install/reinstall, check, uninstall and refresh. `setup_open` stays on Overview. | always |
 | Tools | A one-line explanation and the `setup_diagnostics` entry point: an App, Framework, Readiness, Status and Last command report with **Copy diagnostics** and **Share** actions, plus the check and last-command output in a bounded, read-only AAT `TerminalView`. The dialog sizes to its content up to 82% / 640dp. | only when the recipe declares `Capability.DIAGNOSTICS` |
-| Help | Short explanations grouped as **Before you start**, **Setup actions**, **If something fails** and **About this app**; each group is one card and every row has a disclosure chevron. Tapping a row expands its explanation inline, one row at a time, from the same registry as the matching inline `ⓘ` button. | always |
+| Help | Short explanations grouped as **Before you start**, **Setup actions**, **If something fails** and **About this app**; each group is one card and every row has a disclosure chevron. Tapping a row expands its explanation inline, one row at a time, from the same registry as the inline `ⓘ` controls. | always |
 | About | The host app name and package, the app version as `versionName · build versionCode`, the framework version, the agent display name, the declared capabilities in words, the `GPL-3.0-or-later` license, a **View source on GitHub** link with the URL as secondary text, and a compact `setup_about_copy` "Copy support info" action beside the version. | always |
 
 Only the selected page is built, so the `setup_*` ids are unique at runtime. The
 selected destination survives rotation through `onSaveInstanceState`. Back
-closes an open menu first, then returns a non-Overview page to Overview
-(including About and Help), then leaves the activity. Host actions appear only
-in the Overview body and the menu; Setup, Tools, Help and About do not show
-them.
+closes an open menu first, then returns a Help page opened by **Learn more in
+Help** to the page that opened the dialog, then returns any other non-Overview
+page to Overview (including About and Help), then leaves the activity. Host
+actions appear only in the Overview body and the menu; Setup, Tools, Help and
+About do not show them.
 
 On the full-screen consent and uninstall stages, Back behaves like Cancel: it
 returns to the HOME page that opened the stage and sends no command. Back while
@@ -435,43 +436,50 @@ least one topic:
 | group | topics |
 |---|---|
 | Before you start | What this app does, how readiness is checked, Termux, RUN_COMMAND permission and allow-external-apps. |
-| Setup actions | Install, open and check, reinstall, check setup and Check now, uninstall, refresh, install Termux, grant Termux permission and open app settings. |
+| Setup actions | What the setup actions do, reinstall, check setup and Check now, uninstall, refresh, install Termux, grant Termux permission and open app settings. |
 | If something fails | What the status means and what diagnostics contains. |
 | About this app | What to include in a bug report. |
 
 All text is in `strings.xml`; nothing names an agent. A body that needs the
 recipe's display name uses `%1$s` and the activity passes `agent.displayName()`.
-The info control is a 24dp `ic_info` vector in a 48dp `ImageButton`, tinted with
-`SetupTheme.muted()`, with the registry topic's content description. The
-controls sit next to the Overview tagline, the readiness card title, each
-readiness row, the agent status title, the Overview primary action, every Setup
-action, the Tools diagnostics entry point and the About version fields. They
-never replace the visible label, state or remediation text.
+Inline help is deliberately sparse: one 24dp `ic_info` vector in a 48dp
+`ImageButton` on the readiness card, one on the status card, one on each of the
+**Setup actions** and **Fix Termux** group titles, one on the Tools diagnostics
+entry point, and one on the About version. Setup has no per-readiness row or
+per-action icons. Each icon uses the registry topic's content description and
+never replaces the visible label, state or remediation text.
 
 Tapping an `ⓘ` closes the hamburger menu first if it is open, then shows a
-platform `AlertDialog` with the topic title, body and an OK button over the
-current page. It does not open a browser or change destination. The Help page
-(`Destination.HELP`, menu row `setup_menu_help` before About) is built by
-iterating the same registry: one card per group and one 48dp row per topic with
-a trailing chevron. Tapping a row expands the body inline and rotates the
-chevron; only one row is expanded at a time, and tapping the open row closes it.
-The Help page does not reuse the dialog, so the inline explanation is visible
-without leaving the list. There is no second topic list or duplicated help text
-to maintain.
+platform `AlertDialog` with the topic title, the exact Help body, a **Learn more
+in Help** action and **Close**. The short dialog copy and the Help row are the
+same string, so there is no second version to maintain. **Learn more in Help**
+opens Help, expands the matching row and scrolls it into view; Back on Help
+returns to the page that opened the dialog. Choosing Help from the menu keeps
+the normal Back-to-Overview rule. The dialog itself does not open a browser or
+run a command.
+
+The Help page (`Destination.HELP`, menu row `setup_menu_help` before About) is
+built by iterating the same registry: one card per group and one 48dp row per
+topic with a trailing chevron. Tapping a row expands the body inline and rotates
+the chevron; only one row is expanded at a time, and tapping the open row closes
+it. There is no second topic list or duplicated help text to maintain.
 
 The Help row is one focusable control. TalkBack reads the title, the
 `collapsed` or `expanded` state from the row's state description, and whether
 the tap opens or closes the explanation; the chevron itself is decorative.
+Readiness rows are also one TalkBack node each, so "Termux: Ready" and
+"RUN_COMMAND permission: Missing" stay understandable without an info icon.
 
-To add a topic, add its title, body and content-description strings, add one
-`SetupHelp` constant with a unique id, Help row id and a group, then place the
-stable `setup_info_*` and `setup_help_row_*` ids in `ids.xml` and an `ⓘ` button
-next to the control. The Help page picks the topic up automatically.
+To add a topic, add its title, body and content-description strings and one
+`SetupHelp` constant with a unique id, Help row id and group. Add a stable
+`setup_help_row_*` id. Add a `setup_info_*` id and an `ⓘ` control only when the
+topic belongs on a card or action group; every topic is still listed in Help.
 `SetupHelpTest` fails the build on a duplicate id or row id, a missing resource
 or an empty group; the instrumentation suite checks the chevrons, the expanded
-state and the inline body on the Help page, and the content descriptions and
-dialog title/body on every page. Those tests assert the accessibility metadata
-and visible text; they do not claim a manual TalkBack pass.
+state and the inline body on the Help page, the dialog title/body and Learn more
+navigation, the content descriptions, the 48dp target bounds at 1.0x and 1.3x,
+and the visible text. Those tests assert the accessibility metadata and visible
+text; they do not claim a manual TalkBack pass.
 
 The framework version is generated at build time as `setup_framework_version`
 with `resValue`: a release's `-PVERSION_NAME`, the `-Pversion` smoke-build
