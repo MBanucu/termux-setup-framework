@@ -35,6 +35,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -1085,27 +1086,38 @@ public final class SetupScreensTest {
 
     private void waitForTerminalHeightBelow(final int maxPx, long timeoutMillis) {
         long deadline = SystemClock.uptimeMillis() + timeoutMillis;
-        int lastHeight = -1;
-        String lastText = "";
+        final int[] height = new int[1];
+        final String[] text = new String[1];
+        final String[] state = new String[1];
         while (SystemClock.uptimeMillis() < deadline) {
-            final int[] height = new int[1];
-            final String[] text = new String[1];
             scenario.onActivity(activity -> {
                 TerminalView view = activity.findViewById(R.id.setup_terminal);
                 if (view != null) {
                     height[0] = view.getHeight();
                     text[0] = view.screenText();
+                    state[0] = terminalState(view);
                 }
             });
-            lastHeight = height[0];
-            lastText = text[0];
             if (height[0] > 0 && height[0] < maxPx) {
                 return;
             }
             SystemClock.sleep(200L);
         }
-        throw new AssertionError("terminal height " + lastHeight + "px is not below "
-                + maxPx + "px; screen text:\n" + lastText);
+        throw new AssertionError("terminal height " + height[0] + "px is not below "
+                + maxPx + "px (" + state[0] + "); screen text:\n" + text[0]);
+    }
+
+    /** Public view state for a failed fit assertion. */
+    private static String terminalState(TerminalView view) {
+        StringBuilder state = new StringBuilder();
+        state.append("height=").append(view.getHeight())
+                .append(" width=").append(view.getWidth())
+                .append(" laidOut=").append(view.isLaidOut())
+                .append(" layoutRequested=").append(view.isLayoutRequested())
+                .append(" readOnly=").append(view.isReadOnly());
+        ViewGroup.LayoutParams params = view.getLayoutParams();
+        state.append(" paramsHeight=").append(params == null ? "null" : params.height);
+        return state.toString();
     }
 
     private static void waitForPresent(int id, long timeoutMillis) {

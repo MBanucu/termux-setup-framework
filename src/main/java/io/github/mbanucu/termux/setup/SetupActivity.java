@@ -1881,9 +1881,22 @@ public abstract class SetupActivity extends Activity {
      */
     private void fitResultHeight(final TerminalView view, final String text,
             final int attemptsLeft) {
-        if (attemptsLeft <= 0 || !view.fitContentHeight(dp(240))) {
+        if (attemptsLeft <= 0) {
             return;
         }
+        if (!view.fitContentHeight(dp(240))) {
+            // The fit API also answers false while the view has not measured
+            // its cell height or layout params yet. Retry on the next
+            // traversal; once the pane is right the retry is a no-op.
+            view.post(() -> fitResultHeight(view, text, attemptsLeft - 1));
+            return;
+        }
+        // setLayoutParams from this layout-change callback can be swallowed by
+        // the traversal that is already finishing: the params change, but the
+        // view keeps its old height and no new layout is requested. Ask for
+        // one more traversal so the listener below sees the shorter grid and
+        // replays the text on it.
+        view.post(view::requestLayout);
         view.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
             @Override
             public void onLayoutChange(View ignored, int left, int top, int right, int bottom,
