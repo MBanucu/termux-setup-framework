@@ -1798,6 +1798,7 @@ public abstract class SetupActivity extends Activity {
                 destructive ? selected.label() : getString(R.string.setup_uninstall_confirm),
                 true, confirmAction);
         if (destructive) {
+            confirm.setTextColor(theme.onError());
             confirm.setBackground(shape(theme.error(), theme.error(), dp(12)));
         }
         confirm.setEnabled(selected != null && snapshot.canRunCommands());

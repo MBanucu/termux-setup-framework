@@ -182,6 +182,7 @@ fi
 for name in overview setup-ready setup-missing-permission check-result check-result-raw \
         tools help about menu landscape tablet \
         consent consent-large-font uninstall uninstall-large-font \
+        uninstall-destructive night-uninstall-destructive \
         night-overview night-setup night-consent night-result night-uninstall night-help \
         night-about; do
     if [ ! -s "$screenshot_dir/$name.png" ]; then

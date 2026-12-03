@@ -27,7 +27,8 @@ import android.util.TypedValue;
  * background and the card surface. A host accent that is too dark or too light
  * for the resolved background is lifted toward white or black until it reaches
  * that contrast; the primary button's label is then the darker or lighter of
- * the two on-colours, whichever contrasts more.
+ * the two on-colours, whichever contrasts more. The destructive action's label
+ * is picked the same way from the error fill.
  *
  * <p>The type is immutable. Every value is an ARGB colour.
  */
@@ -66,6 +67,7 @@ public final class SetupTheme {
     private final int muted;
     private final int accent;
     private final int onAccent;
+    private final int onError;
     private final int border;
     private final int ok;
     private final int warning;
@@ -95,6 +97,7 @@ public final class SetupTheme {
         this.muted = muted;
         this.accent = accent;
         this.onAccent = onAccent;
+        this.onError = onColor(error);
         this.border = border;
         this.ok = ok;
         this.warning = warning;
@@ -227,6 +230,11 @@ public final class SetupTheme {
     /** @return the missing/failure colour */
     public int error() {
         return error;
+    }
+
+    /** @return the text colour on the error fill */
+    public int onError() {
+        return onError;
     }
 
     /** @return whether the palette is dark */
