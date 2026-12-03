@@ -22,7 +22,41 @@ final class SetupLayout {
     /** The result output section keeps the run terminal's grid width. */
     static final int RESULT_TERMINAL_SIDE_INSET_DP = RUN_TERMINAL_SIDE_INSET_DP;
 
+    /** The diagnostics dialog never takes more than this share of the screen. */
+    static final float DIAGNOSTICS_MAX_HEIGHT_FRACTION = 0.82f;
+    /** The diagnostics dialog never takes more than this height. */
+    static final int DIAGNOSTICS_MAX_HEIGHT_DP = 640;
+    /** The diagnostics terminal keeps at least this height. */
+    static final int DIAGNOSTICS_TERMINAL_MIN_HEIGHT_DP = 120;
+    /** The diagnostics terminal never takes more than this height. */
+    static final int DIAGNOSTICS_TERMINAL_MAX_HEIGHT_DP = 220;
+
     private SetupLayout() {
+    }
+
+    /**
+     * The tallest a content-sized diagnostics dialog may grow.
+     *
+     * @param screenHeightPx the current display height in pixels
+     * @param density the display density
+     * @return the cap in pixels, never above {@link #DIAGNOSTICS_MAX_HEIGHT_DP}
+     */
+    static int diagnosticsHeightCap(int screenHeightPx, float density) {
+        return Math.min((int) (screenHeightPx * DIAGNOSTICS_MAX_HEIGHT_FRACTION),
+                px(DIAGNOSTICS_MAX_HEIGHT_DP, density));
+    }
+
+    /**
+     * The height of the bounded diagnostics terminal inside the dialog.
+     *
+     * @param dialogCapPx the dialog's height cap in pixels
+     * @param density the display density
+     * @return the terminal height in pixels
+     */
+    static int diagnosticsTerminalHeight(int dialogCapPx, float density) {
+        return Math.min(px(DIAGNOSTICS_TERMINAL_MAX_HEIGHT_DP, density),
+                Math.max(px(DIAGNOSTICS_TERMINAL_MIN_HEIGHT_DP, density),
+                        dialogCapPx / 3));
     }
 
     /**

@@ -92,14 +92,20 @@ entry point.
 
 ![Tools page with the diagnostics entry point](images/ui/tools.png)
 
-The diagnostics dialog separates metadata from command output. The recipe and
-capabilities, the three readiness results, the parsed agent status, and the
-last command with its exit code are selectable text. Command output is replayed
-in a bounded, read-only AAT `TerminalView` with its own scrollback; the live PTY
-buffer wins when the transport streamed it, otherwise the result bundle is used.
-The check's raw output and a later command's output share that pane and are
-labelled when they differ. The terminal keeps AAT's selection and copy, so a
-copied range is plain text without terminal control bytes.
+The diagnostics dialog sizes itself to the report up to the existing 82% /
+640dp cap. A short report stays short; a longer one gives the metadata its own
+scrollbar while the command output stays in a bounded, read-only AAT
+`TerminalView` with its own scrollback. The live PTY buffer wins when the
+transport streamed it, otherwise the result bundle is used. The check's raw
+output and a later command's output share that pane and are labelled when they
+differ.
+
+Metadata is grouped into **App**, **Framework**, **Readiness**, **Status** and
+**Last command** with human labels; raw `SETUP_*` keys stay only in the
+command transcript. **Copy diagnostics** puts the complete report (metadata and
+transcript) on the clipboard, and **Share** sends the same text through the
+Android chooser. The terminal also keeps AAT's selection and copy, so a copied
+range is plain text without terminal control bytes.
 
 ## Help
 

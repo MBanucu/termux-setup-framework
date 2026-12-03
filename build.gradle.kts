@@ -86,6 +86,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.espresso.core)
+    androidTestImplementation(libs.espresso.intents)
     // UiDevice.takeScreenshot writes the real screen bitmap for docs/ui.md.
     androidTestImplementation(libs.androidx.test.uiautomator)
 }

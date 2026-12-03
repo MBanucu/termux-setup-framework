@@ -1588,83 +1588,9 @@ public abstract class SetupActivity extends Activity {
     }
 
     private void showDiagnostics(SetupFlow.Snapshot snapshot) {
-        StringBuilder text = new StringBuilder();
-        text.append(getString(R.string.setup_diagnostics_agent, agent.id(),
-                agent.displayName())).append("\n\n");
-        text.append(getString(R.string.setup_diagnostics_capabilities,
-                capabilitiesText(agent.capabilities()))).append("\n\n");
-
-        text.append(getString(R.string.setup_diagnostics_preflight)).append('\n');
-        if (snapshot.preflight() == null) {
-            text.append(getString(R.string.setup_diagnostics_none)).append('\n');
-        } else {
-            for (TermuxPreflight.Result preflight : snapshot.preflight().results()) {
-                text.append(preflight.check()).append('=').append(preflight.state())
-                        .append(' ').append(preflight.detail()).append('\n');
-                if (!isBlank(preflight.remediation())) {
-                    text.append("  ").append(preflight.remediation()).append('\n');
-                }
-            }
-        }
-        text.append('\n').append(getString(R.string.setup_diagnostics_status)).append('\n');
-        SetupStatus status = snapshot.status();
-        if (status == null) {
-            text.append(getString(R.string.setup_diagnostics_none)).append('\n');
-        } else {
-            text.append("SETUP_INSTALLED=").append(status.installed()).append('\n')
-                    .append("SETUP_VERSION=").append(nullToEmpty(status.version())).append('\n')
-                    .append("SETUP_PACKAGE=").append(nullToEmpty(status.packageState()))
-                    .append('\n')
-                    .append("SETUP_RUNTIME=").append(nullToEmpty(status.runtimeState()))
-                    .append('\n')
-                    .append("SETUP_ERROR=").append(nullToEmpty(status.lastError()))
-                    .append('\n');
-        }
-        text.append('\n').append(getString(R.string.setup_diagnostics_last)).append('\n');
         Command last = snapshot.lastCommand();
-        if (last == null) {
-            text.append(getString(R.string.setup_diagnostics_none)).append('\n');
-        } else {
-            text.append("purpose=").append(last.purpose()).append('\n')
-                    .append("label=").append(last.label()).append('\n')
-                    .append("interactive=").append(last.interactive()).append('\n');
-        }
         CommandResult result = snapshot.lastResult();
-        if (result != null) {
-            text.append("exit=").append(result.exitCode()).append('\n')
-                    .append("success=").append(result.success()).append('\n')
-                    .append("error=").append(nullToEmpty(result.error())).append('\n');
-        }
-
-        TextView details = new TextView(this);
-        details.setText(text.toString());
-        details.setTypeface(Typeface.MONOSPACE);
-        details.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        details.setTextColor(theme.text());
-        details.setTextIsSelectable(true);
-        details.setPadding(0, 0, 0, dp(8));
-
-        ScrollView detailsScroll = new ScrollView(this);
-        detailsScroll.addView(details);
-
-        DisplayMetrics metrics = getResources().getDisplayMetrics();
-        int dialogWidth = Math.max(dp(240),
-                Math.min(metrics.widthPixels - dp(32), dp(560)));
-        int dialogHeight = Math.min((int) (metrics.heightPixels * 0.82f), dp(640));
-        int terminalHeight = Math.min(dp(220), Math.max(dp(120), dialogHeight / 3));
-
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setBackground(shape(theme.surface(), theme.border(), dp(14)));
-        content.setPadding(dp(20), dp(16), dp(20), dp(8));
-
-        TextView title = text(getString(R.string.setup_diagnostics_title), 20,
-                theme.text(), true);
-        content.addView(title);
-
-        content.addView(detailsScroll, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-
+        SetupStatus status = snapshot.status();
         boolean checkIsLastResult = last != null
                 && last.purpose() == Command.Purpose.CHECK && result != null;
         String checkOutput = status == null || checkIsLastResult
@@ -1674,8 +1600,41 @@ public abstract class SetupActivity extends Activity {
         String outputText = DiagnosticsText.forTerminal(checkOutput, commandOutput,
                 getString(R.string.setup_diagnostics_check_output),
                 getString(R.string.setup_diagnostics_command_output));
+        DiagnosticsReport report = diagnosticsReport(snapshot, outputText);
+
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        int dialogWidth = Math.max(dp(240),
+                Math.min(metrics.widthPixels - dp(32), dp(560)));
+        int dialogHeightCap = SetupLayout.diagnosticsHeightCap(
+                metrics.heightPixels, metrics.density);
+        int terminalHeight = SetupLayout.diagnosticsTerminalHeight(
+                dialogHeightCap, metrics.density);
+
+        LinearLayout content = new LinearLayout(this);
+        content.setId(R.id.setup_diagnostics_content);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setBackground(shape(theme.surface(), theme.border(), dp(14)));
+        content.setPadding(dp(20), dp(16), dp(20), dp(8));
+
+        TextView title = text(getString(R.string.setup_diagnostics_title), 20,
+                theme.text(), true);
+        content.addView(title);
+
+        LinearLayout details = new LinearLayout(this);
+        details.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < report.sections().size(); i++) {
+            addReportSection(details, report.sections().get(i), i == 0);
+        }
+        ScrollView detailsScroll = new ScrollView(this);
+        detailsScroll.setId(R.id.setup_diagnostics_details);
+        detailsScroll.addView(details);
+        LinearLayout.LayoutParams detailsParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        content.addView(detailsScroll, detailsParams);
+
         if (!isBlank(outputText)) {
-            TextView outputTitle = text(getString(R.string.setup_diagnostics_output),
+            TextView outputTitle = text(report.outputTitle(),
                     14, theme.muted(), true);
             outputTitle.setAllCaps(true);
             outputTitle.setPadding(0, dp(10), 0, dp(8));
@@ -1690,24 +1649,57 @@ public abstract class SetupActivity extends Activity {
                     LinearLayout.LayoutParams.MATCH_PARENT, terminalHeight));
         }
 
-        // A platform AlertDialog wraps its custom view in a ScrollView. This
-        // Dialog keeps the metadata in its own ScrollView and the terminal as a
-        // sibling with a bounded height and its own history, so the two scroll
-        // independently. The pinned AAT 0.3.3 also keeps a terminal drag from
-        // being intercepted by a scrolling parent.
         Dialog dialog = new Dialog(this);
+        Button copy = actionButton(R.id.setup_diagnostics_copy,
+                getString(R.string.setup_diagnostics_copy), true,
+                () -> copyDiagnostics(report));
+        copy.setContentDescription(getString(R.string.setup_diagnostics_copy));
+        addAction(content, copy);
+
+        LinearLayout secondary = new LinearLayout(this);
+        secondary.setOrientation(LinearLayout.HORIZONTAL);
+        Button share = actionButton(R.id.setup_diagnostics_share,
+                getString(R.string.setup_diagnostics_share), false,
+                () -> shareDiagnostics(report));
+        share.setContentDescription(getString(R.string.setup_diagnostics_share));
+        LinearLayout.LayoutParams shareParams = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        shareParams.rightMargin = dp(4);
+        secondary.addView(share, shareParams);
+
+        Button close = actionButton(R.id.setup_diagnostics_close,
+                getString(R.string.setup_diagnostics_close), false, dialog::dismiss);
+        close.setContentDescription(getString(R.string.setup_diagnostics_close));
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        closeParams.leftMargin = dp(4);
+        secondary.addView(close, closeParams);
+        LinearLayout.LayoutParams secondaryParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        secondaryParams.bottomMargin = dp(8);
+        content.addView(secondary, secondaryParams);
+
+        // Measure the unconstrained content, then use that height up to the
+        // existing cap. A report taller than the cap gives the metadata the
+        // remaining space and its own scrollbar; the terminal keeps its fixed
+        // bounded height either way.
         dialog.setContentView(content, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
         dialog.setCanceledOnTouchOutside(true);
-
-        Button close = actionButton(0, getString(R.string.setup_diagnostics_close),
-                false, dialog::dismiss);
-        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        closeParams.topMargin = dp(10);
-        content.addView(close, closeParams);
+        content.measure(View.MeasureSpec.makeMeasureSpec(
+                        dialogWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(
+                        0, View.MeasureSpec.UNSPECIFIED));
+        int naturalHeight = content.getMeasuredHeight();
+        if (naturalHeight > dialogHeightCap) {
+            detailsParams.height = 0;
+            detailsParams.weight = 1f;
+            detailsScroll.setLayoutParams(detailsParams);
+        }
+        int dialogHeight = Math.max(dp(200),
+                Math.min(naturalHeight, dialogHeightCap));
 
         dialog.show();
         Window window = dialog.getWindow();
@@ -1717,21 +1709,196 @@ public abstract class SetupActivity extends Activity {
         }
     }
 
-    private String capabilitiesText(Set<Capability> capabilities) {
-        if (capabilities == null || capabilities.isEmpty()) {
-            return getString(R.string.setup_diagnostics_none);
-        }
-        StringBuilder text = new StringBuilder();
-        for (Capability capability : capabilities) {
-            if (capability == null) {
-                continue;
+    private DiagnosticsReport diagnosticsReport(SetupFlow.Snapshot snapshot,
+            String outputText) {
+        PackageInfo info = packageInfo();
+
+        List<DiagnosticsReport.Field> app = new ArrayList<>();
+        app.add(new DiagnosticsReport.Field(
+                getString(R.string.setup_about_app_label), appLabel()));
+        app.add(new DiagnosticsReport.Field(
+                getString(R.string.setup_about_version_label),
+                SetupVersionText.appVersion(versionName(info), versionCode(info))));
+        app.add(new DiagnosticsReport.Field(
+                getString(R.string.setup_about_package_label), getPackageName()));
+        app.add(new DiagnosticsReport.Field(
+                getString(R.string.setup_diagnostics_android_api),
+                Integer.toString(android.os.Build.VERSION.SDK_INT)));
+
+        List<DiagnosticsReport.Field> framework = new ArrayList<>();
+        framework.add(new DiagnosticsReport.Field(
+                getString(R.string.setup_about_framework_label), frameworkVersion()));
+        framework.add(new DiagnosticsReport.Field(
+                getString(R.string.setup_about_recipe_label),
+                getString(R.string.setup_about_recipe_value,
+                        agent.id(), agent.displayName())));
+        framework.add(new DiagnosticsReport.Field(
+                getString(R.string.setup_about_capabilities_label),
+                aboutCapabilitiesText()));
+
+        List<DiagnosticsReport.Field> readiness = new ArrayList<>();
+        String readinessSummary = "";
+        if (snapshot.preflight() == null) {
+            readinessSummary = getString(R.string.setup_status_not_checked);
+        } else {
+            for (TermuxPreflight.Result preflight : snapshot.preflight().results()) {
+                readiness.add(new DiagnosticsReport.Field(
+                        checkLabel(preflight.check()),
+                        readinessReportValue(preflight)));
             }
-            if (text.length() > 0) {
-                text.append(", ");
-            }
-            text.append(capability.name());
         }
-        return text.length() == 0 ? getString(R.string.setup_diagnostics_none) : text.toString();
+
+        List<DiagnosticsReport.Field> statusFields = new ArrayList<>();
+        String statusSummary = "";
+        SetupStatus status = snapshot.status();
+        if (status == null) {
+            statusSummary = getString(R.string.setup_status_not_checked);
+        } else {
+            statusFields.add(new DiagnosticsReport.Field(
+                    getString(R.string.setup_diagnostics_installed_label),
+                    getString(status.installed()
+                            ? R.string.setup_diagnostics_yes
+                            : R.string.setup_diagnostics_no)));
+            if (!isBlank(status.version())) {
+                statusFields.add(new DiagnosticsReport.Field(
+                        getString(R.string.setup_diagnostics_version_label),
+                        status.version()));
+            }
+            if (!isBlank(status.packageState())) {
+                statusFields.add(new DiagnosticsReport.Field(
+                        getString(R.string.setup_about_package_label),
+                        status.packageState()));
+            }
+            if (!isBlank(status.runtimeState())) {
+                statusFields.add(new DiagnosticsReport.Field(
+                        getString(R.string.setup_diagnostics_runtime_label),
+                        status.runtimeState()));
+            }
+            if (!isBlank(status.lastError())) {
+                statusFields.add(new DiagnosticsReport.Field(
+                        getString(R.string.setup_diagnostics_error_label),
+                        status.lastError()));
+            }
+        }
+
+        List<DiagnosticsReport.Field> lastFields = new ArrayList<>();
+        String lastSummary = "";
+        Command last = snapshot.lastCommand();
+        CommandResult result = snapshot.lastResult();
+        if (last == null) {
+            lastSummary = getString(R.string.setup_diagnostics_no_command);
+        } else {
+            lastFields.add(new DiagnosticsReport.Field(
+                    getString(R.string.setup_diagnostics_purpose_label),
+                    purposeLabel(last.purpose())));
+            if (!isBlank(last.label())) {
+                lastFields.add(new DiagnosticsReport.Field(
+                        getString(R.string.setup_diagnostics_label_label),
+                        last.label()));
+            }
+            lastFields.add(new DiagnosticsReport.Field(
+                    getString(R.string.setup_diagnostics_interactive_label),
+                    getString(last.interactive()
+                            ? R.string.setup_diagnostics_yes
+                            : R.string.setup_diagnostics_no)));
+            if (result != null) {
+                if (result.exitCode() >= 0) {
+                    lastFields.add(new DiagnosticsReport.Field(
+                            getString(R.string.setup_diagnostics_exit_label),
+                            Integer.toString(result.exitCode())));
+                }
+                lastFields.add(new DiagnosticsReport.Field(
+                        getString(R.string.setup_diagnostics_result_label),
+                        getString(result.success()
+                                ? R.string.setup_success
+                                : R.string.setup_failure)));
+                if (!isBlank(result.error())) {
+                    lastFields.add(new DiagnosticsReport.Field(
+                            getString(R.string.setup_diagnostics_error_label),
+                            result.error()));
+                }
+            }
+        }
+
+        List<DiagnosticsReport.Section> sections = new ArrayList<>();
+        sections.add(new DiagnosticsReport.Section(
+                getString(R.string.setup_about_app_section), "", app));
+        sections.add(new DiagnosticsReport.Section(
+                getString(R.string.setup_about_framework_section), "", framework));
+        sections.add(new DiagnosticsReport.Section(
+                getString(R.string.setup_diagnostics_readiness),
+                readinessSummary, readiness));
+        sections.add(new DiagnosticsReport.Section(
+                getString(R.string.setup_diagnostics_status),
+                statusSummary, statusFields));
+        sections.add(new DiagnosticsReport.Section(
+                getString(R.string.setup_diagnostics_last),
+                lastSummary, lastFields));
+        return new DiagnosticsReport(getString(R.string.setup_diagnostics_title),
+                sections, getString(R.string.setup_diagnostics_output), outputText);
+    }
+
+    private void addReportSection(LinearLayout parent, DiagnosticsReport.Section section,
+            boolean first) {
+        TextView heading = text(section.title(), 12, theme.muted(), true);
+        heading.setAllCaps(true);
+        heading.setPadding(0, first ? 0 : dp(10), 0, dp(2));
+        parent.addView(heading);
+        String body = section.body();
+        if (body.isEmpty()) {
+            return;
+        }
+        TextView values = text(body, 13, theme.text(), false);
+        values.setTextIsSelectable(true);
+        values.setLineSpacing(0f, 1.15f);
+        values.setPadding(0, 0, 0, dp(2));
+        parent.addView(values);
+    }
+
+    private String readinessReportValue(TermuxPreflight.Result result) {
+        StringBuilder value = new StringBuilder(stateLabel(result.state()));
+        if (!result.ok()) {
+            if (!isBlank(result.detail())) {
+                value.append(" - ").append(result.detail());
+            }
+            if (!isBlank(result.remediation())) {
+                value.append(' ').append(result.remediation());
+            }
+        }
+        return value.toString();
+    }
+
+    private String purposeLabel(Command.Purpose purpose) {
+        switch (purpose) {
+            case INSTALL:
+                return getString(R.string.setup_diagnostics_purpose_install);
+            case CHECK:
+                return getString(R.string.setup_diagnostics_purpose_check);
+            case OPEN:
+                return getString(R.string.setup_diagnostics_purpose_open);
+            case UNINSTALL:
+                return getString(R.string.setup_diagnostics_purpose_uninstall);
+            default:
+                return purpose.name();
+        }
+    }
+
+    private void copyDiagnostics(DiagnosticsReport report) {
+        copyToClipboard(getString(R.string.setup_diagnostics_title), report.text(),
+                R.string.setup_diagnostics_copied);
+    }
+
+    private void shareDiagnostics(DiagnosticsReport report) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_TEXT, report.text());
+        try {
+            startActivity(Intent.createChooser(send,
+                    getString(R.string.setup_diagnostics_share_title)));
+        } catch (ActivityNotFoundException missing) {
+            Toast.makeText(this, R.string.setup_diagnostics_share_failed,
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     private LinearLayout card() {
@@ -1959,10 +2126,6 @@ public abstract class SetupActivity extends Activity {
 
     private static boolean isBlank(String value) {
         return value == null || value.trim().isEmpty();
-    }
-
-    private static String nullToEmpty(String value) {
-        return value == null ? "" : value;
     }
 
     private enum Destination {
