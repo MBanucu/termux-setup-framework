@@ -149,9 +149,11 @@ public abstract class SetupActivity extends Activity {
      * mutable list and change it between renders.
      *
      * <p>An action runs on the UI thread when the user taps it on Overview or in
-     * the hamburger menu. The host owns any activity start or other side effect,
-     * and must not retain the activity beyond its lifetime. This hook adds no
-     * permission and no dependency.
+     * the hamburger menu. An action with an enabled predicate is rendered but
+     * cannot be tapped while the predicate is false, so a host can gate an open
+     * shortcut on a successful installed status. The host owns any activity
+     * start or other side effect, and must not retain the activity beyond its
+     * lifetime. This hook adds no permission and no dependency.
      *
      * @return the actions, or {@code null} for none
      */
@@ -573,7 +575,12 @@ public abstract class SetupActivity extends Activity {
     private void addHostActionButtons(LinearLayout parent) {
         SetupStatus status = flow == null ? null : flow.snapshot().status();
         for (SetupHostAction action : hostActionsForRender) {
-            Button button = actionButton(0, action.label(), false, action.action());
+            Button button = actionButton(0, action.label(), false, () -> {
+                SetupStatus current = flow == null ? null : flow.snapshot().status();
+                if (action.isEnabled(current)) {
+                    action.action().run();
+                }
+            });
             button.setContentDescription(hostActionContentDescription(action));
             setActionEnabled(button, action.isEnabled(status));
             addAction(parent, button);
@@ -1631,6 +1638,10 @@ public abstract class SetupActivity extends Activity {
         addSectionTitle(status, getString(R.string.setup_agent_status),
                 R.id.setup_info_status, SetupHelp.STATUS);
         addStatusBody(status, snapshot.status());
+        SetupStatus parsed = snapshot.status();
+        if (parsed != null && parsed.checkedAtEpochMillis() > 0L) {
+            addMuted(status, statusCheckedText(parsed));
+        }
         if (statusNeedsCheck(snapshot.status())) {
             Button checkNow = textActionButton(R.id.setup_check_now,
                     getString(R.string.setup_check_now), flow::check);
@@ -1671,9 +1682,6 @@ public abstract class SetupActivity extends Activity {
         }
         if (!isBlank(status.lastError())) {
             addMuted(parent, getString(R.string.setup_status_error, status.lastError()));
-        }
-        if (status.checkedAtEpochMillis() > 0L) {
-            addMuted(parent, statusCheckedText(status));
         }
     }
 

@@ -207,10 +207,10 @@ this is where that state goes.
 
 `SetupStatus` keeps the parsed fields and `checkedAtEpochMillis()`.
 `isStale(now)` reports whether that check is older than
-`STALE_AFTER_MILLIS` (15 minutes). The shared screens use it to show **Check
-now** in the status card when the status is missing or stale, so old state is
-not presented as current. The status is held by the flow for the activity's
-lifetime; a cold start still begins with "Not checked yet."
+`STALE_AFTER_MILLIS` (15 minutes). The shared screens use it to show
+**Check now** in the status card when the status is missing or stale, so old
+state is not presented as current. The status is held by the flow for the
+activity's lifetime; a cold start still begins with "Not checked yet."
 
 ### Validation
 
@@ -479,7 +479,7 @@ The flow stages stay full-screen without the navigation bar:
 |---|---|
 | consent | The title, size, sources and the exact install command; Start is disabled until the preflight can run a command. |
 | run | A `TerminalView` with live output when the host holds INTERNET; otherwise the finished command's output arrives in the result bundle. Install, check and uninstall are read-only. An OPEN command accepts input and answers terminal queries when live output is active. Back and **Stop listening** ask whether to stop watching and return HOME or stay; stopping closes the command reference and says the command may still be running in Termux. |
-| result/check | A success or failure summary, the exit code, and the captured output. The output pane replays the streamed PTY buffer when live output was available, so carriage-return progress redraws in place, and falls back to the finalized result bundle otherwise. It keeps the run terminal's 12dp side margins in a full-bleed output card, so the replay uses the same grid width and wraps long lines where the live screen did. The read-only pane is sized to its content up to a 240dp maximum, so a short result leaves no empty terminal rows. The OUTPUT title row carries a copy icon whose content description is "Copy output"; it uses the logical bundle text rather than the raw stream. A check also renders the parsed status card and its check time. The app header shows the hamburger; Back returns to Setup so the refreshed readiness and status are visible, and a menu destination leaves the result for that page. |
+| result/check | A success or failure summary, the exit code, and the captured output. The output pane replays the streamed PTY buffer when live output was available, so carriage-return progress redraws in place, and falls back to the finalized result bundle otherwise. It keeps the run terminal's 12dp side margins in a full-bleed output card, so the replay uses the same grid width and wraps long lines where the live screen did. The read-only pane is sized to its content up to a 240dp maximum, so a short result leaves no empty terminal rows. The OUTPUT title row carries a copy icon whose content description is "Copy output"; it uses the logical bundle text rather than the raw stream. A check also renders the parsed status card. The app header shows the hamburger; Back returns to Setup so the refreshed readiness and status are visible, and a menu destination leaves the result for that page. |
 | uninstall choices | Every non-destructive option and, when `PURGE` is declared, every destructive one with its warning and exact command. |
 
 The views have stable `setup_*` ids in `res/values/ids.xml` so a host or an
