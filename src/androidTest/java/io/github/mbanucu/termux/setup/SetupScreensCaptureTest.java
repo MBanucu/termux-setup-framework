@@ -8,8 +8,8 @@ import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
@@ -256,7 +256,7 @@ public final class SetupScreensCaptureTest {
         scenario.onActivity(activity -> currentLabel[0] = activity.getString(
                 R.string.setup_menu_current_label,
                 activity.getString(R.string.setup_page_setup)));
-        onView(withId(R.id.setup_menu_setup)).inRoot(isDialog())
+        onView(allOf(withId(R.id.setup_menu_setup), inMenuDrawer()))
                 .check(matches(allOf(isDisplayed(), withText(currentLabel[0]))));
 
         capture("menu");
@@ -399,6 +399,10 @@ public final class SetupScreensCaptureTest {
 
     private static void openMenu() {
         onView(withId(R.id.setup_menu)).perform(click());
+    }
+
+    private static Matcher<View> inMenuDrawer() {
+        return isDescendantOfA(withId(R.id.setup_menu_drawer));
     }
 
     private static void navigateTo(int destinationId) {

@@ -10,6 +10,10 @@
     <item name="setup_root" type="id" />
     <item name="setup_title" type="id" />
     <item name="setup_menu" type="id" />
+    <item name="setup_menu_scrim" type="id" />
+    <item name="setup_menu_drawer" type="id" />
+    <item name="setup_menu_content" type="id" />
+    <item name="setup_menu_heading" type="id" />
     <item name="setup_menu_overview" type="id" />
     <item name="setup_menu_setup" type="id" />
     <item name="setup_menu_tools" type="id" />

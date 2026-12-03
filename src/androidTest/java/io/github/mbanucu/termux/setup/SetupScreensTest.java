@@ -29,6 +29,7 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.anything;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -44,6 +45,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
@@ -859,9 +861,146 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_menu_about)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_menu_footer)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_menu_app_actions)).check(doesNotExist());
+        onView(withId(R.id.setup_menu_scrim)).check(matches(isDisplayed()));
 
         pressBack();
         waitForGone(R.id.setup_menu_overview, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_overview)));
+    }
+
+    @Test
+    public void menuIsAnAnchoredRoundedOverlayBelowTheAppBar() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        openMenu();
+        waitForPresent(R.id.setup_menu_footer, READY_TIMEOUT_MS);
+
+        int[] geometry = new int[9];
+        float[] cornerRadius = new float[1];
+        scenario.onActivity(activity -> {
+            View drawer = activity.findViewById(R.id.setup_menu_drawer);
+            View scrim = activity.findViewById(R.id.setup_menu_scrim);
+            View button = activity.findViewById(R.id.setup_menu);
+            View decor = activity.getWindow().getDecorView();
+            int[] drawerLocation = new int[2];
+            int[] buttonLocation = new int[2];
+            drawer.getLocationInWindow(drawerLocation);
+            button.getLocationInWindow(buttonLocation);
+            geometry[0] = drawerLocation[1];
+            geometry[1] = buttonLocation[1] + button.getHeight();
+            geometry[2] = drawer.getWidth();
+            geometry[3] = SetupLayout.menuWidthPx(
+                    decor.getWidth(),
+                    activity.getResources().getConfiguration().smallestScreenWidthDp,
+                    activity.getResources().getDisplayMetrics().density);
+            geometry[4] = decor.getWidth();
+            geometry[5] = Math.round(drawer.getElevation());
+            geometry[6] = scrim.getWidth();
+            geometry[7] = drawer.getRootView() == decor ? 1 : 0;
+            geometry[8] = drawer.getHeight();
+            cornerRadius[0] = ((GradientDrawable) drawer.getBackground())
+                    .getCornerRadius();
+        });
+
+        assertTrue("the drawer must start below the hamburger bar",
+                geometry[0] >= geometry[1]);
+        assertEquals("the drawer must use the phone/tablet width decision",
+                geometry[3], geometry[2]);
+        assertTrue("the drawer must leave a scrim margin",
+                geometry[2] < geometry[4]);
+        assertTrue("the drawer must be elevated", geometry[5] > 0);
+        assertEquals("the scrim must cover the window", geometry[4], geometry[6]);
+        assertEquals("the overlay must live in the activity window", 1, geometry[7]);
+        assertTrue("the drawer must have content", geometry[8] > 0);
+        assertTrue("the drawer must have rounded corners", cornerRadius[0] > 0f);
+    }
+
+    @Test
+    public void menuClosesWhenTheScrimIsTapped() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        openMenu();
+        waitForPresent(R.id.setup_menu_footer, READY_TIMEOUT_MS);
+
+        UiDevice device = UiDevice.getInstance(
+                InstrumentationRegistry.getInstrumentation());
+        int[] outside = new int[2];
+        scenario.onActivity(activity -> {
+            View drawer = activity.findViewById(R.id.setup_menu_drawer);
+            int[] location = new int[2];
+            drawer.getLocationOnScreen(location);
+            int drawerRight = location[0] + drawer.getWidth();
+            outside[0] = (drawerRight + device.getDisplayWidth()) / 2;
+            outside[1] = location[1] + drawer.getHeight() / 2;
+        });
+        device.click(outside[0], outside[1]);
+
+        waitForGone(R.id.setup_menu_drawer, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_menu_scrim)).check(doesNotExist());
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_overview)));
+    }
+
+    @Test
+    public void menuSurfaceAbsorbsTapsOutsideItsRows() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        openMenu();
+        waitForPresent(R.id.setup_menu_heading, READY_TIMEOUT_MS);
+
+        onView(inMenu(withId(R.id.setup_menu_heading))).perform(click());
+
+        onView(withId(R.id.setup_menu_drawer)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_menu_heading)).check(matches(isDisplayed()));
+    }
+
+    @Test
+    public void menuMarksTheCurrentPageAndKeepsTheTalkBackOrder() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+        openMenu();
+        waitForPresent(R.id.setup_menu_footer, READY_TIMEOUT_MS);
+
+        String[] expected = new String[2];
+        int[] rowIds = new int[1];
+        scenario.onActivity(activity -> {
+            expected[0] = activity.getString(R.string.setup_menu_current_label,
+                    activity.getString(R.string.setup_page_setup));
+            expected[1] = activity.getString(R.string.setup_menu_current,
+                    activity.getString(R.string.setup_page_setup));
+            LinearLayout content = activity.findViewById(R.id.setup_menu_content);
+            rowIds[0] = content.getChildCount();
+        });
+
+        onView(inMenu(withId(R.id.setup_menu_setup)))
+                .check(matches(allOf(isDisplayed(), withText(expected[0]),
+                        withContentDescription(expected[1]))));
+        onView(inMenu(withId(R.id.setup_menu_overview)))
+                .check(matches(withText(R.string.setup_page_overview)));
+        assertEquals("the menu must not gain or lose a row", 7, rowIds[0]);
+
+        int[] ids = new int[rowIds[0]];
+        scenario.onActivity(activity -> {
+            LinearLayout content = activity.findViewById(R.id.setup_menu_content);
+            for (int i = 0; i < content.getChildCount(); i++) {
+                ids[i] = content.getChildAt(i).getId();
+            }
+        });
+        assertArrayEquals(
+                "the TalkBack order must stay heading, destinations, footer",
+                new int[] {
+                        R.id.setup_menu_heading,
+                        R.id.setup_menu_overview,
+                        R.id.setup_menu_setup,
+                        R.id.setup_menu_tools,
+                        R.id.setup_menu_help,
+                        R.id.setup_menu_about,
+                        R.id.setup_menu_footer,
+                },
+                ids);
     }
 
     @Test
@@ -941,13 +1080,13 @@ public final class SetupScreensTest {
         openMenu();
         waitForPresent(R.id.setup_menu_app_actions, READY_TIMEOUT_MS);
 
-        onView(withId(R.id.setup_menu_app_actions)).inRoot(isDialog())
+        onView(inMenu(withId(R.id.setup_menu_app_actions)))
                 .check(matches(allOf(isDisplayed(),
                         withText(R.string.setup_menu_app_actions))));
-        onView(withText(SetupTestActivity.HOST_ACTION_LABEL)).inRoot(isDialog())
+        onView(inMenu(withText(SetupTestActivity.HOST_ACTION_LABEL)))
                 .check(matches(withContentDescription(
                         SetupTestActivity.HOST_ACTION_DESCRIPTION)));
-        onView(withText(SetupTestActivity.HOST_ACTION_LABEL)).inRoot(isDialog())
+        onView(inMenu(withText(SetupTestActivity.HOST_ACTION_LABEL)))
                 .perform(click());
         waitForGone(R.id.setup_menu_app_actions, READY_TIMEOUT_MS);
 
@@ -1002,9 +1141,9 @@ public final class SetupScreensTest {
 
         openMenu();
         waitForPresent(R.id.setup_menu_app_actions, READY_TIMEOUT_MS);
-        onView(withText(SetupTestActivity.HOST_ACTION_FIRST_LABEL)).inRoot(isDialog())
+        onView(inMenu(withText(SetupTestActivity.HOST_ACTION_FIRST_LABEL)))
                 .check(matches(isDisplayed()));
-        onView(withText(SetupTestActivity.HOST_ACTION_SECOND_LABEL)).inRoot(isDialog())
+        onView(inMenu(withText(SetupTestActivity.HOST_ACTION_SECOND_LABEL)))
                 .check(doesNotExist());
 
         int[] runs = new int[2];
@@ -1043,8 +1182,8 @@ public final class SetupScreensTest {
 
         openMenu();
         waitForPresent(R.id.setup_menu_app_actions, READY_TIMEOUT_MS);
-        onView(withText(SetupTestActivity.HOST_ACTION_NULL_ENTRY_LABEL))
-                .inRoot(isDialog()).check(matches(isDisplayed()));
+        onView(inMenu(withText(SetupTestActivity.HOST_ACTION_NULL_ENTRY_LABEL)))
+                .check(matches(isDisplayed()));
     }
 
     @Test
@@ -2050,6 +2189,11 @@ public final class SetupScreensTest {
         waitForPresent(R.id.setup_raw_toggle, COMMAND_TIMEOUT_MS);
         onView(withId(R.id.setup_raw_toggle)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_copy, COMMAND_TIMEOUT_MS);
+    }
+
+    /** Limits a lookup to the menu surface, which can repeat page text. */
+    private static Matcher<View> inMenu(Matcher<View> matcher) {
+        return allOf(matcher, isDescendantOfA(withId(R.id.setup_menu_drawer)));
     }
 
     private static void navigateTo(int destinationId) {

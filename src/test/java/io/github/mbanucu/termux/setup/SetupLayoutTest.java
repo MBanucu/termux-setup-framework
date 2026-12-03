@@ -5,6 +5,7 @@
 package io.github.mbanucu.termux.setup;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -50,5 +51,27 @@ public final class SetupLayoutTest {
         assertEquals(240, SetupLayout.diagnosticsTerminalHeight(100, 2f));
         assertEquals(440, SetupLayout.diagnosticsTerminalHeight(5000, 2f));
         assertEquals(333, SetupLayout.diagnosticsTerminalHeight(1000, 2f));
+    }
+
+    @Test
+    public void menuUsesThePhoneAndTabletWidths() {
+        assertEquals(SetupLayout.MENU_PHONE_WIDTH_DP * 2,
+                SetupLayout.menuWidthPx(1080, 411, 2f));
+        assertEquals(SetupLayout.MENU_TABLET_WIDTH_DP * 2,
+                SetupLayout.menuWidthPx(2560, 800, 2f));
+        assertEquals(SetupLayout.MENU_TABLET_WIDTH_DP * 2,
+                SetupLayout.menuWidthPx(2560, SetupLayout.MENU_TABLET_MIN_WIDTH_DP, 2f));
+    }
+
+    @Test
+    public void menuKeepsAScrimMarginInANarrowWindow() {
+        int windowWidth = 600;
+        float density = 2f;
+        int width = SetupLayout.menuWidthPx(windowWidth, 411, density);
+        assertEquals(windowWidth
+                        - SetupLayout.px(SetupLayout.MENU_SIDE_MARGIN_DP, density)
+                        - SetupLayout.px(SetupLayout.MENU_MIN_TRAILING_GAP_DP, density),
+                width);
+        assertTrue(width < windowWidth);
     }
 }
