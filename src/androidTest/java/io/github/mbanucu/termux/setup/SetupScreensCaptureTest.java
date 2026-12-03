@@ -58,6 +58,7 @@ public final class SetupScreensCaptureTest {
     private UiDevice device;
     private File outputDir;
     private boolean forcedNight;
+    private boolean forcedSize;
 
     @Before
     public void setUp() {
@@ -77,6 +78,17 @@ public final class SetupScreensCaptureTest {
         if (forcedNight) {
             SetupTestActivity.forceNight(false);
             forcedNight = false;
+        }
+        if (forcedSize) {
+            try {
+                if (device != null) {
+                    device.executeShellCommand("wm size reset");
+                }
+            } catch (IOException ignored) {
+                // The next capture asks for the size it needs explicitly.
+            }
+            forcedSize = false;
+            SystemClock.sleep(500L);
         }
     }
 
@@ -327,6 +339,29 @@ public final class SetupScreensCaptureTest {
         capture("night-about");
     }
 
+    @Test
+    public void capturesLandscapeOverview() throws IOException {
+        setSize("3200x1440");
+        launch(SetupTestAgent.MINIMAL, null, SetupTestActivity.HOST_ACTIONS_SINGLE);
+        waitForPage(R.string.setup_page_overview);
+        waitForPresent(R.id.setup_readiness, READY_TIMEOUT_MS);
+        waitForPresent(R.id.setup_host_actions, READY_TIMEOUT_MS);
+
+        capture("landscape");
+    }
+
+    @Test
+    public void capturesTabletSetup() throws IOException {
+        setSize("2560x1600");
+        launch(SetupTestAgent.MINIMAL);
+        waitForPage(R.string.setup_page_overview);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPage(R.string.setup_page_setup);
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+
+        capture("tablet");
+    }
+
     private void capture(String name) {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         SystemClock.sleep(300L);
@@ -341,6 +376,12 @@ public final class SetupScreensCaptureTest {
 
     private void waitForPage(int titleRes) {
         waitFor(R.id.setup_page_title, READY_TIMEOUT_MS, withText(titleRes));
+    }
+
+    private void setSize(String size) throws IOException {
+        device.executeShellCommand("wm size " + size);
+        forcedSize = true;
+        SystemClock.sleep(500L);
     }
 
     private void launch(String recipe) {

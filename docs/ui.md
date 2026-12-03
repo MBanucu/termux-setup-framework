@@ -53,6 +53,37 @@ on-colour with the higher contrast.
 |---|---|
 | ![Help in dark mode](images/ui/night-help.png) | ![About in dark mode](images/ui/night-about.png) |
 
+## Window size and content width
+
+![Overview in landscape at 3200x1440, with the content column centred](images/ui/landscape.png)
+
+![Setup page at a tablet-like 2560x1600 width](images/ui/tablet.png)
+
+Every page keeps its content in a single column capped at 600dp. On a phone in
+portrait the column takes the window width, so the 20dp page inset, the card
+widths and the text measure are the same as before. On a tablet or in landscape
+the column stops at 600dp and the page centres it; cards and actions stay inside
+that column and never stretch across the window. Consent and uninstall keep
+their fixed action bar outside the page scroll, and that bar uses the same
+capped column: Start/Cancel and Confirm/Cancel align with the command card
+instead of spanning the window. The cap is applied while measuring, so the same
+page code serves a phone, a tablet and a landscape window without a separate
+wide-layout branch.
+
+The single centred column is deliberate. A two-column card grid is optional in
+the issue and would add a second reading order; the single column keeps the
+existing top-to-bottom page and its one `ScrollView`, while the cap uses the
+wide window as centred margin. The run and result stages use the same column, so
+the result replay keeps the run terminal's grid: their 12dp terminal inset is
+measured from the column, not from the window edge.
+
+`SetupContentWidthTest` resizes the emulator display and reads the laid-out
+`setup_content_column`: at 3200x1440 and at 2560x1600 the column is at most
+600dp and is centred, and the readiness card stays inside it. It opens the
+consent flow at both wide sizes and checks that the fixed `setup_actions` bar
+is capped, centred and aligned with the command card. The same test checks that
+a 1080x2400 portrait phone still uses the full window width.
+
 ## Overview
 
 ![Overview page with readiness, agent status and a host action](images/ui/overview.png)
@@ -154,19 +185,19 @@ instead of showing an empty terminal.
 ![The same check with Show raw output expanded](images/ui/check-result-raw.png)
 
 Install, uninstall and open results keep their verdict card and the full
-**Output** card. Both panes are full-bleed and their title keeps the 16dp card
-inset, while the read-only terminal keeps the run page's 12dp side margins
-instead of the page's 20dp inset. The output is fed after the terminal has its
-final size, so the replay uses the same grid as the live run and a long line
-wraps at the same columns on a tablet or wide landscape window. The read-only
-pane then shrinks to the rows its output uses, up to a 240dp maximum and never
-below the grid's four-row minimum; a result that used to leave two or three
-black rows below its last line now ends at that line. The output keeps the same
-3000-row history limit. Its **Copy output** action is the small copy icon at the
-right of the OUTPUT or RAW OUTPUT title row; it still puts the logical result
-bundle on the clipboard, with the same confirmation as before. The summary and
-action cards keep their standard padding. A drag that starts in the terminal
-scrolls its history without moving the result page.
+**Output** card. Both panes are full-bleed within the capped content column and
+their title keeps the 16dp card inset, while the read-only terminal keeps the
+run page's 12dp side margins instead of the page's 20dp inset. The output is fed
+after the terminal has its final size, so the replay uses the same grid as the
+live run and a long line wraps at the same columns on a tablet or wide landscape
+window. The read-only pane then shrinks to the rows its output uses, up to a
+240dp maximum and never below the grid's four-row minimum; a result that used to
+leave two or three black rows below its last line now ends at that line. The
+output keeps the same 3000-row history limit. Its **Copy output** action is the
+small copy icon at the right of the OUTPUT or RAW OUTPUT title row; it still
+puts the logical result bundle on the clipboard, with the same confirmation as
+before. The summary and action cards keep their standard padding. A drag that
+starts in the terminal scrolls its history without moving the result page.
 
 ## Tools
 

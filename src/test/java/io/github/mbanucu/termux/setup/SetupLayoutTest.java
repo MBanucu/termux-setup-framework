@@ -39,6 +39,26 @@ public final class SetupLayoutTest {
     }
 
     @Test
+    public void contentColumnStopsAtTheReadableMeasure() {
+        assertEquals(600 * 2,
+                SetupLayout.contentColumnWidthPx(3200, 2f));
+        assertEquals(Math.round(600 * 2.625f),
+                SetupLayout.contentColumnWidthPx(2560, 2.625f));
+    }
+
+    @Test
+    public void contentColumnKeepsThePortraitPhoneWidth() {
+        assertEquals(1080, SetupLayout.contentColumnWidthPx(1080, 2.625f));
+    }
+
+    @Test
+    public void cappedContentColumnIsCentred() {
+        assertEquals((3200 - 1200) / 2,
+                SetupLayout.contentColumnLeftPx(3200, 2f));
+        assertEquals(0, SetupLayout.contentColumnLeftPx(1080, 2.625f));
+    }
+
+    @Test
     public void diagnosticsHeightCapKeepsTheScreenFractionAndDpLimit() {
         assertEquals(640 * 3,
                 SetupLayout.diagnosticsHeightCap(3200, 3f));

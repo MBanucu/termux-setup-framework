@@ -522,12 +522,14 @@ public abstract class SetupActivity extends Activity {
         }
 
         scroll.removeAllViews();
-        LinearLayout column = new LinearLayout(this);
-        column.setOrientation(LinearLayout.VERTICAL);
+        ContentColumn column = new ContentColumn(this);
+        column.setId(R.id.setup_content_column);
         column.setPadding(dp(20), dp(16), dp(20), dp(24));
-        scroll.addView(column, new ScrollView.LayoutParams(
+        ScrollView.LayoutParams columnParams = new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT,
-                ScrollView.LayoutParams.WRAP_CONTENT));
+                ScrollView.LayoutParams.WRAP_CONTENT);
+        columnParams.gravity = Gravity.CENTER_HORIZONTAL;
+        scroll.addView(column, columnParams);
 
         switch (destination) {
             case SETUP:
@@ -1605,6 +1607,10 @@ public abstract class SetupActivity extends Activity {
         root.setFitsSystemWindows(true);
         root.setId(R.id.setup_root);
 
+        ContentColumn page = new ContentColumn(this);
+        page.setId(R.id.setup_content_column);
+        page.setBackgroundColor(theme.background());
+
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
         header.setPadding(dp(20), dp(20), dp(20), dp(8));
@@ -1616,7 +1622,7 @@ public abstract class SetupActivity extends Activity {
         addMuted(header, command != null && command.interactive()
                 ? getString(R.string.setup_running_interactive)
                 : getString(R.string.setup_running));
-        root.addView(header);
+        page.addView(header);
 
         TerminalView view = new TerminalView(this);
         view.setId(R.id.setup_terminal);
@@ -1632,7 +1638,7 @@ public abstract class SetupActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
         terminalParams.setMargins(dp(SetupLayout.RUN_TERMINAL_SIDE_INSET_DP), 0,
                 dp(SetupLayout.RUN_TERMINAL_SIDE_INSET_DP), 0);
-        root.addView(view, terminalParams);
+        page.addView(view, terminalParams);
         terminal = view;
         if (output.length() > 0) {
             view.feed(TerminalText.forTerminal(output.toString()));
@@ -1645,7 +1651,12 @@ public abstract class SetupActivity extends Activity {
                 getString(R.string.setup_stop_listening), false,
                 this::confirmStopListening);
         addAction(actions, stop);
-        root.addView(actions);
+        page.addView(actions);
+
+        LinearLayout.LayoutParams pageParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
+        pageParams.gravity = Gravity.CENTER_HORIZONTAL;
+        root.addView(page, pageParams);
         setContentView(root);
     }
 
@@ -1897,7 +1908,8 @@ public abstract class SetupActivity extends Activity {
      * A page whose sections own their horizontal insets.
      *
      * <p>The result page keeps its cards on the standard 20dp page inset while
-     * the output card can use the run terminal's 12dp inset.
+     * the output card can use the run terminal's 12dp inset inside the same
+     * capped content column as the run stage.
      */
     private Page createResultPage() {
         return createPage(true, false);
@@ -1909,7 +1921,9 @@ public abstract class SetupActivity extends Activity {
      * <p>Consent and uninstall both use this shape: the command preview card
      * scrolls internally and the page scrolls above a fixed action bar. The two
      * actions stay on screen at any font scale, and the scroll content never
-     * pushes them below the fold.
+     * pushes them below the fold. Both the scroll content and the action bar use
+     * the capped content column, so on a wide window the actions stay aligned
+     * with the command card instead of stretching across the window.
      */
     private FlowPage createFlowPage() {
         LinearLayout root = new LinearLayout(this);
@@ -1918,8 +1932,8 @@ public abstract class SetupActivity extends Activity {
         root.setFitsSystemWindows(true);
         root.setId(R.id.setup_root);
 
-        LinearLayout column = new LinearLayout(this);
-        column.setOrientation(LinearLayout.VERTICAL);
+        ContentColumn column = new ContentColumn(this);
+        column.setId(R.id.setup_content_column);
         int side = dp(SetupLayout.PAGE_SIDE_INSET_DP);
         column.setPadding(side, dp(20), side, dp(16));
         column.setBackgroundColor(theme.background());
@@ -1928,26 +1942,28 @@ public abstract class SetupActivity extends Activity {
         scroll.setId(R.id.setup_scroll);
         scroll.setBackgroundColor(theme.background());
         scroll.setFillViewport(true);
-        scroll.addView(column, new ScrollView.LayoutParams(
+        ScrollView.LayoutParams columnParams = new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT,
-                ScrollView.LayoutParams.WRAP_CONTENT));
+                ScrollView.LayoutParams.WRAP_CONTENT);
+        columnParams.gravity = Gravity.CENTER_HORIZONTAL;
+        scroll.addView(column, columnParams);
         root.addView(scroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        LinearLayout actions = new LinearLayout(this);
+        ContentColumn actions = new ContentColumn(this);
         actions.setId(R.id.setup_actions);
-        actions.setOrientation(LinearLayout.VERTICAL);
         actions.setPadding(side, dp(8), side, dp(12));
         actions.setBackgroundColor(theme.background());
-        root.addView(actions, new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        actionParams.gravity = Gravity.CENTER_HORIZONTAL;
+        root.addView(actions, actionParams);
         return new FlowPage(root, scroll, column, actions);
     }
 
     private Page createPage(boolean scrollable, boolean horizontalPageInset) {
-        LinearLayout column = new LinearLayout(this);
-        column.setOrientation(LinearLayout.VERTICAL);
+        ContentColumn column = new ContentColumn(this);
         int side = horizontalPageInset ? dp(SetupLayout.PAGE_SIDE_INSET_DP) : 0;
         column.setPadding(side, dp(20), side, dp(24));
         column.setBackgroundColor(theme.background());
@@ -1956,14 +1972,17 @@ public abstract class SetupActivity extends Activity {
             column.setId(R.id.setup_root);
             return new Page(column, column);
         }
+        column.setId(R.id.setup_content_column);
         ScrollView scroll = new ScrollView(this);
         scroll.setId(R.id.setup_root);
         scroll.setBackgroundColor(theme.background());
         scroll.setFillViewport(true);
         scroll.setFitsSystemWindows(true);
-        scroll.addView(column, new ScrollView.LayoutParams(
+        ScrollView.LayoutParams columnParams = new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT,
-                ScrollView.LayoutParams.WRAP_CONTENT));
+                ScrollView.LayoutParams.WRAP_CONTENT);
+        columnParams.gravity = Gravity.CENTER_HORIZONTAL;
+        scroll.addView(column, columnParams);
         return new Page(scroll, column);
     }
 
@@ -2778,9 +2797,9 @@ public abstract class SetupActivity extends Activity {
     }
 
     /**
-     * The full-bleed result output card.
+     * The full-bleed result output card inside the capped content column.
      *
-     * <p>The card spans the page while its terminal keeps the run page's 12dp
+     * <p>The card spans the column while its terminal keeps the run page's 12dp
      * side margins, so both terminals get the same grid width. The title keeps
      * the readable 16dp card padding and names whether the pane holds the
      * command output or a check's raw output.

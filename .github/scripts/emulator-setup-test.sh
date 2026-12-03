@@ -155,7 +155,8 @@ set +e
 timeout "${INSTRUMENT_TIMEOUT:-900}" adb shell am instrument -w -r \
     -e class io.github.mbanucu.termux.setup.SetupScreensTest,\
 io.github.mbanucu.termux.setup.SetupScreensCaptureTest,\
-io.github.mbanucu.termux.setup.SetupThemeInstrumentationTest \
+io.github.mbanucu.termux.setup.SetupThemeInstrumentationTest,\
+io.github.mbanucu.termux.setup.SetupContentWidthTest \
     "$test_package/androidx.test.runner.AndroidJUnitRunner" \
     >"$log" 2>&1
 status=$?
@@ -179,7 +180,7 @@ if ! grep -qE '^OK \([1-9][0-9]* tests?\)' "$log"; then
     exit 1
 fi
 for name in overview setup-ready setup-missing-permission check-result check-result-raw \
-        tools help about menu \
+        tools help about menu landscape tablet \
         consent consent-large-font uninstall uninstall-large-font \
         night-overview night-setup night-consent night-result night-help night-about; do
     if [ ! -s "$screenshot_dir/$name.png" ]; then
