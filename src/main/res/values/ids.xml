@@ -46,9 +46,11 @@
     <item name="setup_about_app" type="id" />
     <item name="setup_about_package" type="id" />
     <item name="setup_about_version" type="id" />
+    <item name="setup_about_version_block" type="id" />
     <item name="setup_about_framework" type="id" />
     <item name="setup_about_license" type="id" />
     <item name="setup_about_source" type="id" />
+    <item name="setup_about_source_url" type="id" />
     <item name="setup_about_recipe" type="id" />
     <item name="setup_about_capabilities" type="id" />
     <item name="setup_about_copy" type="id" />

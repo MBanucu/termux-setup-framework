@@ -14,6 +14,7 @@ import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.intent.Intents.intended;
 import static androidx.test.espresso.intent.Intents.intending;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasData;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasType;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
@@ -41,6 +42,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
@@ -937,7 +939,7 @@ public final class SetupScreensTest {
             PackageInfo info = packageInfo(activity);
             expected[0] = appLabel(activity);
             expected[1] = activity.getPackageName();
-            expected[2] = SetupVersionText.appVersion(
+            expected[2] = SetupVersionText.appVersionWithBuild(
                     info == null ? null : info.versionName, versionCode(info));
             expected[3] = SetupVersionText.frameworkVersion(
                     activity.getString(R.string.setup_framework_version));
@@ -952,15 +954,65 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_about_framework)).perform(scrollTo()).check(matches(
                 allOf(withText(expected[3]), isDisplayed())));
         onView(withId(R.id.setup_about_recipe)).perform(scrollTo()).check(matches(
-                allOf(withText(containsString("synthetic-minimal")), isDisplayed())));
-        onView(withId(R.id.setup_about_recipe)).check(matches(
-                withText(containsString("Synthetic Minimal"))));
+                allOf(withText(SetupTestAgent.of(recipe).displayName()), isDisplayed())));
+        onView(withText(containsString("synthetic-minimal"))).check(doesNotExist());
         onView(withId(R.id.setup_about_capabilities)).perform(scrollTo()).check(matches(
                 allOf(withText(R.string.setup_about_capabilities_none), isDisplayed())));
         onView(withId(R.id.setup_about_license)).perform(scrollTo()).check(matches(
                 allOf(withText(SetupVersionText.LICENSE), isDisplayed())));
         onView(withId(R.id.setup_about_source)).perform(scrollTo()).check(matches(
+                allOf(withText(R.string.setup_about_source_link), isDisplayed())));
+        onView(withId(R.id.setup_about_source_url)).perform(scrollTo()).check(matches(
                 allOf(withText(SetupVersionText.SOURCE_URL), isDisplayed())));
+    }
+
+    @Test
+    public void aboutHasOneRecipeHeadingAndCopyBesideTheAppVersion() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_about);
+        waitForPresent(R.id.setup_about_recipe, READY_TIMEOUT_MS);
+
+        String[] recipeHeading = new String[1];
+        int[] headings = new int[1];
+        scenario.onActivity(activity -> {
+            recipeHeading[0] = activity.getString(R.string.setup_about_recipe_section);
+            headings[0] = countShownText(activity.findViewById(R.id.setup_content),
+                    recipeHeading[0]);
+        });
+        assertEquals("the Recipe section heading must not be repeated", 1, headings[0]);
+
+        onView(withId(R.id.setup_about_copy)).perform(scrollTo()).check(matches(allOf(
+                isDisplayed(),
+                withContentDescription(R.string.setup_about_copy),
+                isDescendantOfA(withId(R.id.setup_about_version_block)))));
+    }
+
+    @Test
+    public void aboutSourceLinkOpensTheRepositoryInABrowser() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_about);
+        waitForPresent(R.id.setup_about_source, READY_TIMEOUT_MS);
+
+        onView(withId(R.id.setup_about_source)).perform(scrollTo()).check(matches(
+                allOf(withText(R.string.setup_about_source_link),
+                        withContentDescription(R.string.setup_about_source_description),
+                        isDisplayed())));
+        onView(withId(R.id.setup_about_source_url)).perform(scrollTo()).check(matches(
+                allOf(withText(SetupVersionText.SOURCE_URL), isDisplayed())));
+
+        Intents.init();
+        try {
+            intending(hasAction(Intent.ACTION_VIEW)).respondWith(
+                    new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null));
+            onView(withId(R.id.setup_about_source)).perform(scrollTo(), click());
+            intended(allOf(
+                    hasAction(Intent.ACTION_VIEW),
+                    hasData(Uri.parse(SetupVersionText.SOURCE_URL))));
+        } finally {
+            Intents.release();
+        }
     }
 
     @Test
@@ -980,6 +1032,10 @@ public final class SetupScreensTest {
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
         navigateTo(R.id.setup_menu_about);
         waitForPresent(R.id.setup_about_copy, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_about_copy)).perform(scrollTo()).check(matches(allOf(
+                isDisplayed(),
+                withContentDescription(R.string.setup_about_copy),
+                isDescendantOfA(withId(R.id.setup_about_version_block)))));
 
         String[] expected = new String[1];
         scenario.onActivity(activity -> expected[0] = expectedSupportBlock(activity));
@@ -1289,6 +1345,21 @@ public final class SetupScreensTest {
         ClipData clip = clipboard == null ? null : clipboard.getPrimaryClip();
         return clip == null || clip.getItemCount() == 0
                 ? null : clip.getItemAt(0).coerceToText(activity).toString();
+    }
+
+    private static int countShownText(View view, String expected) {
+        int count = 0;
+        if (view instanceof TextView && view.isShown()
+                && expected.contentEquals(((TextView) view).getText())) {
+            count++;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                count += countShownText(group.getChildAt(i), expected);
+            }
+        }
+        return count;
     }
 
     private static int diagnosticsHeightCap(Activity activity) {
