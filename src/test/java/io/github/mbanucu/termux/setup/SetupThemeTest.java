@@ -122,6 +122,21 @@ public final class SetupThemeTest {
         }
     }
 
+    @Test
+    public void adjustedAccentStopsAtTheContrastThreshold() {
+        SetupTheme day = SetupTheme.lightPalette(SetupTheme.LIGHT_BACKGROUND,
+                SetupTheme.LIGHT_SURFACE, SetupTheme.LIGHT_TEXT, SetupTheme.LIGHT_MUTED,
+                0xFFFFF59D, SetupTheme.LIGHT_ERROR);
+        SetupTheme night = SetupTheme.nightPalette(0xFF000000);
+
+        assertTrue("the day accent is darkened, not turned black",
+                SetupTheme.contrastRatio(day.accent(), day.background()) < 6f);
+        assertTrue("the night accent is lightened, not turned white",
+                SetupTheme.contrastRatio(night.accent(), night.background()) < 6f);
+        assertNotEquals(0xFF000000, day.accent());
+        assertNotEquals(0xFFFFFFFF, night.accent());
+    }
+
     private static void assertReadable(SetupTheme theme) {
         assertForeground(theme, theme.text(), "text");
         assertForeground(theme, theme.muted(), "muted");

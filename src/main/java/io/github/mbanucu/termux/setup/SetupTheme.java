@@ -275,20 +275,21 @@ public final class SetupTheme {
             return foreground;
         }
         int target = relativeLuminance(background) < 0.5f ? 0xFFFFFFFF : 0xFF000000;
-        float low = 0f;
-        float high = 1f;
-        int candidate = target;
+        // blend(target, foreground, 0) is the host colour and 1 is the target,
+        // so the search keeps the smallest move that satisfies the contract.
+        float failing = 0f;
+        float passing = 1f;
         for (int i = 0; i < 20; i++) {
-            float mid = (low + high) / 2f;
-            candidate = blend(target, foreground, mid);
+            float mid = (failing + passing) / 2f;
+            int candidate = blend(target, foreground, mid);
             if (contrastRatio(candidate, background) >= minimum
                     && contrastRatio(candidate, surface) >= minimum) {
-                high = mid;
+                passing = mid;
             } else {
-                low = mid;
+                failing = mid;
             }
         }
-        return blend(target, foreground, high);
+        return blend(target, foreground, passing);
     }
 
     /** The text colour with the higher contrast on the supplied fill. */
