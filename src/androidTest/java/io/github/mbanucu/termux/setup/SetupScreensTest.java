@@ -35,6 +35,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -97,8 +98,8 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
 
         waitForTerminal(SetupTestAgent.INSTALL_OUTPUT, COMMAND_TIMEOUT_MS);
-        waitForEnabled(R.id.setup_primary, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
+        pressBack();
 
         waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
         waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
@@ -138,7 +139,7 @@ public final class SetupScreensTest {
         waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_check)).perform(scrollTo(), click());
 
-        waitForEnabled(R.id.setup_primary, COMMAND_TIMEOUT_MS);
+        waitForPresent(R.id.setup_copy, COMMAND_TIMEOUT_MS);
         waitForTerminal(SetupTestAgent.PROGRESS_FINAL, COMMAND_TIMEOUT_MS);
 
         int[] rows = new int[3];
@@ -170,9 +171,9 @@ public final class SetupScreensTest {
         waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_check)).perform(scrollTo(), click());
 
-        waitForEnabled(R.id.setup_primary, COMMAND_TIMEOUT_MS);
+        waitForPresent(R.id.setup_copy, COMMAND_TIMEOUT_MS);
         waitForTerminal(SetupTestAgent.PROGRESS_FINAL, COMMAND_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        pressBack();
         waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
 
         navigateTo(R.id.setup_menu_tools);
@@ -204,7 +205,7 @@ public final class SetupScreensTest {
             waitForTerminal(SetupTestAgent.GRID_LINE, COMMAND_TIMEOUT_MS);
             waitForTerminal("SETUP_RUNTIME=ready", COMMAND_TIMEOUT_MS);
 
-            String[] running = new String[2];
+            String[] running = new String[1];
             int[] runningWidth = new int[1];
             boolean[] stillRunning = new boolean[1];
             scenario.onActivity(activity -> {
@@ -214,28 +215,28 @@ public final class SetupScreensTest {
                 if (view != null) {
                     runningWidth[0] = view.getWidth();
                     running[0] = view.screenText();
-                    running[1] = view.cursor();
                 }
             });
             assertTrue("the command finished before the running grid was captured",
                     stillRunning[0]);
             assertTrue("the run terminal was not laid out", runningWidth[0] > 0);
 
-            waitForEnabled(R.id.setup_primary, COMMAND_TIMEOUT_MS);
+            waitForPresent(R.id.setup_copy, COMMAND_TIMEOUT_MS);
             waitForTerminal(SetupTestAgent.GRID_LINE, COMMAND_TIMEOUT_MS);
 
-            String[] result = new String[2];
+            String[] result = new String[1];
             int[] resultWidth = new int[1];
             scenario.onActivity(activity -> {
                 TerminalView view = activity.findViewById(R.id.setup_terminal);
                 resultWidth[0] = view.getWidth();
                 result[0] = view.screenText();
-                result[1] = view.cursor();
+                // The result pane is shorter than the live run pane, so the
+                // cursor row legitimately differs; the text and grid width are
+                // what prove the replay kept the live wrapping.
             });
             assertTrue("the result terminal was not laid out", resultWidth[0] > 0);
             assertEquals(runningWidth[0], resultWidth[0]);
             assertEquals(running[0], result[0]);
-            assertEquals(running[1], result[1]);
         } finally {
             device.executeShellCommand("wm size reset");
             SystemClock.sleep(500L);
@@ -258,7 +259,7 @@ public final class SetupScreensTest {
             waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
             onView(withId(R.id.setup_check)).perform(scrollTo(), click());
 
-            waitForEnabled(R.id.setup_primary, COMMAND_TIMEOUT_MS);
+            waitForPresent(R.id.setup_copy, COMMAND_TIMEOUT_MS);
             waitForTerminal(SetupTestAgent.HISTORY_LAST_LINE, COMMAND_TIMEOUT_MS);
 
             int[] before = new int[3];
@@ -326,8 +327,8 @@ public final class SetupScreensTest {
         onView(withText(containsString("1.2.3"))).perform(scrollTo())
                 .check(matches(isDisplayed()));
 
-        waitForEnabled(R.id.setup_primary, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
+        pressBack();
         waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
 
         navigateTo(R.id.setup_menu_tools);
@@ -343,8 +344,8 @@ public final class SetupScreensTest {
         waitForEnabled(R.id.setup_open, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_open)).perform(scrollTo(), click());
         waitForTerminal(SetupTestAgent.OPEN_OUTPUT, COMMAND_TIMEOUT_MS);
-        waitForEnabled(R.id.setup_primary, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
+        pressBack();
         waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
 
         waitForEnabled(R.id.setup_uninstall, READY_TIMEOUT_MS);
@@ -365,8 +366,8 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
 
         waitForTerminal(SetupTestAgent.UNINSTALL_OUTPUT, COMMAND_TIMEOUT_MS);
-        waitForEnabled(R.id.setup_primary, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
+        pressBack();
         waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
         waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
     }
@@ -766,8 +767,8 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
 
         waitForTerminal(SetupTestAgent.INSTALL_OUTPUT, COMMAND_TIMEOUT_MS);
-        waitForEnabled(R.id.setup_primary, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
+        pressBack();
 
         waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
         waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
@@ -775,6 +776,52 @@ public final class SetupScreensTest {
                 .check(matches(withText(R.string.setup_page_setup)));
         onView(withId(R.id.setup_refresh)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_nav_setup)).check(doesNotExist());
+    }
+
+    @Test
+    public void resultPageShrinksOutputAndOffersMenuAndIconCopy() {
+        launch(SetupTestAgent.LF_ONLY);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_check)).perform(scrollTo(), click());
+
+        waitForPresent(R.id.setup_copy, COMMAND_TIMEOUT_MS);
+        onView(withId(R.id.setup_primary)).check(doesNotExist());
+        onView(withId(R.id.setup_menu)).check(matches(isDisplayed()));
+
+        float density = InstrumentationRegistry.getInstrumentation()
+                .getTargetContext().getResources().getDisplayMetrics().density;
+        waitForTerminalHeightBelow(Math.round(240 * density), COMMAND_TIMEOUT_MS);
+
+        int[] height = new int[1];
+        scenario.onActivity(activity -> {
+            TerminalView view = activity.findViewById(R.id.setup_terminal);
+            height[0] = view == null ? 0 : view.getHeight();
+        });
+        assertTrue("the result terminal was not laid out", height[0] > 0);
+
+        onView(withId(R.id.setup_copy)).perform(scrollTo(), click());
+        scenario.onActivity(activity -> {
+            ClipboardManager clipboard =
+                    (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+            assertTrue("the copy icon must put the output on the clipboard",
+                    clipboard != null && clipboard.hasPrimaryClip()
+                            && clipboard.getPrimaryClip().getItemAt(0)
+                                    .coerceToText(activity).toString()
+                                    .contains(SetupTestAgent.LF_ONLY_FIRST_LINE));
+        });
+
+        pressBack();
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+        waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_check)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_copy, COMMAND_TIMEOUT_MS);
+
+        openMenu();
+        waitForPresent(R.id.setup_menu_overview, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_menu_overview)).perform(click());
+        waitForPresent(R.id.setup_readiness, READY_TIMEOUT_MS);
     }
 
     @Test
@@ -1035,6 +1082,42 @@ public final class SetupScreensTest {
         openMenu();
         waitForPresent(destinationId, READY_TIMEOUT_MS);
         onView(withId(destinationId)).perform(click());
+    }
+
+    private void waitForTerminalHeightBelow(final int maxPx, long timeoutMillis) {
+        long deadline = SystemClock.uptimeMillis() + timeoutMillis;
+        final int[] height = new int[1];
+        final String[] text = new String[1];
+        final String[] state = new String[1];
+        while (SystemClock.uptimeMillis() < deadline) {
+            scenario.onActivity(activity -> {
+                TerminalView view = activity.findViewById(R.id.setup_terminal);
+                if (view != null) {
+                    height[0] = view.getHeight();
+                    text[0] = view.screenText();
+                    state[0] = terminalState(view);
+                }
+            });
+            if (height[0] > 0 && height[0] < maxPx) {
+                return;
+            }
+            SystemClock.sleep(200L);
+        }
+        throw new AssertionError("terminal height " + height[0] + "px is not below "
+                + maxPx + "px (" + state[0] + "); screen text:\n" + text[0]);
+    }
+
+    /** Public view state for a failed fit assertion. */
+    private static String terminalState(TerminalView view) {
+        StringBuilder state = new StringBuilder();
+        state.append("height=").append(view.getHeight())
+                .append(" width=").append(view.getWidth())
+                .append(" laidOut=").append(view.isLaidOut())
+                .append(" layoutRequested=").append(view.isLayoutRequested())
+                .append(" readOnly=").append(view.isReadOnly());
+        ViewGroup.LayoutParams params = view.getLayoutParams();
+        state.append(" paramsHeight=").append(params == null ? "null" : params.height);
+        return state.toString();
     }
 
     private static void waitForPresent(int id, long timeoutMillis) {

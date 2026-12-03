@@ -46,4 +46,30 @@ final class TerminalText {
         }
         return converted == null ? text : converted.toString();
     }
+
+    /**
+     * Drops the line breaks after the last visible line.
+     *
+     * <p>A read-only pane sized to its content has no prompt row for the
+     * cursor to rest on, so a trailing line break would scroll the first line
+     * into history and leave a blank row below the last one. The copy text is
+     * the logical bundle and is not passed through here.
+     *
+     * @param text the display text, possibly {@code null}
+     * @return the same text without trailing CR or LF characters
+     */
+    static String trimTrailingLineBreaks(String text) {
+        if (text == null) {
+            return null;
+        }
+        int end = text.length();
+        while (end > 0) {
+            char last = text.charAt(end - 1);
+            if (last != '\r' && last != '\n') {
+                break;
+            }
+            end--;
+        }
+        return end == text.length() ? text : text.substring(0, end);
+    }
 }

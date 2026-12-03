@@ -25,7 +25,7 @@ projectVersion = "0.3.2"
 
 # The pinned Termux libraries consumed by the framework. Apps pin these through
 # the framework; do not let them float.
-androidAccessibleTerminal = "0.3.3"
+androidAccessibleTerminal = "0.3.4"
 termuxRunCommand = "0.1.0"
 termuxResult = "0.1.0"
 

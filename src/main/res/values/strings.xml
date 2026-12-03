@@ -165,7 +165,6 @@
     <string name="setup_stop_listening">Stop listening</string>
     <string name="setup_result">Result</string>
     <string name="setup_output">Output</string>
-    <string name="setup_done">Done</string>
     <string name="setup_check_again">Check again</string>
     <string name="setup_check_status">Check status</string>
     <string name="setup_success">Finished successfully.</string>
