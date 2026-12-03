@@ -29,6 +29,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
 import io.github.mbanucu.R;
 import java.io.File;
+import java.io.IOException;
 import org.hamcrest.Matcher;
 import org.junit.After;
 import org.junit.Before;
@@ -144,6 +145,68 @@ public final class SetupScreensCaptureTest {
         waitForPresent(R.id.setup_open_settings, READY_TIMEOUT_MS);
 
         capture("setup-missing-permission");
+    }
+
+    @Test
+    public void capturesConsentWithBoundedCommand() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPage(R.string.setup_page_overview);
+        openConsent();
+        waitForPresent(R.id.setup_command_card, READY_TIMEOUT_MS);
+        waitForPresent(R.id.setup_command_sha, READY_TIMEOUT_MS);
+
+        capture("consent");
+    }
+
+    @Test
+    public void capturesConsentAtLargeFont() throws IOException {
+        UiDevice device = UiDevice.getInstance(
+                InstrumentationRegistry.getInstrumentation());
+        try {
+            setFontScale(device, "1.3");
+            launch(SetupTestAgent.MINIMAL);
+            waitForPage(R.string.setup_page_overview);
+            openConsent();
+            waitForPresent(R.id.setup_command_card, READY_TIMEOUT_MS);
+            waitForPresent(R.id.setup_command_sha, READY_TIMEOUT_MS);
+            onView(withId(R.id.setup_primary)).check(matches(isDisplayed()));
+            onView(withId(R.id.setup_secondary)).check(matches(isDisplayed()));
+
+            capture("consent-large-font");
+        } finally {
+            setFontScale(device, "1.0");
+        }
+    }
+
+    @Test
+    public void capturesUninstallWithBoundedCommand() {
+        launch(SetupTestAgent.FULL);
+        waitForPage(R.string.setup_page_overview);
+        openUninstall();
+        waitForPresent(R.id.setup_command_card, READY_TIMEOUT_MS);
+        waitForPresent(R.id.setup_command_sha, READY_TIMEOUT_MS);
+
+        capture("uninstall");
+    }
+
+    @Test
+    public void capturesUninstallAtLargeFont() throws IOException {
+        UiDevice device = UiDevice.getInstance(
+                InstrumentationRegistry.getInstrumentation());
+        try {
+            setFontScale(device, "1.3");
+            launch(SetupTestAgent.FULL);
+            waitForPage(R.string.setup_page_overview);
+            openUninstall();
+            waitForPresent(R.id.setup_command_card, READY_TIMEOUT_MS);
+            waitForPresent(R.id.setup_command_sha, READY_TIMEOUT_MS);
+            onView(withId(R.id.setup_primary)).check(matches(isDisplayed()));
+            onView(withId(R.id.setup_secondary)).check(matches(isDisplayed()));
+
+            capture("uninstall-large-font");
+        } finally {
+            setFontScale(device, "1.0");
+        }
     }
 
     @Test
@@ -312,6 +375,28 @@ public final class SetupScreensCaptureTest {
         launch(recipe, probes, hostActions);
     }
 
+    private static void openConsent() {
+        waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_install)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
+    }
+
+    private static void openUninstall() {
+        navigateTo(R.id.setup_menu_setup);
+        waitForEnabled(R.id.setup_uninstall, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_uninstall)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_uninstall_options, READY_TIMEOUT_MS);
+    }
+
+    private static void setFontScale(UiDevice device, String value) throws IOException {
+        device.executeShellCommand("settings put system font_scale " + value);
+        SystemClock.sleep(800L);
+    }
+
+    private static void waitForEnabled(int id, long timeoutMillis) {
+        waitFor(id, timeoutMillis, isEnabled());
+    }
+
     private static void openMenu() {
         onView(withId(R.id.setup_menu)).perform(click());
     }
@@ -324,10 +409,6 @@ public final class SetupScreensCaptureTest {
 
     private static void waitForPresent(int id, long timeoutMillis) {
         waitFor(id, timeoutMillis, anything());
-    }
-
-    private static void waitForEnabled(int id, long timeoutMillis) {
-        waitFor(id, timeoutMillis, isEnabled());
     }
 
     private static void waitFor(int id, long timeoutMillis, Matcher<? super View> check) {

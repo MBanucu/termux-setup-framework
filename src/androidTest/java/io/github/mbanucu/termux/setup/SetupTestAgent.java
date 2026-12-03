@@ -48,8 +48,21 @@ final class SetupTestAgent implements SetupAgent {
     static final int HISTORY_LINES = 120;
     static final String HISTORY_LINE_PREFIX = "HISTORY_ROW=";
     static final String HISTORY_LAST_LINE = HISTORY_LINE_PREFIX + HISTORY_LINES;
+    static final String INSTALL_SHA256 =
+            "5b82474496c82274dead2f53ef093a819bafd389f71ceac6e384d239fadc7886";
+    static final String UNINSTALL_SHA256 =
+            "6f1d410b1477c94db76dc745e27df60754d6b5db772efe637287467a8a7aa906";
+    static final String PURGE_SHA256 =
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    static final List<String> SOURCES = Collections.unmodifiableList(Arrays.asList(
+            "https://github.com/MBanucu/synthetic-agent — synthetic installer, "
+                    + "signed repository and an installable package",
+            "https://example.invalid/synthetic-docs — synthetic documentation "
+                    + "for the preview layout"));
 
-    private static final String INSTALL_COMMAND = "printf '" + INSTALL_OUTPUT + "\\n'";
+    private static final String FIXTURE_FILLER = repeat('x', 640);
+    static final String INSTALL_COMMAND = "printf '" + INSTALL_OUTPUT
+            + "\\n'; # sha256 " + INSTALL_SHA256 + " " + FIXTURE_FILLER;
     private static final String CHECK_COMMAND =
             "printf 'SETUP_INSTALLED=true\\n"
                     + "SETUP_VERSION=1.2.3\\n"
@@ -91,9 +104,10 @@ final class SetupTestAgent implements SetupAgent {
                     + "SETUP_VERSION=1.2.3\\n"
                     + "SETUP_PACKAGE=installed\\n"
                     + "SETUP_RUNTIME=ready\\n'; sleep 45";
-    private static final String UNINSTALL_COMMAND =
-            "printf '" + UNINSTALL_OUTPUT + "\\n'";
-    private static final String PURGE_COMMAND = "printf '" + PURGE_OUTPUT + "\\n'";
+    static final String UNINSTALL_COMMAND = "printf '" + UNINSTALL_OUTPUT
+            + "\\n'; # sha256 " + UNINSTALL_SHA256 + " " + FIXTURE_FILLER;
+    static final String PURGE_COMMAND = "printf '" + PURGE_OUTPUT
+            + "\\n'; # sha256 " + PURGE_SHA256 + " " + FIXTURE_FILLER;
 
     private final String recipe;
 
@@ -205,7 +219,7 @@ final class SetupTestAgent implements SetupAgent {
         return Consent.of(
                 "Install " + displayName(),
                 "about 12 MB",
-                Collections.singletonList("https://example.invalid/" + id()),
+                SOURCES,
                 installCommand());
     }
 

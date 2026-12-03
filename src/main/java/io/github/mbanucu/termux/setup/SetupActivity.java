@@ -1397,7 +1397,7 @@ public abstract class SetupActivity extends Activity {
     }
 
     private void buildConsent(SetupFlow.Snapshot snapshot) {
-        Page page = createPage(true);
+        FlowPage page = createFlowPage();
         addAppHeader(page.column, false);
         Consent consent = snapshot.consent();
         if (consent == null) {
@@ -1415,15 +1415,10 @@ public abstract class SetupActivity extends Activity {
 
         if (!consent.sources().isEmpty()) {
             addSectionTitle(page.column, getString(R.string.setup_consent_sources));
-            for (String source : consent.sources()) {
-                addBullet(page.column, source);
-            }
+            addSources(page.column, consent.sources());
         }
 
-        addSectionTitle(page.column, getString(R.string.setup_consent_command));
-        TextView command = mono(consent.commandPreview());
-        command.setId(R.id.setup_consent_command);
-        page.column.addView(command);
+        page.column.addView(commandPreviewCard(consent.commandPreview()));
 
         if (snapshot.message() != null && !snapshot.message().trim().isEmpty()) {
             page.column.addView(messageCard(snapshot.message()));
@@ -1431,10 +1426,10 @@ public abstract class SetupActivity extends Activity {
         Button start = actionButton(R.id.setup_primary, getString(R.string.setup_start),
                 true, flow::confirmInstall);
         start.setEnabled(snapshot.canRunCommands());
-        addAction(page.column, start);
+        addAction(page.actions, start);
         Button cancel = actionButton(R.id.setup_secondary, getString(R.string.setup_cancel),
                 false, flow::cancelConsent);
-        addAction(page.column, cancel);
+        addAction(page.actions, cancel);
         setContentView(page.root);
     }
 
@@ -1562,7 +1557,7 @@ public abstract class SetupActivity extends Activity {
     }
 
     private void buildUninstall(SetupFlow.Snapshot snapshot) {
-        Page page = createPage(true);
+        FlowPage page = createFlowPage();
         addAppHeader(page.column, false);
         TextView title = text(getString(R.string.setup_uninstall_title, agent.displayName()),
                 22, theme.text(), true);
@@ -1604,11 +1599,8 @@ public abstract class SetupActivity extends Activity {
         page.column.addView(group);
 
         UninstallOption selected = snapshot.selectedUninstallOption();
-        LinearLayout preview = card();
-        addSectionTitle(preview, getString(R.string.setup_consent_command));
-        addMonoBlock(preview, selected == null
-                ? getString(R.string.setup_uninstall_none) : selected.command());
-        page.column.addView(preview);
+        page.column.addView(commandPreviewCard(selected == null
+                ? getString(R.string.setup_uninstall_none) : selected.command()));
 
         boolean destructive = selected != null && selected.destructive();
         Runnable confirmAction = destructive
@@ -1621,10 +1613,10 @@ public abstract class SetupActivity extends Activity {
             confirm.setBackground(shape(theme.error(), theme.error(), dp(12)));
         }
         confirm.setEnabled(selected != null && snapshot.canRunCommands());
-        addAction(page.column, confirm);
+        addAction(page.actions, confirm);
         Button cancel = actionButton(R.id.setup_secondary, getString(R.string.setup_cancel),
                 false, flow::cancelUninstall);
-        addAction(page.column, cancel);
+        addAction(page.actions, cancel);
         setContentView(page.root);
     }
 
@@ -1718,6 +1710,48 @@ public abstract class SetupActivity extends Activity {
      */
     private Page createResultPage() {
         return createPage(true, false);
+    }
+
+    /**
+     * A full-screen flow page with its actions outside the scrolling content.
+     *
+     * <p>Consent and uninstall both use this shape: the command preview card
+     * scrolls internally and the page scrolls above a fixed action bar. The two
+     * actions stay on screen at any font scale, and the scroll content never
+     * pushes them below the fold.
+     */
+    private FlowPage createFlowPage() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(theme.background());
+        root.setFitsSystemWindows(true);
+        root.setId(R.id.setup_root);
+
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        int side = dp(SetupLayout.PAGE_SIDE_INSET_DP);
+        column.setPadding(side, dp(20), side, dp(16));
+        column.setBackgroundColor(theme.background());
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setId(R.id.setup_scroll);
+        scroll.setBackgroundColor(theme.background());
+        scroll.setFillViewport(true);
+        scroll.addView(column, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT));
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setId(R.id.setup_actions);
+        actions.setOrientation(LinearLayout.VERTICAL);
+        actions.setPadding(side, dp(8), side, dp(12));
+        actions.setBackgroundColor(theme.background());
+        root.addView(actions, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        return new FlowPage(root, scroll, column, actions);
     }
 
     private Page createPage(boolean scrollable, boolean horizontalPageInset) {
@@ -2693,6 +2727,182 @@ public abstract class SetupActivity extends Activity {
         return card;
     }
 
+    /**
+     * The shared exact-command card used by consent and uninstall.
+     *
+     * <p>The command keeps its original string in a selectable monospace block
+     * that scrolls inside a fixed-height window, so a 500-character installer
+     * is complete without pushing the actions away. The title row carries the
+     * copy action and a polite live region for its confirmation; the SHA-256 is
+     * repeated on its own selectable line instead of being read out of the
+     * wrapped command.
+     */
+    private LinearLayout commandPreviewCard(String command) {
+        String value = command == null ? "" : command;
+        LinearLayout card = card();
+        card.setId(R.id.setup_command_card);
+
+        LinearLayout title = new LinearLayout(this);
+        title.setOrientation(LinearLayout.HORIZONTAL);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        TextView label = text(getString(R.string.setup_consent_command), 14,
+                theme.muted(), true);
+        label.setAllCaps(true);
+        title.addView(label, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView status = text(getString(R.string.setup_command_copied_status), 12,
+                theme.ok(), true);
+        status.setId(R.id.setup_command_copy_status);
+        status.setVisibility(View.GONE);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        title.addView(status, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        ImageButton copy = commandCopyButton(value, status);
+        LinearLayout.LayoutParams copyParams = new LinearLayout.LayoutParams(
+                dp(48), dp(48));
+        copyParams.leftMargin = dp(4);
+        title.addView(copy, copyParams);
+        card.addView(title, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setId(R.id.setup_command_scroll);
+        scroll.setBackground(shape(theme.background(), theme.border(), dp(10)));
+        scroll.setFillViewport(true);
+        scroll.setScrollbarFadingEnabled(false);
+        scroll.setVerticalScrollBarEnabled(true);
+
+        TextView commandView = mono(value);
+        commandView.setId(R.id.setup_consent_command);
+        commandView.setBackgroundColor(Color.TRANSPARENT);
+        scroll.addView(commandView, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(SetupLayout.COMMAND_PREVIEW_HEIGHT_DP));
+        scrollParams.topMargin = dp(2);
+        scrollParams.bottomMargin = dp(10);
+        card.addView(scroll, scrollParams);
+
+        String sha = CommandText.sha256(value);
+        if (sha != null) {
+            LinearLayout checksum = new LinearLayout(this);
+            checksum.setOrientation(LinearLayout.VERTICAL);
+            TextView shaLabel = text(getString(R.string.setup_command_sha_label), 12,
+                    theme.muted(), true);
+            shaLabel.setId(R.id.setup_command_sha_label);
+            shaLabel.setContentDescription(
+                    getString(R.string.setup_command_sha_description));
+            checksum.addView(shaLabel);
+            TextView shaValue = text(sha, 13, theme.text(), false);
+            shaValue.setTypeface(Typeface.MONOSPACE);
+            shaValue.setTextIsSelectable(true);
+            shaValue.setId(R.id.setup_command_sha);
+            shaValue.setPadding(0, dp(2), 0, 0);
+            checksum.addView(shaValue);
+            card.addView(checksum);
+        }
+        return card;
+    }
+
+    /**
+     * The copy icon in the command card's title row.
+     *
+     * <p>The toast confirms the copy visually, while the status label is a
+     * polite live region so TalkBack announces the same state.
+     */
+    private ImageButton commandCopyButton(final String command, final TextView status) {
+        ImageButton button = new ImageButton(this);
+        button.setId(R.id.setup_command_copy);
+        button.setImageResource(R.drawable.ic_copy);
+        button.setColorFilter(theme.muted());
+        button.setContentDescription(getString(R.string.setup_command_copy));
+        button.setBackgroundColor(Color.TRANSPARENT);
+        button.setScaleType(ImageView.ScaleType.CENTER);
+        button.setPadding(dp(12), dp(12), dp(12), dp(12));
+        button.setMinimumWidth(dp(48));
+        button.setMinimumHeight(dp(48));
+        button.setOnClickListener(v -> {
+            copyToClipboard(getString(R.string.setup_consent_command), command,
+                    R.string.setup_command_copied);
+            status.setVisibility(View.VISIBLE);
+            status.announceForAccessibility(getString(R.string.setup_command_copied));
+        });
+        return button;
+    }
+
+    /**
+     * Renders each source as a repository link with the URL as secondary text.
+     *
+     * <p>The row itself is the 48dp target. A source without a URL stays plain
+     * text, because some recipes use the source list for a short disclosure.
+     */
+    private void addSources(LinearLayout parent, List<String> sources) {
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setId(R.id.setup_sources);
+        for (String value : sources) {
+            CommandText.Source source = CommandText.source(value);
+            if (!source.hasUrl()) {
+                TextView plain = text(source.text(), 13, theme.muted(), false);
+                plain.setPadding(0, dp(4), 0, dp(8));
+                list.addView(plain);
+                continue;
+            }
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setId(R.id.setup_source_link);
+            row.setPadding(0, dp(4), 0, dp(10));
+            row.setMinimumHeight(dp(48));
+            row.setClickable(true);
+            row.setFocusable(true);
+            row.setContentDescription(sourceDescription(source));
+            row.setOnClickListener(v -> openSource(source.url()));
+
+            TextView label = text(source.label(), 15, theme.accent(), true);
+            label.setPaintFlags(label.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+            label.setPadding(0, dp(4), 0, dp(2));
+            row.addView(label);
+
+            TextView url = text(source.url(), 12, theme.muted(), false);
+            url.setId(R.id.setup_source_url);
+            row.addView(url);
+
+            if (!isBlank(source.detail())) {
+                TextView detail = text(source.detail(), 12, theme.muted(), false);
+                detail.setPadding(0, dp(4), 0, 0);
+                row.addView(detail);
+            }
+            list.addView(row, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+        parent.addView(list, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    private String sourceDescription(CommandText.Source source) {
+        String description = getString(R.string.setup_source_open,
+                source.label(), source.url());
+        return isBlank(source.detail()) ? description
+                : description + ". " + source.detail();
+    }
+
+    private void openSource(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (ActivityNotFoundException noBrowser) {
+            Toast.makeText(this, url, Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void addSectionTitle(LinearLayout parent, String title) {
         TextView view = text(title, 14, theme.muted(), true);
         view.setAllCaps(true);
@@ -2746,17 +2956,6 @@ public abstract class SetupActivity extends Activity {
         parent.addView(view);
     }
 
-    private void addBullet(LinearLayout parent, String text) {
-        TextView view = text("• " + text, 14, theme.muted(), false);
-        view.setPadding(0, dp(2), 0, dp(2));
-        parent.addView(view);
-    }
-
-    private void addMonoBlock(LinearLayout parent, String text) {
-        TextView view = mono(text);
-        parent.addView(view);
-    }
-
     private TextView mono(String value) {
         TextView view = new TextView(this);
         view.setText(value == null ? "" : value);
@@ -2765,14 +2964,7 @@ public abstract class SetupActivity extends Activity {
         view.setTextColor(theme.text());
         view.setTextIsSelectable(true);
         view.setPadding(dp(12), dp(10), dp(12), dp(10));
-        view.setBackground(shape(theme.background(), theme.border(), dp(10)));
         view.setLineSpacing(0f, 1.15f);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.topMargin = dp(4);
-        params.bottomMargin = dp(8);
-        view.setLayoutParams(params);
         return view;
     }
 
@@ -2890,6 +3082,22 @@ public abstract class SetupActivity extends Activity {
         Page(View root, LinearLayout column) {
             this.root = root;
             this.column = column;
+        }
+    }
+
+    /** A full-screen flow page whose action bar sits outside the page scroll. */
+    private static final class FlowPage {
+        final LinearLayout root;
+        final ScrollView scroll;
+        final LinearLayout column;
+        final LinearLayout actions;
+
+        FlowPage(LinearLayout root, ScrollView scroll, LinearLayout column,
+                LinearLayout actions) {
+            this.root = root;
+            this.scroll = scroll;
+            this.column = column;
+            this.actions = actions;
         }
     }
 

@@ -90,6 +90,16 @@
     <item name="setup_diagnostics_share" type="id" />
     <item name="setup_diagnostics_close" type="id" />
     <item name="setup_consent_command" type="id" />
+    <item name="setup_command_card" type="id" />
+    <item name="setup_command_scroll" type="id" />
+    <item name="setup_command_copy" type="id" />
+    <item name="setup_command_copy_status" type="id" />
+    <item name="setup_command_sha" type="id" />
+    <item name="setup_command_sha_label" type="id" />
+    <item name="setup_sources" type="id" />
+    <item name="setup_source_link" type="id" />
+    <item name="setup_source_url" type="id" />
+    <item name="setup_actions" type="id" />
     <item name="setup_terminal" type="id" />
     <item name="setup_copy" type="id" />
     <item name="setup_raw_toggle" type="id" />
