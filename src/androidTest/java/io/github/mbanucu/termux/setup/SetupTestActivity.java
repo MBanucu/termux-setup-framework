@@ -56,6 +56,45 @@ public final class SetupTestActivity extends SetupActivity {
 
     private final Map<String, Integer> hostActionRunCounts = new HashMap<>();
     private boolean hostActionOffMainThread;
+    private int sentCommandCount;
+    private int closedHandleCount;
+
+    @Override
+    protected CommandTransport createTransport() {
+        final CommandTransport delegate = super.createTransport();
+        return new CommandTransport() {
+            @Override
+            public Handle send(Command command, Callback callback) {
+                sentCommandCount++;
+                final Handle handle = delegate.send(command, callback);
+                if (handle == null) {
+                    return null;
+                }
+                return new Handle() {
+                    @Override
+                    public void write(String text) {
+                        handle.write(text);
+                    }
+
+                    @Override
+                    public void resize(int columns, int rows) {
+                        handle.resize(columns, rows);
+                    }
+
+                    @Override
+                    public void close() {
+                        closedHandleCount++;
+                        handle.close();
+                    }
+                };
+            }
+
+            @Override
+            public void close() {
+                delegate.close();
+            }
+        };
+    }
 
     @Override
     protected SetupAgent agent() {
@@ -125,6 +164,14 @@ public final class SetupTestActivity extends SetupActivity {
 
     boolean hostActionRanOffMainThread() {
         return hostActionOffMainThread;
+    }
+
+    int sentCommandCount() {
+        return sentCommandCount;
+    }
+
+    int closedHandleCount() {
+        return closedHandleCount;
     }
 
     private void recordHostAction(String key) {
