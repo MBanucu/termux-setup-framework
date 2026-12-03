@@ -22,6 +22,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.format.DateUtils;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -503,31 +504,38 @@ public abstract class SetupActivity extends Activity {
         readiness.setOnClickListener(v -> selectDestination(Destination.SETUP));
         column.addView(readiness);
 
-        LinearLayout status = card();
-        status.setId(R.id.setup_status);
-        addSectionTitle(status, getString(R.string.setup_agent_status),
-                R.id.setup_info_status, SetupHelp.STATUS);
-        addStatusBody(status, snapshot.status());
-        column.addView(status);
+        addStatusCard(column, snapshot);
 
         boolean canRun = report != null && report.canRunCommands();
         boolean installed = snapshot.status() != null && snapshot.status().installed();
-        Button primary;
         if (!installed) {
-            primary = actionButton(R.id.setup_install,
+            Button install = actionButton(R.id.setup_install,
                     getString(R.string.setup_install, agent.displayName()),
                     true, flow::requestInstall);
+            install.setEnabled(canRun);
+            addActionWithInfo(column, install, R.id.setup_info_primary_action,
+                    SetupHelp.PRIMARY_ACTION);
         } else if (snapshot.openAvailable()) {
-            primary = actionButton(R.id.setup_open,
+            Button open = actionButton(R.id.setup_open,
                     getString(R.string.setup_open, agent.displayName()),
                     true, flow::open);
+            open.setEnabled(canRun);
+            addActionWithInfo(column, open, R.id.setup_info_primary_action,
+                    SetupHelp.PRIMARY_ACTION);
+            Button reinstall = actionButton(R.id.setup_install,
+                    getString(R.string.setup_reinstall, agent.displayName()),
+                    false, flow::requestInstall);
+            reinstall.setEnabled(canRun);
+            addActionWithInfo(column, reinstall, R.id.setup_info_reinstall,
+                    SetupHelp.REINSTALL);
         } else {
-            primary = actionButton(R.id.setup_check, getString(R.string.setup_check),
-                    true, flow::check);
+            Button reinstall = actionButton(R.id.setup_install,
+                    getString(R.string.setup_reinstall, agent.displayName()),
+                    true, flow::requestInstall);
+            reinstall.setEnabled(canRun);
+            addActionWithInfo(column, reinstall, R.id.setup_info_reinstall,
+                    SetupHelp.REINSTALL);
         }
-        primary.setEnabled(canRun);
-        addActionWithInfo(column, primary, R.id.setup_info_primary_action,
-                SetupHelp.PRIMARY_ACTION);
 
         // The host-action API (#24) inserts app shortcuts into this container.
         LinearLayout hostActions = new LinearLayout(this);
@@ -563,9 +571,11 @@ public abstract class SetupActivity extends Activity {
     }
 
     private void addHostActionButtons(LinearLayout parent) {
+        SetupStatus status = flow == null ? null : flow.snapshot().status();
         for (SetupHostAction action : hostActionsForRender) {
             Button button = actionButton(0, action.label(), false, action.action());
             button.setContentDescription(hostActionContentDescription(action));
+            setActionEnabled(button, action.isEnabled(status));
             addAction(parent, button);
         }
     }
@@ -597,12 +607,7 @@ public abstract class SetupActivity extends Activity {
         }
         column.addView(preflight);
 
-        LinearLayout status = card();
-        status.setId(R.id.setup_status);
-        addSectionTitle(status, getString(R.string.setup_agent_status),
-                R.id.setup_info_status, SetupHelp.STATUS);
-        addStatusBody(status, snapshot.status());
-        column.addView(status);
+        addStatusCard(column, snapshot);
 
         if (snapshot.message() != null && !snapshot.message().trim().isEmpty()) {
             column.addView(messageCard(snapshot.message()));
@@ -880,6 +885,7 @@ public abstract class SetupActivity extends Activity {
         heading.setId(R.id.setup_menu_app_actions);
         heading.setPadding(dp(20), dp(16), dp(20), dp(4));
         parent.addView(heading);
+        SetupStatus status = flow == null ? null : flow.snapshot().status();
         for (SetupHostAction action : hostActionsForRender) {
             TextView row = text(action.label(), 16, theme.text(), false);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -887,9 +893,13 @@ public abstract class SetupActivity extends Activity {
             row.setMinimumHeight(dp(48));
             row.setPadding(dp(20), 0, dp(20), 0);
             row.setFocusable(true);
-            row.setClickable(true);
             row.setContentDescription(hostActionContentDescription(action));
+            setActionEnabled(row, action.isEnabled(status));
             row.setOnClickListener(v -> {
+                SetupStatus current = flow == null ? null : flow.snapshot().status();
+                if (!action.isEnabled(current)) {
+                    return;
+                }
                 Dialog open = menuDialog;
                 if (open != null) {
                     open.dismiss();
@@ -1615,6 +1625,32 @@ public abstract class SetupActivity extends Activity {
         }
     }
 
+    private void addStatusCard(LinearLayout column, SetupFlow.Snapshot snapshot) {
+        LinearLayout status = card();
+        status.setId(R.id.setup_status);
+        addSectionTitle(status, getString(R.string.setup_agent_status),
+                R.id.setup_info_status, SetupHelp.STATUS);
+        addStatusBody(status, snapshot.status());
+        if (statusNeedsCheck(snapshot.status())) {
+            Button checkNow = textActionButton(R.id.setup_check_now,
+                    getString(R.string.setup_check_now), flow::check);
+            checkNow.setContentDescription(getString(
+                    R.string.setup_check_now_description, agent.displayName()));
+            setActionEnabled(checkNow, snapshot.canRunCommands());
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.gravity = Gravity.END;
+            params.topMargin = dp(4);
+            status.addView(checkNow, params);
+        }
+        column.addView(status);
+    }
+
+    private boolean statusNeedsCheck(SetupStatus status) {
+        return status == null || status.isStale(System.currentTimeMillis());
+    }
+
     private void addStatusBody(LinearLayout parent, SetupStatus status) {
         if (status == null) {
             addMuted(parent, getString(R.string.setup_status_not_checked));
@@ -1636,6 +1672,20 @@ public abstract class SetupActivity extends Activity {
         if (!isBlank(status.lastError())) {
             addMuted(parent, getString(R.string.setup_status_error, status.lastError()));
         }
+        if (status.checkedAtEpochMillis() > 0L) {
+            addMuted(parent, statusCheckedText(status));
+        }
+    }
+
+    private String statusCheckedText(SetupStatus status) {
+        long now = System.currentTimeMillis();
+        long age = now - status.checkedAtEpochMillis();
+        if (age < DateUtils.MINUTE_IN_MILLIS) {
+            return getString(R.string.setup_status_checked_just_now);
+        }
+        CharSequence relative = DateUtils.getRelativeTimeSpanString(
+                status.checkedAtEpochMillis(), now, DateUtils.MINUTE_IN_MILLIS);
+        return getString(R.string.setup_status_checked, relative.toString());
     }
 
     private void copyToClipboard(String text) {
@@ -2277,6 +2327,30 @@ public abstract class SetupActivity extends Activity {
         button.setPadding(dp(16), dp(10), dp(16), dp(10));
         button.setOnClickListener(v -> action.run());
         return button;
+    }
+
+    private Button textActionButton(int id, String label, Runnable action) {
+        Button button = new Button(this);
+        if (id != 0) {
+            button.setId(id);
+        }
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        button.setTextColor(theme.accent());
+        button.setBackgroundColor(Color.TRANSPARENT);
+        button.setGravity(Gravity.CENTER);
+        button.setMinHeight(dp(48));
+        button.setMinimumHeight(dp(48));
+        button.setPadding(dp(8), 0, dp(8), 0);
+        button.setOnClickListener(v -> action.run());
+        return button;
+    }
+
+    private void setActionEnabled(View view, boolean enabled) {
+        view.setEnabled(enabled);
+        view.setClickable(enabled);
+        view.setAlpha(enabled ? 1f : 0.5f);
     }
 
     private void addAction(LinearLayout parent, Button button) {

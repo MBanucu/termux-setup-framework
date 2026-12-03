@@ -110,7 +110,7 @@ public interface SetupAgent {
 | `Command`, `CommandResult` | One command with its purpose, and the exit code, streams, transport error and summary of its run. |
 | `CommandTransport` | The one interface the flow uses to send a command and receive live output. `TermuxCommandTransport` is the Android implementation; tests supply a fake. |
 | `SetupActivity` | The reusable, unbranded screen host. A consuming app subclasses it and returns its recipe; it may also override `hostActions()`, which adds app-specific shortcuts to Overview and the hamburger menu on every HOME render. The activity owns no agent name or command. |
-| `SetupHostAction` | One host-owned shortcut: a stable id, a non-blank label, an optional description used as the accessibility content description, and a `Runnable` that runs on the UI thread. No Android type is stored in the value. |
+| `SetupHostAction` | One host-owned shortcut: a stable id, a non-blank label, an optional description used as the accessibility content description, a `Runnable` that runs on the UI thread and an optional `Predicate<SetupStatus>` that enables it. No Android type is stored in the value. |
 | `SetupTheme` | The resolved colours the screens draw with. A host overrides one method for an accent or a complete palette. |
 
 The flow is capability-driven and has no agent-specific branches:
@@ -204,6 +204,13 @@ SETUP_ERROR=
 `SETUP_PACKAGE` is the free-form package or repository state. `SETUP_RUNTIME`
 is the free-form runtime state; for a recipe that needs a compatibility layer,
 this is where that state goes.
+
+`SetupStatus` keeps the parsed fields and `checkedAtEpochMillis()`.
+`isStale(now)` reports whether that check is older than
+`STALE_AFTER_MILLIS` (15 minutes). The shared screens use it to show **Check
+now** in the status card when the status is missing or stale, so old state is
+not presented as current. The status is held by the flow for the activity's
+lifetime; a cold start still begins with "Not checked yet."
 
 ### Validation
 
@@ -348,7 +355,8 @@ order:
 protected List<SetupHostAction> hostActions() {
     return List.of(
             SetupHostAction.of("open-agent", "Open Example Agent",
-                    "Starts Example Agent in Termux", this::openAgent),
+                            "Starts Example Agent in Termux", this::openAgent)
+                    .enabledWhen(status -> status != null && status.installed()),
             SetupHostAction.of("open-terminal", "Open Termux", this::openTermux));
 }
 ```
@@ -358,6 +366,13 @@ cached between renders. A `null` return or a `null` list is treated as empty,
 `null` entries are skipped, and a duplicate id keeps the first action. The host
 owns any `startActivity()` call or other side effect and must not retain the
 activity beyond its lifetime. The hook adds no permission and no dependency.
+
+An action is enabled by default. `enabledWhen()` receives the parsed
+`SetupStatus`, or `null` before the first check, and decides whether the
+Overview button and the menu row are enabled. A disabled action keeps its label
+and content description, so a host can gate an open shortcut on a successful
+installed status without rebuilding the list. A host action that does not depend
+on the agent, such as opening Termux, should keep the default enabled predicate.
 
 The activity builds its views in Java, so the AAR carries no layouts and no
 product colours. The Overview header uses the host package's label and icon; the
@@ -375,8 +390,8 @@ the footer.
 
 | HOME page | what it shows | visibility |
 |---|---|---|
-| Overview | Header and tagline, a compact Termux readiness summary, the `setup_status` card, one primary action (`setup_install` when the agent is not installed, `setup_open` when it is installed and the recipe declares OPEN_AGENT, otherwise `setup_check`), any `hostActions()` shortcuts inside `setup_host_actions`, and a `setup_nav_setup` "Setup details" button. | always |
-| Setup | The full `setup_preflight` card with all three checks and the grant/open-settings controls, the `setup_status` card, the message card, and install/reinstall, check, uninstall, refresh and install-Termux actions. `setup_open` stays on Overview. | always |
+| Overview | Header and tagline, a compact Termux readiness summary, the `setup_status` card with the last check time and a `setup_check_now` action when the status is missing or stale, the install/reinstall and open actions (`setup_install` reads Install when the agent is not installed and Reinstall when it is; `setup_open` is the primary action when it is installed and the recipe declares OPEN_AGENT), any `hostActions()` shortcuts inside `setup_host_actions`, and a `setup_nav_setup` "Setup details" button. | always |
+| Setup | The full `setup_preflight` card with all three checks and the grant/open-settings controls, the `setup_status` card with `setup_check_now` when the status is missing or stale, the message card, and install/reinstall, check, uninstall, refresh and install-Termux actions. `setup_open` stays on Overview. | always |
 | Tools | A one-line explanation and the `setup_diagnostics` entry point: an App, Framework, Readiness, Status and Last command report with **Copy diagnostics** and **Share** actions, plus the check and last-command output in a bounded, read-only AAT `TerminalView`. The dialog sizes to its content up to 82% / 640dp. | only when the recipe declares `Capability.DIAGNOSTICS` |
 | Help | Short explanations grouped as **Before you start**, **Setup actions**, **If something fails** and **About this app**; every row opens the same dialog as the matching inline `ⓘ` button. | always |
 | About | The host app label and package, the PackageManager `versionName`/`versionCode`, the framework version, recipe id and display name, the declared capabilities in words, the `GPL-3.0-or-later` license, the framework source link and a `setup_about_copy` "Copy version info" action. | always |
@@ -464,7 +479,7 @@ The flow stages stay full-screen without the navigation bar:
 |---|---|
 | consent | The title, size, sources and the exact install command; Start is disabled until the preflight can run a command. |
 | run | A `TerminalView` with live output when the host holds INTERNET; otherwise the finished command's output arrives in the result bundle. Install, check and uninstall are read-only. An OPEN command accepts input and answers terminal queries when live output is active. Back and **Stop listening** ask whether to stop watching and return HOME or stay; stopping closes the command reference and says the command may still be running in Termux. |
-| result/check | A success or failure summary, the exit code, and the captured output. The output pane replays the streamed PTY buffer when live output was available, so carriage-return progress redraws in place, and falls back to the finalized result bundle otherwise. It keeps the run terminal's 12dp side margins in a full-bleed output card, so the replay uses the same grid width and wraps long lines where the live screen did. The read-only pane is sized to its content up to a 240dp maximum, so a short result leaves no empty terminal rows. The OUTPUT title row carries a copy icon whose content description is "Copy output"; it uses the logical bundle text rather than the raw stream. A check also renders the parsed status card. The app header shows the hamburger; Back returns to Setup so the refreshed readiness and status are visible, and a menu destination leaves the result for that page. |
+| result/check | A success or failure summary, the exit code, and the captured output. The output pane replays the streamed PTY buffer when live output was available, so carriage-return progress redraws in place, and falls back to the finalized result bundle otherwise. It keeps the run terminal's 12dp side margins in a full-bleed output card, so the replay uses the same grid width and wraps long lines where the live screen did. The read-only pane is sized to its content up to a 240dp maximum, so a short result leaves no empty terminal rows. The OUTPUT title row carries a copy icon whose content description is "Copy output"; it uses the logical bundle text rather than the raw stream. A check also renders the parsed status card and its check time. The app header shows the hamburger; Back returns to Setup so the refreshed readiness and status are visible, and a menu destination leaves the result for that page. |
 | uninstall choices | Every non-destructive option and, when `PURGE` is declared, every destructive one with its warning and exact command. |
 
 The views have stable `setup_*` ids in `res/values/ids.xml` so a host or an

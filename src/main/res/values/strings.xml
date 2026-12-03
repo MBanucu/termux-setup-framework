@@ -85,7 +85,7 @@
     <string name="setup_help_reinstall_description">About install or reinstall</string>
 
     <string name="setup_help_check_title">Check setup</string>
-    <string name="setup_help_check_body">Check setup runs the recipe\'s read-only check command in Termux and shows the parsed status. Use it after a change, or when the status looks out of date. It does not install or remove anything.</string>
+    <string name="setup_help_check_body">Check setup and Check now run the recipe\'s read-only check command in Termux and show the parsed status. Use them after a change, or when the status looks out of date. They do not install or remove anything.</string>
     <string name="setup_help_check_description">About Check setup</string>
 
     <string name="setup_help_uninstall_title">Uninstall</string>
@@ -140,10 +140,14 @@
     <string name="setup_status_package">Package: %1$s</string>
     <string name="setup_status_runtime">Runtime: %1$s</string>
     <string name="setup_status_error">Error: %1$s</string>
+    <string name="setup_status_checked_just_now">Checked just now.</string>
+    <string name="setup_status_checked">Checked %1$s.</string>
 
     <string name="setup_install">Install %1$s</string>
     <string name="setup_reinstall">Reinstall %1$s</string>
     <string name="setup_check">Check setup</string>
+    <string name="setup_check_now">Check now</string>
+    <string name="setup_check_now_description">Check %1$s status now</string>
     <string name="setup_uninstall">Uninstall</string>
     <string name="setup_open">Open %1$s</string>
     <string name="setup_diagnostics">Diagnostics</string>
