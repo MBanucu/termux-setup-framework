@@ -318,6 +318,17 @@ public final class SetupScreensCaptureTest {
     }
 
     @Test
+    public void capturesNightUninstall() {
+        launchNight(SetupTestAgent.FULL);
+        waitForPage(R.string.setup_page_overview);
+        openUninstall();
+        waitForPresent(R.id.setup_command_card, READY_TIMEOUT_MS);
+        waitForPresent(R.id.setup_command_sha, READY_TIMEOUT_MS);
+
+        capture("night-uninstall");
+    }
+
+    @Test
     public void capturesNightHelpPage() {
         launchNight(SetupTestAgent.MINIMAL);
         waitForPage(R.string.setup_page_overview);
