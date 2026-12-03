@@ -372,6 +372,57 @@ public final class SetupScreensTest {
     }
 
     @Test
+    public void destructiveUninstallConfirmsBeforeSendingAndDismissalStaysOnThePage() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForEnabled(R.id.setup_uninstall, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_uninstall)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_uninstall_options, READY_TIMEOUT_MS);
+
+        // Keep my settings is the default, so the CTA keeps its normal label.
+        onView(withId(R.id.setup_primary))
+                .check(matches(withText(R.string.setup_uninstall_confirm)));
+
+        onView(withText("Remove everything")).perform(scrollTo(), click());
+        waitForText("--purge", READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_primary))
+                .check(matches(withText("Remove everything")));
+
+        onView(withText("Uninstall Synthetic Full")).perform(scrollTo(), click());
+        onView(withId(R.id.setup_primary))
+                .check(matches(withText(R.string.setup_uninstall_confirm)));
+        onView(withText("Remove everything")).perform(scrollTo(), click());
+        waitForText("--purge", READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_primary))
+                .check(matches(withText("Remove everything")));
+
+        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        onView(withText("Remove everything?")).inRoot(isDialog())
+                .check(matches(isDisplayed()));
+        onView(withText(containsString("~/.config/synthetic"))).inRoot(isDialog())
+                .check(matches(isDisplayed()));
+        onView(withText(containsString("~/.local/share/synthetic"))).inRoot(isDialog())
+                .check(matches(isDisplayed()));
+        onView(withText(R.string.setup_cancel)).inRoot(isDialog()).perform(click());
+        onView(withText("Remove everything?")).check(doesNotExist());
+        onView(withId(R.id.setup_uninstall_options)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_terminal)).check(doesNotExist());
+
+        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        onView(withText("Remove everything?")).inRoot(isDialog())
+                .check(matches(isDisplayed()));
+        pressBack();
+        onView(withText("Remove everything?")).check(doesNotExist());
+        onView(withId(R.id.setup_uninstall_options)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_terminal)).check(doesNotExist());
+
+        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        onView(withText("Remove everything")).inRoot(isDialog()).perform(click());
+        waitForTerminal(SetupTestAgent.PURGE_OUTPUT, COMMAND_TIMEOUT_MS);
+    }
+
+    @Test
     public void missingPermissionActionsLiveInThePreflightCard() {
         launch(SetupTestAgent.MINIMAL, SetupTestActivity.PROBES_MISSING_PERMISSION);
 

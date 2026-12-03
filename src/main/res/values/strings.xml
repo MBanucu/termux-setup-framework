@@ -178,6 +178,8 @@
     <string name="setup_uninstall_title">Remove %1$s</string>
     <string name="setup_uninstall_intro">Choose what happens to the package and its data.</string>
     <string name="setup_uninstall_confirm">Run removal</string>
+    <string name="setup_uninstall_confirm_title">%1$s?</string>
+    <string name="setup_uninstall_confirm_message">%1$s\n\nThis permanently deletes user data. It cannot be recovered.</string>
     <string name="setup_uninstall_none">Choose an option.</string>
     <string name="setup_destructive">This removes user data.</string>
 

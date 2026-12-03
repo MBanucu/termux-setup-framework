@@ -1196,14 +1196,45 @@ public abstract class SetupActivity extends Activity {
                 ? getString(R.string.setup_uninstall_none) : selected.command());
         page.column.addView(preview);
 
+        boolean destructive = selected != null && selected.destructive();
+        Runnable confirmAction = destructive
+                ? () -> confirmDestructiveUninstall(selected)
+                : flow::confirmUninstall;
         Button confirm = actionButton(R.id.setup_primary,
-                getString(R.string.setup_uninstall_confirm), true, flow::confirmUninstall);
+                destructive ? selected.label() : getString(R.string.setup_uninstall_confirm),
+                true, confirmAction);
+        if (destructive) {
+            confirm.setBackground(shape(theme.error(), theme.error(), dp(12)));
+        }
         confirm.setEnabled(selected != null && snapshot.canRunCommands());
         addAction(page.column, confirm);
         Button cancel = actionButton(R.id.setup_secondary, getString(R.string.setup_cancel),
                 false, flow::cancelUninstall);
         addAction(page.column, cancel);
         setContentView(page.root);
+    }
+
+    /**
+     * Confirms a destructive uninstall before the flow dispatches it.
+     *
+     * <p>The dialog repeats the recipe's destructive detail, including the
+     * directories it deletes, and the command stays in the preview above. A
+     * positive result sends the option that was on screen when the dialog
+     * opened; Back, Cancel and an outside tap send nothing.
+     *
+     * @param option the selected destructive option
+     */
+    private void confirmDestructiveUninstall(UninstallOption option) {
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.setup_uninstall_confirm_title, option.label()))
+                .setMessage(getString(R.string.setup_uninstall_confirm_message,
+                        option.description()))
+                .setPositiveButton(option.label(),
+                        (ignored, which) -> flow.confirmUninstall(option.id()))
+                .setNegativeButton(R.string.setup_cancel, null)
+                .create();
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.show();
     }
 
     private void buildMessage(String message) {

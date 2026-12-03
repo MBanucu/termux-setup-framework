@@ -205,7 +205,7 @@ final class SetupTestAgent implements SetupAgent {
                 UninstallOption.destructive(
                         "purge",
                         "Remove everything",
-                        "Remove the package and all user data.",
+                        "Also delete ~/.config/synthetic and ~/.local/share/synthetic.",
                         PURGE_COMMAND));
     }
 
