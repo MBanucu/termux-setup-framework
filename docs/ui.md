@@ -123,19 +123,28 @@ range is plain text without terminal control bytes.
 Help is built from the same `SetupHelp` registry as every inline `ⓘ` control,
 so the page and the dialogs cannot drift apart.
 
-![Help page grouped before you start, setup actions, failures and about](images/ui/help.png)
+![Help page with grouped cards and disclosure chevrons](images/ui/help.png)
 
 The four fixed groups are:
 
 | Group | Topics |
 |---|---|
 | **Before you start** | What this app does, how readiness is checked, Termux, RUN_COMMAND permission, allow-external-apps. |
-| **Setup actions** | What Install/Open/Check does, reinstall, check setup and Check now, uninstall, refresh, install Termux, grant Termux permission, open app settings. |
+| **Setup actions** | Install, open and check, reinstall, check setup and Check now, uninstall, refresh, install Termux, grant Termux permission, open app settings. |
 | **If something fails** | What the status means, what diagnostics contains. |
 | **About this app** | What to include in a bug report. |
 
-Each row is a full-width, 48dp target. Tapping it opens the same platform
-`AlertDialog` as the matching inline `ⓘ` button.
+Each group is one card with hairline dividers. Every topic is a full-width, 48dp
+row with a trailing chevron. Tapping the row expands its explanation in place
+and rotates the chevron a quarter turn; tapping the open row closes it. Only one
+row is expanded at a time, so opening another row collapses the previous one.
+The Help page never opens a dialog: the inline explanation uses the same
+`SetupHelp` body as the matching `ⓘ` control.
+
+The row is one focusable control. TalkBack reads the title, the `collapsed` or
+`expanded` state from the row's state description, and whether the row opens or
+closes the explanation. The chevron is decorative and is not a separate focus
+stop.
 
 ## About
 

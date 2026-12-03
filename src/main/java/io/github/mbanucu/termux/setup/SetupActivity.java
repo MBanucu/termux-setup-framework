@@ -21,6 +21,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.format.DateUtils;
@@ -104,6 +105,12 @@ public abstract class SetupActivity extends Activity {
     private TextView pageTitle;
     // Re-read and normalized on every HOME render; never reused across renders.
     private List<SetupHostAction> hostActionsForRender = Collections.emptyList();
+    // The Help page keeps one topic open at a time. The view references belong
+    // to the current Help page and are cleared whenever that page is rebuilt.
+    private SetupHelp expandedHelp;
+    private View expandedHelpHeader;
+    private TextView expandedHelpBody;
+    private ImageView expandedHelpChevron;
 
     /**
      * The recipe this activity drives.
@@ -809,11 +816,23 @@ public abstract class SetupActivity extends Activity {
 
     private void buildHelpPage(LinearLayout column) {
         addBody(column, getString(R.string.setup_help_intro));
+        expandedHelp = null;
+        expandedHelpHeader = null;
+        expandedHelpBody = null;
+        expandedHelpChevron = null;
         for (SetupHelp.Group group : SetupHelp.Group.values()) {
             addHelpGroupTitle(column, group);
-            for (SetupHelp topic : SetupHelp.forGroup(group)) {
-                addHelpRow(column, topic);
+            LinearLayout card = helpCard();
+            List<SetupHelp> topics = SetupHelp.forGroup(group);
+            for (int i = 0; i < topics.size(); i++) {
+                if (i > 0) {
+                    card.addView(helpDivider(), new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            Math.max(1, dp(1))));
+                }
+                addHelpRow(card, topics.get(i));
             }
+            column.addView(card);
         }
     }
 
@@ -1157,27 +1176,133 @@ public abstract class SetupActivity extends Activity {
         TextView view = text(getString(group.titleRes()), 14, theme.muted(), true);
         view.setId(helpGroupId(group));
         view.setAllCaps(true);
-        view.setPadding(0, dp(12), 0, dp(8));
+        view.setPadding(0, dp(12), 0, dp(6));
         parent.addView(view);
     }
 
+    private LinearLayout helpCard() {
+        LinearLayout card = card();
+        card.setPadding(0, 0, 0, 0);
+        return card;
+    }
+
+    private View helpDivider() {
+        View divider = new View(this);
+        divider.setBackgroundColor(theme.border());
+        return divider;
+    }
+
+    /**
+     * Adds one expandable Help row.
+     *
+     * <p>The header keeps the stable row id and the whole 48dp line is the
+     * disclosure control. The explanation is a sibling below the header, so the
+     * text is not part of the clickable node and can be navigated by TalkBack.
+     */
     private void addHelpRow(LinearLayout parent, SetupHelp topic) {
-        String title = getString(topic.titleRes());
-        TextView row = text(title, 16, theme.text(), false);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinHeight(dp(48));
-        row.setMinimumHeight(dp(48));
-        row.setPadding(dp(16), 0, dp(16), 0);
-        row.setBackground(shape(theme.surface(), theme.border(), dp(10)));
-        row.setFocusable(true);
-        row.setClickable(true);
-        row.setContentDescription(getString(R.string.setup_help_row, title));
-        row.setOnClickListener(v -> showHelp(topic));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setId(topic.rowId());
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setMinimumHeight(dp(48));
+        header.setPaddingRelative(dp(16), dp(4), dp(12), dp(4));
+        header.setFocusable(true);
+        header.setClickable(true);
+
+        TextView title = text(getString(topic.titleRes()), 16, theme.text(), false);
+        // The header speaks the title; do not expose the child as a second stop.
+        title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        header.addView(title, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        ImageView chevron = helpChevron();
+        LinearLayout.LayoutParams chevronParams = new LinearLayout.LayoutParams(
+                dp(24), dp(24));
+        chevronParams.setMarginStart(dp(12));
+        header.addView(chevron, chevronParams);
+
+        item.addView(header, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.bottomMargin = dp(8);
-        parent.addView(row, params);
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        TextView body = text(getString(topic.bodyRes(), agent.displayName()),
+                14, theme.muted(), false);
+        body.setPaddingRelative(dp(16), 0, dp(40), dp(14));
+        body.setVisibility(View.GONE);
+        item.addView(body, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        updateHelpRowState(header, chevron, topic, false);
+        header.setOnClickListener(v -> toggleHelpRow(topic, header, body, chevron));
+        parent.addView(item, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    private ImageView helpChevron() {
+        ImageView chevron = new ImageView(this);
+        chevron.setImageResource(R.drawable.ic_chevron);
+        chevron.setColorFilter(theme.muted());
+        chevron.setScaleType(ImageView.ScaleType.CENTER);
+        // The header already describes the action and state; the glyph is
+        // decorative and must not become a second focus stop.
+        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return chevron;
+    }
+
+    private void toggleHelpRow(SetupHelp topic, View header, TextView body, ImageView chevron) {
+        if (expandedHelp == topic) {
+            collapseHelpRow();
+            return;
+        }
+        collapseHelpRow();
+        expandedHelp = topic;
+        expandedHelpHeader = header;
+        expandedHelpBody = body;
+        expandedHelpChevron = chevron;
+        body.setVisibility(View.VISIBLE);
+        updateHelpRowState(header, chevron, topic, true);
+    }
+
+    private void collapseHelpRow() {
+        if (expandedHelp == null) {
+            return;
+        }
+        if (expandedHelpBody != null) {
+            expandedHelpBody.setVisibility(View.GONE);
+        }
+        if (expandedHelpHeader != null && expandedHelpChevron != null) {
+            updateHelpRowState(expandedHelpHeader, expandedHelpChevron, expandedHelp, false);
+        }
+        expandedHelp = null;
+        expandedHelpHeader = null;
+        expandedHelpBody = null;
+        expandedHelpChevron = null;
+    }
+
+    private void updateHelpRowState(View header, ImageView chevron, SetupHelp topic,
+            boolean expanded) {
+        String state = getString(expanded
+                ? R.string.setup_help_state_expanded
+                : R.string.setup_help_state_collapsed);
+        String description = getString(expanded
+                ? R.string.setup_help_row_expanded
+                : R.string.setup_help_row_collapsed, getString(topic.titleRes()));
+        header.setContentDescription(description);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            header.setStateDescription(state);
+        } else {
+            // Older releases have no state-description API; fold the state into
+            // the one description TalkBack reads.
+            header.setContentDescription(getString(
+                    R.string.setup_help_row_state, description, state));
+        }
+        boolean rtl = header.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        chevron.setRotation(expanded ? (rtl ? -90f : 90f) : 0f);
     }
 
     private int helpGroupId(SetupHelp.Group group) {

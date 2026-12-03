@@ -23,7 +23,7 @@ the API 35 x86_64 emulator, not mockups.
 |---|---|---|
 | [![Overview page with readiness, agent status and a host action](docs/images/ui/overview.png)](docs/ui.md#overview) | [![Setup page with ready Termux and the full readiness report](docs/images/ui/setup-ready.png)](docs/ui.md#setup) | [![Open menu with the current Setup page marked and the version footer](docs/images/ui/menu.png)](docs/ui.md#menu-and-version-footer) |
 | **Tools** | **Help** | **About** |
-| [![Tools page with the diagnostics entry point](docs/images/ui/tools.png)](docs/ui.md#tools) | [![Help page grouped before you start, setup actions, failures and about](docs/images/ui/help.png)](docs/ui.md#help) | [![About page with app, framework, recipe and license details](docs/images/ui/about.png)](docs/ui.md#about) |
+| [![Tools page with the diagnostics entry point](docs/images/ui/tools.png)](docs/ui.md#tools) | [![Help page with grouped cards and disclosure chevrons](docs/images/ui/help.png)](docs/ui.md#help) | [![About page with app, framework, recipe and license details](docs/images/ui/about.png)](docs/ui.md#about) |
 | **Setup, missing permission** | | |
 | [![Setup page with the missing RUN_COMMAND permission remediation](docs/images/ui/setup-missing-permission.png)](docs/ui.md#setup) | | |
 
@@ -393,7 +393,7 @@ the footer.
 | Overview | Header and tagline, a compact Termux readiness summary, the `setup_status` card with the last check time and a `setup_check_now` action when the status is missing or stale, the install/reinstall and open actions (`setup_install` reads Install when the agent is not installed and Reinstall when it is; `setup_open` is the primary action when it is installed and the recipe declares OPEN_AGENT), any `hostActions()` shortcuts inside `setup_host_actions`, and a `setup_nav_setup` "Setup details" button. | always |
 | Setup | The full `setup_preflight` card with all three checks and the grant/open-settings controls, the `setup_status` card with `setup_check_now` when the status is missing or stale, the message card, and install/reinstall, check, uninstall, refresh and install-Termux actions. `setup_open` stays on Overview. | always |
 | Tools | A one-line explanation and the `setup_diagnostics` entry point: an App, Framework, Readiness, Status and Last command report with **Copy diagnostics** and **Share** actions, plus the check and last-command output in a bounded, read-only AAT `TerminalView`. The dialog sizes to its content up to 82% / 640dp. | only when the recipe declares `Capability.DIAGNOSTICS` |
-| Help | Short explanations grouped as **Before you start**, **Setup actions**, **If something fails** and **About this app**; every row opens the same dialog as the matching inline `ⓘ` button. | always |
+| Help | Short explanations grouped as **Before you start**, **Setup actions**, **If something fails** and **About this app**; each group is one card and every row has a disclosure chevron. Tapping a row expands its explanation inline, one row at a time, from the same registry as the matching inline `ⓘ` button. | always |
 | About | The host app name and package, the app version as `versionName · build versionCode`, the framework version, the agent display name, the declared capabilities in words, the `GPL-3.0-or-later` license, a **View source on GitHub** link with the URL as secondary text, and a compact `setup_about_copy` "Copy support info" action beside the version. | always |
 
 Only the selected page is built, so the `setup_*` ids are unique at runtime. The
@@ -413,14 +413,14 @@ Setup with a refreshed preflight.
 ### Contextual help
 
 `SetupHelp` is the single topic registry behind both the inline `ⓘ` controls and
-the Help page. Every topic has a stable id, a title, a body, a content
-description and exactly one group. The groups are fixed and each has at least
-one topic:
+the Help page. Every topic has a stable id, a Help row id, a title, a body, a
+content description and exactly one group. The groups are fixed and each has at
+least one topic:
 
 | group | topics |
 |---|---|
 | Before you start | What this app does, how readiness is checked, Termux, RUN_COMMAND permission and allow-external-apps. |
-| Setup actions | What Install/Open/Check does, reinstall, check setup, uninstall, refresh, install Termux, grant Termux permission and open app settings. |
+| Setup actions | Install, open and check, reinstall, check setup and Check now, uninstall, refresh, install Termux, grant Termux permission and open app settings. |
 | If something fails | What the status means and what diagnostics contains. |
 | About this app | What to include in a bug report. |
 
@@ -437,18 +437,26 @@ Tapping an `ⓘ` closes the hamburger menu first if it is open, then shows a
 platform `AlertDialog` with the topic title, body and an OK button over the
 current page. It does not open a browser or change destination. The Help page
 (`Destination.HELP`, menu row `setup_menu_help` before About) is built by
-iterating the same registry: one 48dp row per topic under the four group
-headings, and each row opens the same dialog. There is no second topic list or
-duplicated help text to maintain.
+iterating the same registry: one card per group and one 48dp row per topic with
+a trailing chevron. Tapping a row expands the body inline and rotates the
+chevron; only one row is expanded at a time, and tapping the open row closes it.
+The Help page does not reuse the dialog, so the inline explanation is visible
+without leaving the list. There is no second topic list or duplicated help text
+to maintain.
+
+The Help row is one focusable control. TalkBack reads the title, the
+`collapsed` or `expanded` state from the row's state description, and whether
+the tap opens or closes the explanation; the chevron itself is decorative.
 
 To add a topic, add its title, body and content-description strings, add one
-`SetupHelp` constant with a unique id and a group, then place a stable
-`setup_info_*` id in `ids.xml` and an `ⓘ` button next to the control. The Help
-page picks the topic up automatically. `SetupHelpTest` fails the build on a
-duplicate id, a missing resource or an empty group; the instrumentation suite
-checks the content descriptions and the dialog title/body on every page. Those
-tests assert the accessibility metadata and dialog text; they do not claim a
-manual TalkBack pass.
+`SetupHelp` constant with a unique id, Help row id and a group, then place the
+stable `setup_info_*` and `setup_help_row_*` ids in `ids.xml` and an `ⓘ` button
+next to the control. The Help page picks the topic up automatically.
+`SetupHelpTest` fails the build on a duplicate id or row id, a missing resource
+or an empty group; the instrumentation suite checks the chevrons, the expanded
+state and the inline body on the Help page, and the content descriptions and
+dialog title/body on every page. Those tests assert the accessibility metadata
+and visible text; they do not claim a manual TalkBack pass.
 
 The framework version is generated at build time as `setup_framework_version`
 with `resValue`: a release's `-PVERSION_NAME`, the `-Pversion` smoke-build

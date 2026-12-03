@@ -50,7 +50,11 @@
 
     <string name="setup_help_intro">Short explanations for the checks and actions in this app.</string>
     <string name="setup_help_close">OK</string>
-    <string name="setup_help_row">%1$s, opens explanation</string>
+    <string name="setup_help_row_collapsed">%1$s, opens explanation</string>
+    <string name="setup_help_row_expanded">%1$s, closes explanation</string>
+    <string name="setup_help_row_state">%1$s, %2$s</string>
+    <string name="setup_help_state_collapsed">collapsed</string>
+    <string name="setup_help_state_expanded">expanded</string>
     <string name="setup_help_group_before">Before you start</string>
     <string name="setup_help_group_setup">Setup actions</string>
     <string name="setup_help_group_failures">If something fails</string>
@@ -80,7 +84,7 @@
     <string name="setup_help_status_body">The status comes from the recipe\'s read-only check command. Installed, version, package and runtime values are reported by that command. A missing status means no check has run yet; an error line is the command\'s own explanation. Nothing here is guessed by the app.</string>
     <string name="setup_help_status_description">About the agent status</string>
 
-    <string name="setup_help_primary_title">What Install/Open/Check does</string>
+    <string name="setup_help_primary_title">Install, open and check</string>
     <string name="setup_help_primary_body">Install shows the exact command and asks before sending it to Termux. Open starts %1$s in Termux when the recipe supports it. Check runs a read-only status command and reports what it finds; it does not change the installation.</string>
     <string name="setup_help_primary_description">About the primary action</string>
 
