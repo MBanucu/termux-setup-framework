@@ -130,6 +130,78 @@ public final class SetupScreensTest {
     }
 
     @Test
+    public void overviewStatusUnknownOffersCheckNowAndBecomesInstalled() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        onView(withText(R.string.setup_status_not_checked)).perform(scrollTo())
+                .check(matches(isDisplayed()));
+        onView(withId(R.id.setup_check_now)).perform(scrollTo())
+                .check(matches(allOf(isDisplayed(), isEnabled())));
+        onView(withId(R.id.setup_install)).check(matches(
+                withText("Install Synthetic Minimal")));
+
+        onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
+        waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
+        pressBack();
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+
+        navigateTo(R.id.setup_menu_overview);
+        waitForPresent(R.id.setup_status, READY_TIMEOUT_MS);
+        onView(withText(R.string.setup_status_installed)).perform(scrollTo())
+                .check(matches(isDisplayed()));
+        onView(withText(containsString("1.2.3"))).perform(scrollTo())
+                .check(matches(isDisplayed()));
+        onView(withText(containsString("Checked"))).perform(scrollTo())
+                .check(matches(isDisplayed()));
+        onView(withId(R.id.setup_check_now)).check(doesNotExist());
+        onView(withId(R.id.setup_install)).perform(scrollTo()).check(matches(
+                allOf(isDisplayed(), withText("Reinstall Synthetic Minimal"))));
+    }
+
+    @Test
+    public void overviewNotInstalledStatusKeepsInstallPrimary() {
+        launch(SetupTestAgent.LF_ONLY);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
+        waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
+        pressBack();
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+
+        navigateTo(R.id.setup_menu_overview);
+        waitForPresent(R.id.setup_status, READY_TIMEOUT_MS);
+        onView(withText(R.string.setup_status_not_installed)).perform(scrollTo())
+                .check(matches(isDisplayed()));
+        onView(withId(R.id.setup_install)).perform(scrollTo()).check(matches(
+                allOf(isDisplayed(), withText("Install Synthetic LF Only"))));
+        onView(withId(R.id.setup_open)).check(doesNotExist());
+        onView(withId(R.id.setup_check_now)).check(doesNotExist());
+    }
+
+    @Test
+    public void overviewInstalledAgentShowsOpenPrimaryAndReinstall() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
+        waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
+        pressBack();
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+
+        navigateTo(R.id.setup_menu_overview);
+        waitForEnabled(R.id.setup_open, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_open)).perform(scrollTo()).check(matches(
+                allOf(isDisplayed(), withText("Open Synthetic Full"))));
+        onView(withId(R.id.setup_install)).perform(scrollTo()).check(matches(
+                allOf(isDisplayed(), withText("Reinstall Synthetic Full"))));
+        onView(withId(R.id.setup_check_now)).check(doesNotExist());
+    }
+
+    @Test
     public void lfOnlyCheckOutputRendersLeftAligned() {
         launch(SetupTestAgent.LF_ONLY);
 
@@ -558,6 +630,7 @@ public final class SetupScreensTest {
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
         onView(withText(R.string.setup_readiness_attention)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_install)).check(matches(not(isEnabled())));
+        onView(withId(R.id.setup_check_now)).check(matches(not(isEnabled())));
         navigateTo(R.id.setup_menu_setup);
 
         waitForPresent(R.id.setup_grant, READY_TIMEOUT_MS);
@@ -608,6 +681,34 @@ public final class SetupScreensTest {
         assertEquals(2, children[0]);
         assertEquals(SetupTestActivity.HOST_ACTION_LABEL, labels[0]);
         assertEquals(SetupTestActivity.HOST_ACTION_SECONDARY_LABEL, labels[1]);
+    }
+
+    @Test
+    public void gatedHostActionEnablesAfterInstalledCheck() {
+        launch(SetupTestAgent.FULL, null, SetupTestActivity.HOST_ACTIONS_GATED);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        onView(withText(SetupTestActivity.HOST_ACTION_GATED_LABEL))
+                .perform(scrollTo())
+                .check(matches(allOf(isDisplayed(), not(isEnabled()))));
+
+        onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
+        waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
+        pressBack();
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+
+        navigateTo(R.id.setup_menu_overview);
+        onView(withText(SetupTestActivity.HOST_ACTION_GATED_LABEL))
+                .perform(scrollTo())
+                .check(matches(allOf(isDisplayed(), isEnabled())));
+        onView(withText(SetupTestActivity.HOST_ACTION_GATED_LABEL))
+                .perform(scrollTo(), click());
+
+        int[] runs = new int[1];
+        scenario.onActivity(activity -> runs[0] = activity.hostActionRuns(
+                SetupTestActivity.HOST_ACTION_GATED_ID));
+        assertEquals(1, runs[0]);
     }
 
     @Test

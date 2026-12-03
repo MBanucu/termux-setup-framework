@@ -59,6 +59,7 @@
     <item name="setup_status" type="id" />
     <item name="setup_install" type="id" />
     <item name="setup_check" type="id" />
+    <item name="setup_check_now" type="id" />
     <item name="setup_uninstall" type="id" />
     <item name="setup_open" type="id" />
     <item name="setup_refresh" type="id" />

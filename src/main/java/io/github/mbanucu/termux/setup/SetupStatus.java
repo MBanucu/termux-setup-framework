@@ -20,8 +20,19 @@ import java.util.Objects;
  * <p>Use {@link SetupStatusParser#parse(String, long)} to build a status from
  * the line-oriented check output documented in the README. Instances are
  * immutable.
+ *
+ * <p>A status carries the time its check ran. The shared screens treat a status
+ * older than {@link #STALE_AFTER_MILLIS} as stale and offer a fresh check beside
+ * it instead of silently presenting old state as current.
  */
 public final class SetupStatus {
+
+    /**
+     * How long a status remains fresh before the shared screens offer a new
+     * check. Fifteen minutes is short enough to catch a package removed in
+     * Termux and long enough not to nag during ordinary navigation.
+     */
+    public static final long STALE_AFTER_MILLIS = 15L * 60L * 1000L;
 
     private final boolean installed;
     private final String version;
@@ -145,6 +156,21 @@ public final class SetupStatus {
      */
     public long checkedAtEpochMillis() {
         return checkedAtEpochMillis;
+    }
+
+    /**
+     * Whether the check is older than the shared screens' freshness window.
+     *
+     * <p>A future timestamp, for example after a manual clock change, is not
+     * stale. The comparison is deliberately strict: a status exactly
+     * {@link #STALE_AFTER_MILLIS} old is still fresh.
+     *
+     * @param nowEpochMillis the current time in epoch milliseconds
+     * @return {@code true} when the check is older than
+     *     {@link #STALE_AFTER_MILLIS}
+     */
+    public boolean isStale(long nowEpochMillis) {
+        return nowEpochMillis - checkedAtEpochMillis > STALE_AFTER_MILLIS;
     }
 
     @Override

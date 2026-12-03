@@ -110,7 +110,7 @@ public interface SetupAgent {
 | `Command`, `CommandResult` | One command with its purpose, and the exit code, streams, transport error and summary of its run. |
 | `CommandTransport` | The one interface the flow uses to send a command and receive live output. `TermuxCommandTransport` is the Android implementation; tests supply a fake. |
 | `SetupActivity` | The reusable, unbranded screen host. A consuming app subclasses it and returns its recipe; it may also override `hostActions()`, which adds app-specific shortcuts to Overview and the hamburger menu on every HOME render. The activity owns no agent name or command. |
-| `SetupHostAction` | One host-owned shortcut: a stable id, a non-blank label, an optional description used as the accessibility content description, and a `Runnable` that runs on the UI thread. No Android type is stored in the value. |
+| `SetupHostAction` | One host-owned shortcut: a stable id, a non-blank label, an optional description used as the accessibility content description, a `Runnable` that runs on the UI thread and an optional `Predicate<SetupStatus>` that enables it. No Android type is stored in the value. |
 | `SetupTheme` | The resolved colours the screens draw with. A host overrides one method for an accent or a complete palette. |
 
 The flow is capability-driven and has no agent-specific branches:
@@ -204,6 +204,13 @@ SETUP_ERROR=
 `SETUP_PACKAGE` is the free-form package or repository state. `SETUP_RUNTIME`
 is the free-form runtime state; for a recipe that needs a compatibility layer,
 this is where that state goes.
+
+`SetupStatus` keeps the parsed fields and `checkedAtEpochMillis()`.
+`isStale(now)` reports whether that check is older than
+`STALE_AFTER_MILLIS` (15 minutes). The shared screens use it to show
+**Check now** in the status card when the status is missing or stale, so old
+state is not presented as current. The status is held by the flow for the
+activity's lifetime; a cold start still begins with "Not checked yet."
 
 ### Validation
 
@@ -348,7 +355,8 @@ order:
 protected List<SetupHostAction> hostActions() {
     return List.of(
             SetupHostAction.of("open-agent", "Open Example Agent",
-                    "Starts Example Agent in Termux", this::openAgent),
+                            "Starts Example Agent in Termux", this::openAgent)
+                    .enabledWhen(status -> status != null && status.installed()),
             SetupHostAction.of("open-terminal", "Open Termux", this::openTermux));
 }
 ```
@@ -358,6 +366,13 @@ cached between renders. A `null` return or a `null` list is treated as empty,
 `null` entries are skipped, and a duplicate id keeps the first action. The host
 owns any `startActivity()` call or other side effect and must not retain the
 activity beyond its lifetime. The hook adds no permission and no dependency.
+
+An action is enabled by default. `enabledWhen()` receives the parsed
+`SetupStatus`, or `null` before the first check, and decides whether the
+Overview button and the menu row are enabled. A disabled action keeps its label
+and content description, so a host can gate an open shortcut on a successful
+installed status without rebuilding the list. A host action that does not depend
+on the agent, such as opening Termux, should keep the default enabled predicate.
 
 The activity builds its views in Java, so the AAR carries no layouts and no
 product colours. The Overview header uses the host package's label and icon; the
@@ -375,8 +390,8 @@ the footer.
 
 | HOME page | what it shows | visibility |
 |---|---|---|
-| Overview | Header and tagline, a compact Termux readiness summary, the `setup_status` card, one primary action (`setup_install` when the agent is not installed, `setup_open` when it is installed and the recipe declares OPEN_AGENT, otherwise `setup_check`), any `hostActions()` shortcuts inside `setup_host_actions`, and a `setup_nav_setup` "Setup details" button. | always |
-| Setup | The full `setup_preflight` card with all three checks and the grant/open-settings controls, the `setup_status` card, the message card, and install/reinstall, check, uninstall, refresh and install-Termux actions. `setup_open` stays on Overview. | always |
+| Overview | Header and tagline, a compact Termux readiness summary, the `setup_status` card with the last check time and a `setup_check_now` action when the status is missing or stale, the install/reinstall and open actions (`setup_install` reads Install when the agent is not installed and Reinstall when it is; `setup_open` is the primary action when it is installed and the recipe declares OPEN_AGENT), any `hostActions()` shortcuts inside `setup_host_actions`, and a `setup_nav_setup` "Setup details" button. | always |
+| Setup | The full `setup_preflight` card with all three checks and the grant/open-settings controls, the `setup_status` card with `setup_check_now` when the status is missing or stale, the message card, and install/reinstall, check, uninstall, refresh and install-Termux actions. `setup_open` stays on Overview. | always |
 | Tools | A one-line explanation and the `setup_diagnostics` entry point: an App, Framework, Readiness, Status and Last command report with **Copy diagnostics** and **Share** actions, plus the check and last-command output in a bounded, read-only AAT `TerminalView`. The dialog sizes to its content up to 82% / 640dp. | only when the recipe declares `Capability.DIAGNOSTICS` |
 | Help | Short explanations grouped as **Before you start**, **Setup actions**, **If something fails** and **About this app**; every row opens the same dialog as the matching inline `ⓘ` button. | always |
 | About | The host app name and package, the app version as `versionName · build versionCode`, the framework version, the agent display name, the declared capabilities in words, the `GPL-3.0-or-later` license, a **View source on GitHub** link with the URL as secondary text, and a compact `setup_about_copy` "Copy support info" action beside the version. | always |

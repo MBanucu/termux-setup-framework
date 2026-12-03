@@ -16,7 +16,7 @@ layout, type, spacing and colours are the shipped framework, not a mockup.
 
 | Page | What belongs there |
 |---|---|
-| [Overview](#overview) | The host header and tagline, a compact readiness summary, the agent status, the primary action, host actions and a link to Setup. |
+| [Overview](#overview) | The host header and tagline, a compact readiness summary, the state-aware agent status with a Check now action, install/reinstall and open, host actions and a link to Setup. |
 | [Setup](#setup) | The full Termux readiness report, the agent status, and every install, check, uninstall, refresh and Termux-remediation action. |
 | [Tools](#tools) | Read-only diagnostics; shown only when the recipe declares `Capability.DIAGNOSTICS`. |
 | [Help](#help) | Every contextual-help topic, grouped by when the user needs it. |
@@ -34,11 +34,17 @@ Overview is the landing page after the preflight finishes. It contains:
 - an `ⓘ` control beside the tagline that explains what the app does;
 - a compact **Termux readiness** card with the ready/attention/missing state.
   Tapping the card opens Setup for the full check list and fixes;
-- an **Agent status** card from the last read-only check, or "Not checked yet";
-- one primary action: **Install** when the agent is not installed, **Open**
-  when it is installed and the recipe declares `Capability.OPEN_AGENT`,
-  otherwise **Check setup**;
-- the host's `hostActions()` shortcuts, in the declared order; and
+- an **Agent status** card from the last read-only check, or "Not checked yet".
+  An installed status shows the version and the relative check time. When the
+  status is missing or older than 15 minutes, the card adds a **Check now** text
+  button that runs the same check as Setup and returns through the run and
+  result stages;
+- **Install** as the primary action when the agent is not installed. Once a
+  check says it is installed, the install action reads **Reinstall** and
+  **Open** becomes primary when the recipe declares `Capability.OPEN_AGENT`;
+- the host's `hostActions()` shortcuts, in the declared order. A shortcut can
+  supply an enabled predicate; one gated on an installed status stays visible
+  but disabled until a check succeeds; and
 - a **Setup details** button to the full Setup page.
 
 Host actions are visible only on Overview and in the menu. The capture uses the
@@ -69,7 +75,8 @@ below is the deterministic missing-permission state from
 Below readiness are the **Agent status** card, an optional message card, and
 the actions the recipe allows: install/reinstall, check setup, uninstall (when
 the recipe declares options), refresh, and install Termux (only when the
-package is missing). **Open** stays on Overview.
+package is missing). The status card also shows **Check now** when its check is
+missing or older than 15 minutes. **Open** stays on Overview.
 
 ## Result
 
@@ -123,7 +130,7 @@ The four fixed groups are:
 | Group | Topics |
 |---|---|
 | **Before you start** | What this app does, how readiness is checked, Termux, RUN_COMMAND permission, allow-external-apps. |
-| **Setup actions** | What Install/Open/Check does, reinstall, check setup, uninstall, refresh, install Termux, grant Termux permission, open app settings. |
+| **Setup actions** | What Install/Open/Check does, reinstall, check setup and Check now, uninstall, refresh, install Termux, grant Termux permission, open app settings. |
 | **If something fails** | What the status means, what diagnostics contains. |
 | **About this app** | What to include in a bug report. |
 
@@ -213,7 +220,8 @@ A host adds app-specific shortcuts by overriding `hostActions()` and returning
 protected List<SetupHostAction> hostActions() {
     return List.of(
             SetupHostAction.of("open-agent", "Open Example Agent",
-                    "Starts Example Agent in Termux", this::openAgent),
+                            "Starts Example Agent in Termux", this::openAgent)
+                    .enabledWhen(status -> status != null && status.installed()),
             SetupHostAction.of("open-terminal", "Open Termux", this::openTermux));
 }
 ```
@@ -226,6 +234,13 @@ section. The host owns the side effect, such as `startActivity()`, and must not
 retain the activity beyond its lifetime. The hook adds no permission and no
 dependency. The second `SetupHostAction.of` overload above omits the
 description; the description is used as the accessibility content description.
+
+Actions are enabled by default. `enabledWhen()` receives the parsed
+`SetupStatus`, or `null` before the first check. A gated action stays visible
+with its label and content description, but its Overview button and menu row
+are disabled while the predicate is false. The sample gates **Open Example
+Agent** on a successful installed status; **Open Termux** does not depend on the
+agent and keeps the default enabled predicate.
 
 Host actions never appear on Setup, Tools, Help or About, and never inside the
 full-screen flow stages.

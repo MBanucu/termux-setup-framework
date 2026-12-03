@@ -65,4 +65,19 @@ public final class SetupStatusTest {
         assertNull(status.lastError());
         assertEquals(42L, status.checkedAtEpochMillis());
     }
+
+    @Test
+    public void statusIsFreshAtTheStaleBoundary() {
+        SetupStatus status = SetupStatus.installed("1", "ok", "ok", "raw", 1_000L);
+
+        assertFalse(status.isStale(1_000L + SetupStatus.STALE_AFTER_MILLIS));
+        assertTrue(status.isStale(1_001L + SetupStatus.STALE_AFTER_MILLIS));
+    }
+
+    @Test
+    public void earlierClockIsNotStale() {
+        SetupStatus status = SetupStatus.installed("1", "ok", "ok", "raw", 5_000L);
+
+        assertFalse(status.isStale(4_999L));
+    }
 }

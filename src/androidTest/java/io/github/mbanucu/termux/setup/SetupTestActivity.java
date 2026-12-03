@@ -39,6 +39,7 @@ public final class SetupTestActivity extends SetupActivity {
     static final String HOST_ACTIONS_DUPLICATE = "duplicate";
     static final String HOST_ACTIONS_NULL_ENTRIES = "null-entries";
     static final String HOST_ACTIONS_NULL_LIST = "null-list";
+    static final String HOST_ACTIONS_GATED = "gated";
 
     static final String HOST_ACTION_ID = "host-primary";
     static final String HOST_ACTION_LABEL = "Open host app";
@@ -53,6 +54,10 @@ public final class SetupTestActivity extends SetupActivity {
     static final String HOST_ACTION_SECOND_RUN = "second";
     static final String HOST_ACTION_NULL_ENTRY_ID = "host-null-entry";
     static final String HOST_ACTION_NULL_ENTRY_LABEL = "Open null-entry action";
+    static final String HOST_ACTION_GATED_ID = "host-gated";
+    static final String HOST_ACTION_GATED_LABEL = "Open gated host app";
+    static final String HOST_ACTION_GATED_DESCRIPTION =
+            "Opens the host app when the agent is installed";
 
     private final Map<String, Integer> hostActionRunCounts = new HashMap<>();
     private boolean hostActionOffMainThread;
@@ -153,6 +158,13 @@ public final class SetupTestActivity extends SetupActivity {
                     () -> recordHostAction(HOST_ACTION_NULL_ENTRY_ID)));
             actions.add(null);
             return actions;
+        }
+        if (HOST_ACTIONS_GATED.equals(mode)) {
+            return Collections.singletonList(
+                    SetupHostAction.of(HOST_ACTION_GATED_ID, HOST_ACTION_GATED_LABEL,
+                            HOST_ACTION_GATED_DESCRIPTION,
+                            () -> recordHostAction(HOST_ACTION_GATED_ID))
+                            .enabledWhen(status -> status != null && status.installed()));
         }
         return Collections.emptyList();
     }
