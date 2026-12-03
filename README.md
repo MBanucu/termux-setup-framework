@@ -570,13 +570,15 @@ adb or Termux installation is needed.
 ./gradlew nmcpZipAggregation
 ```
 
-`ci.yml` runs the same commands on every push and pull request: wrapper
-validation, `test assembleRelease`, a Maven Local publication check for the AAR,
-POM, sources and javadoc, and a signed release-bundle smoke test with a throwaway
-key. It does not run on a phone. The JVM tests cover the preflight combinations,
-invalid recipes, consent, capability gating, destructive uninstall gating, every
-dispatch path, status parsing, listener transitions and the version/support
-formatting (including empty and unknown values).
+`ci.yml` runs the same commands on pushes to `main`, tag pushes and pull
+requests: wrapper validation, `test assembleRelease`, a Maven Local publication
+check for the AAR, POM, sources and javadoc, and a signed release-bundle smoke
+test with a throwaway key. A feature-branch push is covered by its pull request,
+so one push starts one run instead of two. It does not run on a phone. The JVM
+tests cover the preflight combinations, invalid recipes, consent, capability
+gating, destructive uninstall gating, every dispatch path, status parsing,
+listener transitions and the version/support formatting (including empty and
+unknown values).
 
 ### Consumer matrix
 
