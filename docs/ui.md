@@ -79,10 +79,14 @@ keeps the 16dp card inset, while the read-only terminal keeps the run page's
 12dp side margins instead of the page's 20dp inset. The output is fed after the
 terminal has its final size, so the replay uses the same grid as the live run
 and a long line wraps at the same columns on a tablet or wide landscape window.
-The summary, status and action cards keep their standard padding. The output
-keeps the same 3000-row history limit and **Copy output** action as before. A
-drag that starts in the terminal scrolls its history without moving the result
-page.
+The read-only pane then shrinks to the rows its output uses, up to a 240dp
+maximum and never below the grid's four-row minimum; a result that used to
+leave two or three black rows below its last line now ends at that line. The
+output keeps the same 3000-row history limit. Its **Copy output** action is the
+small copy icon at the right of the OUTPUT title row, with the same clipboard
+text and confirmation as before. The summary, status and action cards keep
+their standard padding. A drag that starts in the terminal scrolls its history
+without moving the result page.
 
 ## Tools
 
@@ -173,12 +177,14 @@ On a HOME page, Back is a small navigation stack:
 The selected destination survives rotation through `onSaveInstanceState`.
 
 Consent, running, result and uninstall are **full-screen flow stages**. They
-replace the HOME shell instead of opening as pages inside it, so the top bar,
-hamburger menu and page title are absent. They are not part of the Back stack
-above HOME; use their own actions to leave them: consent **Cancel** returns
-HOME, result **Done** returns to Setup and refreshes the preflight, uninstall
-**Cancel** returns HOME, and **Stop listening** stops the run. Back on a
-full-screen stage uses Android's default and leaves the activity.
+replace the HOME shell instead of opening as pages inside it, so the top bar and
+page title are absent. The result page keeps the hamburger in its app header;
+consent, running and uninstall have no menu. These stages are not part of the
+Back stack above HOME. Consent **Cancel** returns HOME, **Stop listening** stops
+the run, and uninstall **Cancel** returns HOME. On a result, Back returns to
+Setup and refreshes the preflight, and a menu destination leaves the result for
+the chosen page. Back on the other full-screen stages uses Android's default and
+leaves the activity.
 
 ## Host actions
 

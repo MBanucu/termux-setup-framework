@@ -225,6 +225,10 @@ public abstract class SetupActivity extends Activity {
             return;
         }
         SetupFlow.Snapshot snapshot = flow == null ? null : flow.snapshot();
+        if (snapshot != null && snapshot.stage() == SetupFlow.Stage.RESULT) {
+            dismissResultToSetup();
+            return;
+        }
         if (snapshot != null && snapshot.stage() == SetupFlow.Stage.HOME
                 && destination != Destination.OVERVIEW) {
             selectDestination(Destination.OVERVIEW);
@@ -356,13 +360,13 @@ public abstract class SetupActivity extends Activity {
         renderDestination(snapshot);
     }
 
-    private LinearLayout buildTopBar() {
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(8), dp(4), dp(16), dp(4));
-        bar.setBackgroundColor(theme.surface());
-
+    /**
+     * The hamburger used by the home top bar and the result page.
+     *
+     * <p>Every navigation surface must use the same id and content description,
+     * so a screen reader and the instrumentation suite see one menu button.
+     */
+    private Button menuButton() {
         Button menu = new Button(this);
         menu.setId(R.id.setup_menu);
         menu.setText(R.string.setup_menu_symbol);
@@ -378,7 +382,17 @@ public abstract class SetupActivity extends Activity {
         menu.setMinimumHeight(dp(48));
         menu.setBackgroundColor(Color.TRANSPARENT);
         menu.setOnClickListener(v -> showMenu());
-        bar.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        return menu;
+    }
+
+    private LinearLayout buildTopBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(8), dp(4), dp(16), dp(4));
+        bar.setBackgroundColor(theme.surface());
+
+        bar.addView(menuButton(), new LinearLayout.LayoutParams(dp(48), dp(48)));
 
         LinearLayout names = new LinearLayout(this);
         names.setOrientation(LinearLayout.VERTICAL);
@@ -701,8 +715,18 @@ public abstract class SetupActivity extends Activity {
             target = Destination.OVERVIEW;
         }
         destination = target;
-        if (flow != null && flow.snapshot().stage() == SetupFlow.Stage.HOME
-                && homeContent != null) {
+        if (flow == null) {
+            return;
+        }
+        if (flow.snapshot().stage() == SetupFlow.Stage.RESULT) {
+            // The menu works on the result page too: leave the result first,
+            // then let the emitted HOME state build the chosen destination.
+            if (flow.dismissResult()) {
+                flow.refreshPreflight();
+            }
+            return;
+        }
+        if (flow.snapshot().stage() == SetupFlow.Stage.HOME && homeContent != null) {
             renderDestination(flow.snapshot());
         }
     }
@@ -789,7 +813,10 @@ public abstract class SetupActivity extends Activity {
     }
 
     private void addMenuRow(LinearLayout parent, Destination target, int id) {
-        boolean current = destination == target;
+        // A result screen has no HOME page selected; do not label the
+        // destination it was launched from as current there.
+        boolean current = destination == target
+                && (flow == null || flow.snapshot().stage() == SetupFlow.Stage.HOME);
         String label = destinationLabel(target);
         TextView row = text(current
                 ? getString(R.string.setup_menu_current_label, label) : label,
@@ -1059,7 +1086,7 @@ public abstract class SetupActivity extends Activity {
     private void buildResult(SetupFlow.Snapshot snapshot) {
         Page page = createResultPage();
         LinearLayout content = addPaddedSection(page.column);
-        addAppHeader(content, false);
+        addAppHeader(content, false, true);
         Command last = snapshot.lastCommand();
         String title = last == null ? getString(R.string.setup_result) : last.label();
         TextView heading = text(title, 22, theme.text(), true);
@@ -1077,7 +1104,6 @@ public abstract class SetupActivity extends Activity {
             content.addView(status);
         }
 
-        LinearLayout footer = null;
         if (result != null) {
             LinearLayout summary = card();
             addSectionTitle(summary, getString(R.string.setup_result));
@@ -1102,7 +1128,7 @@ public abstract class SetupActivity extends Activity {
             String copyOutput = ResultText.forCopy(result, output);
             final String copyText = isBlank(copyOutput)
                     ? getString(R.string.setup_no_output) : copyOutput;
-            LinearLayout outputCard = resultOutputCard();
+            LinearLayout outputCard = resultOutputCard(copyText);
             TerminalView view = new TerminalView(this);
             view.setId(R.id.setup_terminal);
             view.setReadOnly(true);
@@ -1115,24 +1141,13 @@ public abstract class SetupActivity extends Activity {
             outputCard.addView(view, outputParams);
             page.column.addView(outputCard);
             terminal = view;
-
-            footer = addPaddedSection(page.column);
-            Button copy = actionButton(0, getString(R.string.setup_copy_output), false,
-                    () -> copyToClipboard(copyText));
-            addAction(footer, copy);
         }
 
-        if (footer == null) {
-            footer = addPaddedSection(page.column);
-        }
+        LinearLayout footer = addPaddedSection(page.column);
         if (snapshot.message() != null && !snapshot.message().trim().isEmpty()
                 && (result == null || result.error() == null)) {
             footer.addView(messageCard(snapshot.message()));
         }
-
-        Button done = actionButton(R.id.setup_primary, getString(R.string.setup_done),
-                true, this::dismissResultToSetup);
-        addAction(footer, done);
 
         if (last != null && (last.purpose() == Command.Purpose.INSTALL
                 || last.purpose() == Command.Purpose.CHECK)) {
@@ -1291,9 +1306,26 @@ public abstract class SetupActivity extends Activity {
     }
 
     private void addAppHeader(LinearLayout column, boolean markTitle) {
+        addAppHeader(column, markTitle, false);
+    }
+
+    /**
+     * The app/agent header; the result page also shows the navigation menu.
+     *
+     * <p>The result page has no home top bar, so the hamburger joins the header
+     * row instead of adding a second, mostly empty bar above it.
+     */
+    private void addAppHeader(LinearLayout column, boolean markTitle, boolean withMenu) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
+
+        if (withMenu) {
+            LinearLayout.LayoutParams menuParams =
+                    new LinearLayout.LayoutParams(dp(48), dp(48));
+            menuParams.rightMargin = dp(8);
+            row.addView(menuButton(), menuParams);
+        }
 
         ImageView icon = new ImageView(this);
         try {
@@ -1754,18 +1786,45 @@ public abstract class SetupActivity extends Activity {
      * side margins, so both terminals get the same grid width. The title keeps
      * the readable 16dp card padding.
      */
-    private LinearLayout resultOutputCard() {
+    private LinearLayout resultOutputCard(final String copyText) {
         LinearLayout card = card();
         card.setPadding(0, dp(14), 0, dp(16));
 
         LinearLayout title = new LinearLayout(this);
-        title.setOrientation(LinearLayout.VERTICAL);
-        title.setPadding(dp(16), 0, dp(16), 0);
-        addSectionTitle(title, getString(R.string.setup_output));
+        title.setOrientation(LinearLayout.HORIZONTAL);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.setPadding(dp(16), 0, dp(8), 0);
+        TextView label = text(getString(R.string.setup_output), 14, theme.muted(), true);
+        label.setAllCaps(true);
+        title.addView(label, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        title.addView(copyButton(copyText), new LinearLayout.LayoutParams(dp(48), dp(48)));
         card.addView(title, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
         return card;
+    }
+
+    /**
+     * The small copy action in the OUTPUT title row.
+     *
+     * <p>It keeps the 48dp touch target of the old full-width button while
+     * taking only the icon's width; the toast remains the confirmation, so the
+     * result page does not need a status line of its own.
+     */
+    private ImageButton copyButton(final String text) {
+        ImageButton button = new ImageButton(this);
+        button.setId(R.id.setup_copy);
+        button.setImageResource(R.drawable.ic_copy);
+        button.setColorFilter(theme.muted());
+        button.setContentDescription(getString(R.string.setup_copy_output));
+        button.setBackgroundColor(Color.TRANSPARENT);
+        button.setScaleType(ImageView.ScaleType.CENTER);
+        button.setPadding(dp(12), dp(12), dp(12), dp(12));
+        button.setMinimumWidth(dp(48));
+        button.setMinimumHeight(dp(48));
+        button.setOnClickListener(v -> copyToClipboard(text));
+        return button;
     }
 
     /**
@@ -1790,8 +1849,37 @@ public abstract class SetupActivity extends Activity {
                 // card's row count and moves its blank top rows into history.
                 // Drop them before the replay so the text starts at the real
                 // first row.
+                replayResult(view, text);
+            }
+        });
+    }
+
+    /**
+     * Replays a result, then trims the pane to the rows it actually uses.
+     *
+     * <p>The replay runs at the 240dp maximum so the text wraps at the live
+     * grid width. If the content fits in fewer rows, the shorter grid moves
+     * the rows that no longer fit into history; clearing and replaying once
+     * more starts the output at the real first row of the shorter pane. The
+     * second replay cannot shrink it further, so this runs at most twice.
+     */
+    private void replayResult(final TerminalView view, final String text) {
+        final String fittedText = TerminalText.trimTrailingLineBreaks(text);
+        view.clear();
+        view.feed(fittedText);
+        if (!view.fitContentHeight(dp(240))) {
+            return;
+        }
+        view.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View ignored, int left, int top, int right, int bottom,
+                    int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                if (right - left <= 0 || bottom - top <= 0) {
+                    return;
+                }
+                view.removeOnLayoutChangeListener(this);
                 view.clear();
-                view.feed(text);
+                view.feed(fittedText);
             }
         });
     }
