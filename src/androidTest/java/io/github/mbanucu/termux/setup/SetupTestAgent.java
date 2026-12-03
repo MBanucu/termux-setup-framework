@@ -30,6 +30,7 @@ final class SetupTestAgent implements SetupAgent {
     static final String PROGRESS = "progress";
     static final String GRID = "grid";
     static final String HISTORY = "history";
+    static final String SLOW = "slow";
 
     static final String INSTALL_OUTPUT = "synthetic install complete";
     static final String OPEN_OUTPUT = "synthetic open";
@@ -75,6 +76,11 @@ final class SetupTestAgent implements SetupAgent {
                     + "SETUP_PACKAGE=installed\\n"
                     + "SETUP_RUNTIME=ready\\n'";
     private static final String OPEN_COMMAND = "printf '" + OPEN_OUTPUT + "\\n'";
+    private static final String SLOW_CHECK_COMMAND =
+            "printf 'SETUP_INSTALLED=true\\n"
+                    + "SETUP_VERSION=1.2.3\\n"
+                    + "SETUP_PACKAGE=installed\\n"
+                    + "SETUP_RUNTIME=ready\\n'; sleep 45";
     private static final String UNINSTALL_COMMAND =
             "printf '" + UNINSTALL_OUTPUT + "\\n'";
     private static final String PURGE_COMMAND = "printf '" + PURGE_OUTPUT + "\\n'";
@@ -101,6 +107,9 @@ final class SetupTestAgent implements SetupAgent {
         if (HISTORY.equals(recipe)) {
             return new SetupTestAgent(HISTORY);
         }
+        if (SLOW.equals(recipe)) {
+            return new SetupTestAgent(SLOW);
+        }
         return new SetupTestAgent(MINIMAL);
     }
 
@@ -124,6 +133,10 @@ final class SetupTestAgent implements SetupAgent {
         return HISTORY.equals(recipe);
     }
 
+    private boolean slow() {
+        return SLOW.equals(recipe);
+    }
+
     @Override
     public String id() {
         if (full()) {
@@ -137,6 +150,9 @@ final class SetupTestAgent implements SetupAgent {
         }
         if (history()) {
             return "synthetic-history";
+        }
+        if (slow()) {
+            return "synthetic-slow";
         }
         return lfOnly() ? "synthetic-lf-only" : "synthetic-minimal";
     }
@@ -154,6 +170,9 @@ final class SetupTestAgent implements SetupAgent {
         }
         if (history()) {
             return "Synthetic History";
+        }
+        if (slow()) {
+            return "Synthetic Slow";
         }
         return lfOnly() ? "Synthetic LF Only" : "Synthetic Minimal";
     }
@@ -174,6 +193,9 @@ final class SetupTestAgent implements SetupAgent {
 
     @Override
     public String checkCommand() {
+        if (slow()) {
+            return SLOW_CHECK_COMMAND;
+        }
         if (progress()) {
             return PROGRESS_CHECK_COMMAND;
         }

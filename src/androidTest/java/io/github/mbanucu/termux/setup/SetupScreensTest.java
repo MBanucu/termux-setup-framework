@@ -783,6 +783,93 @@ public final class SetupScreensTest {
     }
 
     @Test
+    public void backFromConsentReturnsToTheOpeningPageWithoutSending() {
+        launch(SetupTestAgent.FULL);
+        waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_install)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
+
+        pressBack();
+
+        waitForPresent(R.id.setup_nav_setup, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_overview)));
+        onView(withId(R.id.setup_consent_command)).check(doesNotExist());
+        assertSentCommands(0);
+
+        navigateTo(R.id.setup_menu_setup);
+        waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_install)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
+
+        pressBack();
+
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_setup)));
+        onView(withId(R.id.setup_consent_command)).check(doesNotExist());
+        assertSentCommands(0);
+    }
+
+    @Test
+    public void backFromUninstallReturnsToSetupWithoutSending() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPresent(R.id.setup_uninstall, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_uninstall)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_uninstall_options, READY_TIMEOUT_MS);
+
+        pressBack();
+
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_setup)));
+        onView(withId(R.id.setup_uninstall_options)).check(doesNotExist());
+        assertSentCommands(0);
+    }
+
+    @Test
+    public void backWhileRunningStaysThenStopsListening() {
+        launch(SetupTestAgent.SLOW);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_check)).perform(scrollTo(), click());
+        waitForTerminal("SETUP_RUNTIME=ready", COMMAND_TIMEOUT_MS);
+
+        pressBack();
+        onView(withText(R.string.setup_stop_listening_title)).inRoot(isDialog())
+                .check(matches(isDisplayed()));
+        onView(withText(R.string.setup_stop_listening_stay)).inRoot(isDialog())
+                .perform(click());
+
+        onView(withId(R.id.setup_secondary)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_terminal)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_copy)).check(doesNotExist());
+        assertClosedHandles(0);
+
+        onView(withId(R.id.setup_secondary)).perform(click());
+        onView(withText(R.string.setup_stop_listening_title)).inRoot(isDialog())
+                .check(matches(isDisplayed()));
+        onView(withText(R.string.setup_stop_listening_stay)).inRoot(isDialog())
+                .perform(click());
+        onView(withId(R.id.setup_terminal)).check(matches(isDisplayed()));
+        assertClosedHandles(0);
+
+        pressBack();
+        onView(withText(R.string.setup_stop_listening)).inRoot(isDialog())
+                .perform(click());
+
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+        onView(withText(containsString("may still be running"))).perform(scrollTo())
+                .check(matches(isDisplayed()));
+        onView(withId(R.id.setup_terminal)).check(doesNotExist());
+        assertSentCommands(1);
+        assertClosedHandles(1);
+    }
+
+    @Test
     public void backFromOverviewFinishesActivity() {
         launch(SetupTestAgent.MINIMAL);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
@@ -1338,6 +1425,18 @@ public final class SetupScreensTest {
         ViewGroup.LayoutParams params = view.getLayoutParams();
         state.append(" paramsHeight=").append(params == null ? "null" : params.height);
         return state.toString();
+    }
+
+    private void assertSentCommands(int expected) {
+        int[] count = new int[1];
+        scenario.onActivity(activity -> count[0] = activity.sentCommandCount());
+        assertEquals(expected, count[0]);
+    }
+
+    private void assertClosedHandles(int expected) {
+        int[] count = new int[1];
+        scenario.onActivity(activity -> count[0] = activity.closedHandleCount());
+        assertEquals(expected, count[0]);
     }
 
     private static void waitForPresent(int id, long timeoutMillis) {

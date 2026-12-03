@@ -163,6 +163,9 @@
     <string name="setup_running">Running in Termux…</string>
     <string name="setup_running_interactive">Typing goes to the running command.</string>
     <string name="setup_stop_listening">Stop listening</string>
+    <string name="setup_stop_listening_title">Stop listening?</string>
+    <string name="setup_stop_listening_body">The command may still be running in Termux. Stop listening and return to the previous page?</string>
+    <string name="setup_stop_listening_stay">Stay</string>
     <string name="setup_result">Result</string>
     <string name="setup_output">Output</string>
     <string name="setup_check_again">Check again</string>

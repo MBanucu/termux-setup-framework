@@ -388,6 +388,13 @@ closes an open menu first, then returns a non-Overview page to Overview
 in the Overview body and the menu; Setup, Tools, Help and About do not show
 them.
 
+On the full-screen consent and uninstall stages, Back behaves like Cancel: it
+returns to the HOME page that opened the stage and sends no command. Back while
+a command is running offers to stop listening and return HOME or to stay; Stop
+listening asks the same question. Stopping closes the command reference and
+keeps the "may still be running in Termux" message. On a result, Back returns to
+Setup with a refreshed preflight.
+
 ### Contextual help
 
 `SetupHelp` is the single topic registry behind both the inline `ⓘ` controls and
@@ -456,7 +463,7 @@ The flow stages stay full-screen without the navigation bar:
 | flow screen | what it shows |
 |---|---|
 | consent | The title, size, sources and the exact install command; Start is disabled until the preflight can run a command. |
-| run | A `TerminalView` with live output when the host holds INTERNET; otherwise the finished command's output arrives in the result bundle. Install, check and uninstall are read-only. An OPEN command accepts input and answers terminal queries when live output is active. |
+| run | A `TerminalView` with live output when the host holds INTERNET; otherwise the finished command's output arrives in the result bundle. Install, check and uninstall are read-only. An OPEN command accepts input and answers terminal queries when live output is active. Back and **Stop listening** ask whether to stop watching and return HOME or stay; stopping closes the command reference and says the command may still be running in Termux. |
 | result/check | A success or failure summary, the exit code, and the captured output. The output pane replays the streamed PTY buffer when live output was available, so carriage-return progress redraws in place, and falls back to the finalized result bundle otherwise. It keeps the run terminal's 12dp side margins in a full-bleed output card, so the replay uses the same grid width and wraps long lines where the live screen did. The read-only pane is sized to its content up to a 240dp maximum, so a short result leaves no empty terminal rows. The OUTPUT title row carries a copy icon whose content description is "Copy output"; it uses the logical bundle text rather than the raw stream. A check also renders the parsed status card. The app header shows the hamburger; Back returns to Setup so the refreshed readiness and status are visible, and a menu destination leaves the result for that page. |
 | uninstall choices | Every non-destructive option and, when `PURGE` is declared, every destructive one with its warning and exact command. |
 

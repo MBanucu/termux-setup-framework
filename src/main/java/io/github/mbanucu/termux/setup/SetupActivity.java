@@ -90,6 +90,7 @@ public abstract class SetupActivity extends Activity {
     private TerminalView terminal;
     private Destination destination = Destination.OVERVIEW;
     private Dialog menuDialog;
+    private AlertDialog stopListeningDialog;
     private FrameLayout homeContent;
     private TextView pageTitle;
     // Re-read and normalized on every HOME render; never reused across renders.
@@ -202,6 +203,10 @@ public abstract class SetupActivity extends Activity {
             menuDialog.dismiss();
             menuDialog = null;
         }
+        if (stopListeningDialog != null) {
+            stopListeningDialog.dismiss();
+            stopListeningDialog = null;
+        }
         if (flow != null) {
             flow.removeListener(listener);
             if (!isChangingConfigurations()) {
@@ -224,15 +229,34 @@ public abstract class SetupActivity extends Activity {
             menuDialog.dismiss();
             return;
         }
-        SetupFlow.Snapshot snapshot = flow == null ? null : flow.snapshot();
-        if (snapshot != null && snapshot.stage() == SetupFlow.Stage.RESULT) {
-            dismissResultToSetup();
+        if (stopListeningDialog != null && stopListeningDialog.isShowing()) {
+            stopListeningDialog.dismiss();
             return;
         }
-        if (snapshot != null && snapshot.stage() == SetupFlow.Stage.HOME
-                && destination != Destination.OVERVIEW) {
-            selectDestination(Destination.OVERVIEW);
-            return;
+        SetupFlow.Snapshot snapshot = flow == null ? null : flow.snapshot();
+        if (snapshot != null) {
+            switch (snapshot.stage()) {
+                case RESULT:
+                    dismissResultToSetup();
+                    return;
+                case CONSENT:
+                    flow.cancelConsent();
+                    return;
+                case UNINSTALL_CHOICE:
+                    flow.cancelUninstall();
+                    return;
+                case RUNNING:
+                    confirmStopListening();
+                    return;
+                case HOME:
+                    if (destination != Destination.OVERVIEW) {
+                        selectDestination(Destination.OVERVIEW);
+                        return;
+                    }
+                    break;
+                default:
+                    break;
+            }
         }
         super.onBackPressed();
     }
@@ -297,6 +321,11 @@ public abstract class SetupActivity extends Activity {
     private void render(SetupFlow.Snapshot snapshot) {
         if (snapshot == null) {
             return;
+        }
+        if (stopListeningDialog != null
+                && snapshot.stage() != SetupFlow.Stage.RUNNING) {
+            stopListeningDialog.dismiss();
+            stopListeningDialog = null;
         }
         if (snapshot.stage() == SetupFlow.Stage.RUNNING
                 && previousStage != SetupFlow.Stage.RUNNING) {
@@ -1077,7 +1106,8 @@ public abstract class SetupActivity extends Activity {
         actions.setOrientation(LinearLayout.VERTICAL);
         actions.setPadding(dp(20), dp(8), dp(20), dp(20));
         Button stop = actionButton(R.id.setup_secondary,
-                getString(R.string.setup_stop_listening), false, flow::abandonRun);
+                getString(R.string.setup_stop_listening), false,
+                this::confirmStopListening);
         addAction(actions, stop);
         root.addView(actions);
         setContentView(root);
@@ -1257,6 +1287,24 @@ public abstract class SetupActivity extends Activity {
         addAppHeader(page.column, false);
         addBody(page.column, message);
         setContentView(page.root);
+    }
+
+    private void confirmStopListening() {
+        if (flow == null || flow.snapshot().stage() != SetupFlow.Stage.RUNNING) {
+            return;
+        }
+        if (stopListeningDialog != null && stopListeningDialog.isShowing()) {
+            return;
+        }
+        stopListeningDialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.setup_stop_listening_title)
+                .setMessage(R.string.setup_stop_listening_body)
+                .setPositiveButton(R.string.setup_stop_listening,
+                        (dialog, which) -> flow.abandonRun())
+                .setNegativeButton(R.string.setup_stop_listening_stay, null)
+                .create();
+        stopListeningDialog.setOnDismissListener(dialog -> stopListeningDialog = null);
+        stopListeningDialog.show();
     }
 
     private void dismissResultToSetup() {

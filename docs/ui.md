@@ -186,11 +186,15 @@ Consent, running, result and uninstall are **full-screen flow stages**. They
 replace the HOME shell instead of opening as pages inside it, so the top bar and
 page title are absent. The result page keeps the hamburger in its app header;
 consent, running and uninstall have no menu. These stages are not part of the
-Back stack above HOME. Consent **Cancel** returns HOME, **Stop listening** stops
-the run, and uninstall **Cancel** returns HOME. On a result, Back returns to
-Setup and refreshes the preflight, and a menu destination leaves the result for
-the chosen page. Back on the other full-screen stages uses Android's default and
-leaves the activity.
+Back stack above HOME.
+
+Consent **Cancel** and **Back** return to the HOME page that opened the stage
+and send no command; uninstall **Cancel** and **Back** do the same. **Stop
+listening** asks whether to stop watching the command or stay, and Back while a
+command is running shows the same choice. Stopping closes the command reference
+and returns HOME with the "may still be running in Termux" message; it never
+claims the command was killed. On a result, Back returns to Setup and refreshes
+the preflight, and a menu destination leaves the result for the chosen page.
 
 ## Host actions
 
