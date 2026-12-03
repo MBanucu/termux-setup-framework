@@ -17,15 +17,17 @@ the host supply those.
 
 The shared page structure is documented in [docs/ui.md](docs/ui.md). The
 captures are real framebuffer dumps from the synthetic `SetupTestActivity` on
-the API 35 x86_64 emulator, not mockups.
+the API 35 x86_64 emulator, not mockups. The page content is capped at 600dp and
+centred on a tablet or in landscape; a phone in portrait keeps the full window
+width and its existing 20dp page inset.
 
 | Overview | Setup | Menu |
 |---|---|---|
 | [![Overview page with readiness, agent status and a host action](docs/images/ui/overview.png)](docs/ui.md#overview) | [![Setup page with ready Termux and the full readiness report](docs/images/ui/setup-ready.png)](docs/ui.md#setup) | [![Open menu drawer with the current Setup page marked and the version footer](docs/images/ui/menu.png)](docs/ui.md#menu-and-version-footer) |
 | **Tools** | **Help** | **About** |
 | [![Tools page with the diagnostics entry point](docs/images/ui/tools.png)](docs/ui.md#tools) | [![Help page with grouped cards and disclosure chevrons](docs/images/ui/help.png)](docs/ui.md#help) | [![About page with app, framework, recipe and license details](docs/images/ui/about.png)](docs/ui.md#about) |
-| **Setup, missing permission** | | |
-| [![Setup page with the missing RUN_COMMAND permission remediation](docs/images/ui/setup-missing-permission.png)](docs/ui.md#setup) | | |
+| **Setup, missing permission** | **Landscape (3200x1440)** | **Tablet (2560x1600)** |
+| [![Setup page with the missing RUN_COMMAND permission remediation](docs/images/ui/setup-missing-permission.png)](docs/ui.md#setup) | [![Overview in landscape with the content column centred](docs/images/ui/landscape.png)](docs/ui.md#window-size-and-content-width) | [![Setup page on a tablet with the content column centred](docs/images/ui/tablet.png)](docs/ui.md#window-size-and-content-width) |
 
 ## Coordinates
 
@@ -495,10 +497,10 @@ The flow stages stay full-screen without the navigation bar:
 
 | flow screen | what it shows |
 |---|---|
-| consent | The title, size, linked sources and the exact install command in a shared preview card. The command keeps its exact string in a bounded, selectable monospace block that scrolls internally; its title row has a copy icon and an accessible copy confirmation, and the SHA-256 is repeated on its own selectable line. Start and Cancel sit in a fixed bar outside the page scroll, so both stay visible at 1.0x and 1.3x font scale. |
+| consent | The title, size, linked sources and the exact install command in a shared preview card. The command keeps its exact string in a bounded, selectable monospace block that scrolls internally; its title row has a copy icon and an accessible copy confirmation, and the SHA-256 is repeated on its own selectable line. Start and Cancel sit in a fixed bar outside the page scroll, so both stay visible at 1.0x and 1.3x font scale; on a wide window that bar is capped and centred with the content column. |
 | run | A `TerminalView` with live output when the host holds INTERNET; otherwise the finished command's output arrives in the result bundle. Install, check and uninstall are read-only. An OPEN command accepts input and answers terminal queries when live output is active. Back and **Stop listening** ask whether to stop watching and return HOME or stay; stopping closes the command reference and says the command may still be running in Termux. |
-| result/check | A check whose output parses into a status shows one **Result** card with the installed state, version, package, runtime and error instead of a separate status and verdict card. Its raw capture starts collapsed behind **Show raw output**; the revealed **Raw output** card replays the streamed PTY buffer when live output was available, so carriage-return progress redraws in place, and falls back to the finalized result bundle otherwise. A capture containing only the status keys omits the raw card. Install, uninstall and open results keep the verdict and the full **Output** card. Both panes keep the run terminal's 12dp side margins in a full-bleed card, so the replay uses the same grid width and wraps long lines where the live screen did. The read-only pane is sized to its content up to a 240dp maximum, so a short result leaves no empty terminal rows. The title row names the pane and carries a copy icon whose content description is "Copy output"; it uses the logical bundle text rather than the raw stream. The app header shows the hamburger; Back returns to the page that started the command (Overview or Setup for a check; Setup for install, uninstall and open), so the refreshed status is visible, and a menu destination leaves the result for that page. |
-| uninstall choices | Every non-destructive option and, when `PURGE` is declared, every destructive one with its warning, plus the same bounded and copyable exact-command card for the selected option. Confirm and Cancel stay in the fixed action bar outside the scroll. |
+| result/check | A check whose output parses into a status shows one **Result** card with the installed state, version, package, runtime and error instead of a separate status and verdict card. Its raw capture starts collapsed behind **Show raw output**; the revealed **Raw output** card replays the streamed PTY buffer when live output was available, so carriage-return progress redraws in place, and falls back to the finalized result bundle otherwise. A capture containing only the status keys omits the raw card. Install, uninstall and open results keep the verdict and the full **Output** card. Both panes keep the run terminal's 12dp side margins in a full-bleed card inside the capped content column, so the replay uses the same grid width and wraps long lines where the live screen did. The read-only pane is sized to its content up to a 240dp maximum, so a short result leaves no empty terminal rows. The title row names the pane and carries a copy icon whose content description is "Copy output"; it uses the logical bundle text rather than the raw stream. The app header shows the hamburger; Back returns to the page that started the command (Overview or Setup for a check; Setup for install, uninstall and open), so the refreshed status is visible, and a menu destination leaves the result for that page. |
+| uninstall choices | Every non-destructive option and, when `PURGE` is declared, every destructive one with its warning, plus the same bounded and copyable exact-command card for the selected option. Confirm and Cancel stay in the fixed action bar outside the scroll, capped and centred with the column on a wide window. |
 
 The views have stable `setup_*` ids in `res/values/ids.xml` so a host or an
 instrumentation test can address them without depending on a layout. The
@@ -536,10 +538,11 @@ them. Without `script` it runs `bash -lc` directly; without `stdbuf` the tee is
 still usable, only less prompt. In both cases the result bundle carries the
 complete output. The result page replays the streamed buffer when there was one
 and falls back to that bundle otherwise, so a host without live output still
-shows the finished command. The replay renders at the run terminal's width: the
-output card is full-bleed and its terminal keeps the same 12dp side margins,
-and the text is fed after layout, so a tablet or wide landscape window does not
-re-wrap the live grid. The framework still requires Termux and the
+shows the finished command. The replay renders at the run terminal's width:
+both stages keep the terminal in the same 600dp content column, the output card
+is full-bleed within that column and its terminal keeps the same 12dp side
+margins, and the text is fed after layout, so a tablet or wide landscape window
+does not re-wrap the live grid. The framework still requires Termux and the
 `com.termux.permission.RUN_COMMAND` grant; the manifest carries the package
 query needed to see Termux on Android 11+, and the dependency
 contributes the permission declaration. Neither the library nor its manifest
@@ -582,6 +585,7 @@ Neither is published or names a real product.
 │       ├── SetupFlow.java
 │       ├── Supervisor.java
 │       ├── SetupActivity.java
+│       ├── ContentColumn.java
 │       ├── SetupHostAction.java
 │       ├── SetupHelp.java
 │       ├── SetupTheme.java

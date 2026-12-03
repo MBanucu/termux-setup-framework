@@ -7,17 +7,25 @@ package io.github.mbanucu.termux.setup;
 /**
  * The measurements the setup screens share.
  *
+ * <p>Every page keeps its content in a {@link ContentColumn}: the column takes
+ * the available width on a phone and stops at {@link #CONTENT_MAX_WIDTH_DP} on
+ * a tablet or in landscape. The page then centres the capped column, so the
+ * cards keep a readable measure instead of stretching across the window.
+ *
  * <p>The run and result terminals must have the same view width: the result
  * page replays the raw PTY bytes, and a narrower grid wraps them at different
- * cells than the live screen did. The result output section therefore uses the
- * run page's side inset instead of the page and card padding the other result
- * cards keep. The command preview keeps one fixed height on consent and
- * uninstall so neither page grows with the command.
+ * cells than the live screen did. Both stages keep the terminal in the content
+ * column and use the same side inset, while the result output card may still
+ * be full-bleed within that column instead of taking the page inset. The
+ * command preview keeps one fixed height on consent and uninstall so neither
+ * page grows with the command.
  */
 final class SetupLayout {
 
     /** The standard page inset for HOME and the non-terminal flow content. */
     static final int PAGE_SIDE_INSET_DP = 20;
+    /** The widest the page content column grows on a tablet or in landscape. */
+    static final int CONTENT_MAX_WIDTH_DP = 600;
     /** The run page's terminal inset, which the result terminal also uses. */
     static final int RUN_TERMINAL_SIDE_INSET_DP = 12;
     /** The result output section keeps the run terminal's grid width. */
@@ -89,6 +97,33 @@ final class SetupLayout {
      */
     static int px(int valueDp, float density) {
         return Math.round(valueDp * density);
+    }
+
+    /**
+     * The width the page content column gets inside the available window.
+     *
+     * @param availableWidthPx the window width available to the column
+     * @param density the display density
+     * @return the column width in pixels, capped at the readable measure
+     */
+    static int contentColumnWidthPx(int availableWidthPx, float density) {
+        return Math.max(0, Math.min(availableWidthPx,
+                px(CONTENT_MAX_WIDTH_DP, density)));
+    }
+
+    /**
+     * The left offset that centres the capped content column.
+     *
+     * <p>It is zero while the column still fills the window, which keeps a
+     * phone portrait page at its existing position.
+     *
+     * @param availableWidthPx the window width available to the column
+     * @param density the display density
+     * @return the left offset in pixels
+     */
+    static int contentColumnLeftPx(int availableWidthPx, float density) {
+        return Math.max(0,
+                (availableWidthPx - contentColumnWidthPx(availableWidthPx, density)) / 2);
     }
 
     /**
