@@ -35,7 +35,7 @@ width and its existing 20dp page inset.
 |---|---|
 | group | `io.github.mbanucu` |
 | artifact | `termux-setup-framework` |
-| version | `0.3.3` |
+| version | `0.3.4` |
 | packaging | Android AAR, Java 17 |
 | minSdk / targetSdk | 24 / 35 |
 | license | GPL-3.0-or-later |
@@ -44,7 +44,7 @@ The apps depend on a **published** version:
 
 ```kotlin
 dependencies {
-    implementation("io.github.mbanucu:termux-setup-framework:0.3.3")
+    implementation("io.github.mbanucu:termux-setup-framework:0.3.4")
 }
 ```
 
@@ -495,7 +495,7 @@ nothing about the device, user, accounts or command output:
 
 ```text
 App: Setup test 1.2.3 (42)
-Framework: 0.3.3
+Framework: 0.3.4
 Recipe: synthetic-minimal
 Android API: 35
 ```
@@ -718,12 +718,24 @@ result output full-bleed at the run page's terminal width, fed it after layout,
 and adopted `android-accessible-terminal` 0.3.3 so an embedded result terminal
 keeps its drags.
 
-`0.3.3` is the current release. It fits the read-only result pane to its
-content up to 240dp, puts Copy in the OUTPUT title as an icon, removes Done and
-keeps the hamburger on the result page; Back returns to Setup and a menu
-destination leaves the result. It adopts `android-accessible-terminal` 0.3.4,
-whose read-only pane uses its whole height and can be fitted to its content
+`0.3.3` fits the read-only result pane to its content up to 240dp, puts Copy in
+the OUTPUT title as an icon, removes Done and keeps the hamburger on the result
+page; Back returns to Setup and a menu destination leaves the result. It adopts
+`android-accessible-terminal` 0.3.4, whose read-only pane uses its whole height
+and can be fitted to its content
 ([#45](https://github.com/MBanucu/termux-setup-framework/issues/45)).
+
+`0.3.4` is the current release. It completes the visual and usability pass over
+the shared setup screens: a day/night palette with AA contrast, a bounded and
+copyable exact command, safe Back on every stage, check results that return to
+the page that started them, an actionable Overview, preserved scroll positions,
+disclosure Help rows, a quieter About page, hidden internal check output,
+grouped contextual help, a 600dp content column on wide windows, an anchored
+drawer menu and theme-aware platform dialogs. Grouping replaces the per-row
+`setup_info_*` ids with the grouped ids listed in [`docs/ui.md`](docs/ui.md);
+the Help row ids and the other `setup_*` ids stay unchanged. It keeps
+`android-accessible-terminal` 0.3.4
+([#47](https://github.com/MBanucu/termux-setup-framework/issues/47)).
 
 ## License
 
