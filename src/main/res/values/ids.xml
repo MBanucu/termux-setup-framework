@@ -44,6 +44,22 @@
     <item name="setup_help_group_setup" type="id" />
     <item name="setup_help_group_failures" type="id" />
     <item name="setup_help_group_about" type="id" />
+    <item name="setup_help_row_what_this_app_does" type="id" />
+    <item name="setup_help_row_how_readiness_is_checked" type="id" />
+    <item name="setup_help_row_termux" type="id" />
+    <item name="setup_help_row_run_command_permission" type="id" />
+    <item name="setup_help_row_allow_external_apps" type="id" />
+    <item name="setup_help_row_status" type="id" />
+    <item name="setup_help_row_primary_action" type="id" />
+    <item name="setup_help_row_reinstall" type="id" />
+    <item name="setup_help_row_check_setup" type="id" />
+    <item name="setup_help_row_uninstall" type="id" />
+    <item name="setup_help_row_refresh" type="id" />
+    <item name="setup_help_row_install_termux" type="id" />
+    <item name="setup_help_row_grant_termux_permission" type="id" />
+    <item name="setup_help_row_open_app_settings" type="id" />
+    <item name="setup_help_row_diagnostics" type="id" />
+    <item name="setup_help_row_bug_report" type="id" />
     <item name="setup_about_app" type="id" />
     <item name="setup_about_package" type="id" />
     <item name="setup_about_version" type="id" />

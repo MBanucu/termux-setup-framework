@@ -18,6 +18,7 @@ import static androidx.test.espresso.intent.matcher.IntentMatchers.hasData;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasType;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
@@ -48,6 +49,7 @@ import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -1442,16 +1444,67 @@ public final class SetupScreensTest {
                 withText(R.string.setup_help_group_about)));
 
         for (SetupHelp topic : SetupHelp.values()) {
-            onView(withText(topic.titleRes())).perform(scrollTo())
+            onView(withId(topic.rowId())).perform(scrollTo())
+                    .check(matches(allOf(isDisplayed(),
+                            withContentDescription(helpRowDescription(topic, false)))));
+            onView(allOf(isAssignableFrom(ImageView.class),
+                    isDescendantOfA(withId(topic.rowId()))))
                     .check(matches(isDisplayed()));
+            onView(withText(topic.titleRes())).check(matches(isDisplayed()));
         }
-
-        onView(withText(SetupHelp.TERMUX.titleRes())).perform(scrollTo(), click());
-        assertHelpDialog(SetupHelp.TERMUX);
-        closeInfo();
 
         onView(withId(R.id.setup_page_title))
                 .check(matches(withText(R.string.setup_page_help)));
+    }
+
+    @Test
+    public void helpRowsExpandOneAtATimeAndAnnounceTheirState() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_help);
+        waitForPresent(R.id.setup_help_group_before, READY_TIMEOUT_MS);
+
+        onView(withId(SetupHelp.TERMUX.rowId())).perform(scrollTo())
+                .check(matches(withContentDescription(
+                        helpRowDescription(SetupHelp.TERMUX, false))));
+        assertHelpRowExpanded(SetupHelp.TERMUX, false);
+        assertHelpChevronRotation(SetupHelp.TERMUX, 0f);
+
+        onView(withId(SetupHelp.TERMUX.rowId())).perform(scrollTo(), click());
+        onView(withText(expectedBody(SetupHelp.TERMUX))).perform(scrollTo())
+                .check(matches(isDisplayed()));
+        onView(withId(SetupHelp.TERMUX.rowId()))
+                .check(matches(withContentDescription(
+                        helpRowDescription(SetupHelp.TERMUX, true))));
+        assertHelpRowExpanded(SetupHelp.TERMUX, true);
+        assertHelpChevronRotation(SetupHelp.TERMUX, 90f);
+
+        onView(withId(SetupHelp.TERMUX.rowId())).perform(scrollTo(), click());
+        onView(withText(expectedBody(SetupHelp.TERMUX)))
+                .check(matches(not(isDisplayed())));
+        onView(withId(SetupHelp.TERMUX.rowId()))
+                .check(matches(withContentDescription(
+                        helpRowDescription(SetupHelp.TERMUX, false))));
+        assertHelpRowExpanded(SetupHelp.TERMUX, false);
+        assertHelpChevronRotation(SetupHelp.TERMUX, 0f);
+
+        onView(withId(SetupHelp.TERMUX.rowId())).perform(scrollTo(), click());
+        onView(withId(SetupHelp.RUN_COMMAND_PERMISSION.rowId()))
+                .perform(scrollTo(), click());
+        onView(withText(expectedBody(SetupHelp.TERMUX)))
+                .check(matches(not(isDisplayed())));
+        onView(withText(expectedBody(SetupHelp.RUN_COMMAND_PERMISSION)))
+                .perform(scrollTo()).check(matches(isDisplayed()));
+        onView(withId(SetupHelp.TERMUX.rowId()))
+                .check(matches(withContentDescription(
+                        helpRowDescription(SetupHelp.TERMUX, false))));
+        onView(withId(SetupHelp.RUN_COMMAND_PERMISSION.rowId()))
+                .check(matches(withContentDescription(
+                        helpRowDescription(SetupHelp.RUN_COMMAND_PERMISSION, true))));
+        assertHelpRowExpanded(SetupHelp.TERMUX, false);
+        assertHelpRowExpanded(SetupHelp.RUN_COMMAND_PERMISSION, true);
+        assertHelpChevronRotation(SetupHelp.TERMUX, 0f);
+        assertHelpChevronRotation(SetupHelp.RUN_COMMAND_PERMISSION, 90f);
     }
 
     @Test
@@ -1491,6 +1544,59 @@ public final class SetupScreensTest {
         scenario.onActivity(activity -> value[0] = activity.getString(
                 topic.bodyRes(), SetupTestAgent.of(recipe).displayName()));
         return value[0];
+    }
+
+    private String helpRowDescription(SetupHelp topic, boolean expanded) {
+        String[] value = new String[1];
+        scenario.onActivity(activity -> {
+            String description = activity.getString(
+                    expanded ? R.string.setup_help_row_expanded
+                            : R.string.setup_help_row_collapsed,
+                    activity.getString(topic.titleRes()));
+            value[0] = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? description
+                    : activity.getString(R.string.setup_help_row_state, description,
+                            activity.getString(expanded
+                                    ? R.string.setup_help_state_expanded
+                                    : R.string.setup_help_state_collapsed));
+        });
+        return value[0];
+    }
+
+    private String helpRowState(boolean expanded) {
+        String[] value = new String[1];
+        scenario.onActivity(activity -> value[0] = activity.getString(
+                expanded ? R.string.setup_help_state_expanded
+                        : R.string.setup_help_state_collapsed));
+        return value[0];
+    }
+
+    private void assertHelpRowExpanded(SetupHelp topic, boolean expanded) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return;
+        }
+        String[] state = new String[1];
+        scenario.onActivity(activity -> {
+            CharSequence description = activity.findViewById(topic.rowId())
+                    .getStateDescription();
+            state[0] = description == null ? null : description.toString();
+        });
+        assertEquals(helpRowState(expanded), state[0]);
+    }
+
+    private void assertHelpChevronRotation(SetupHelp topic, float expected) {
+        float[] rotation = new float[1];
+        scenario.onActivity(activity -> {
+            ViewGroup row = activity.findViewById(topic.rowId());
+            for (int i = 0; i < row.getChildCount(); i++) {
+                View child = row.getChildAt(i);
+                if (child instanceof ImageView) {
+                    rotation[0] = child.getRotation();
+                    return;
+                }
+            }
+        });
+        assertEquals(expected, rotation[0], 0.1f);
     }
 
     private static void closeInfo() {

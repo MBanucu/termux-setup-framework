@@ -19,8 +19,8 @@ import org.junit.Test;
  * Checks the contextual help registry without an Android runtime.
  *
  * <p>The enum is the single topic list: every info button and the Help page
- * read it. These tests fail the build when an id is duplicated, a resource is
- * missing or a Help group is empty.
+ * read it. These tests fail the build when an id or Help row id is duplicated,
+ * a resource is missing or a Help group is empty.
  */
 public final class SetupHelpTest {
 
@@ -41,9 +41,18 @@ public final class SetupHelpTest {
             assertTrue("missing body on " + topic, topic.bodyRes() != 0);
             assertTrue("missing description on " + topic,
                     topic.contentDescriptionRes() != 0);
+            assertTrue("missing Help row id on " + topic, topic.rowId() != 0);
             assertNotNull("missing group on " + topic, topic.group());
             assertTrue("missing group title on " + topic.group(),
                     topic.group().titleRes() != 0);
+        }
+    }
+
+    @Test
+    public void helpRowIdsAreStableAndUnique() {
+        Set<Integer> rowIds = new HashSet<>();
+        for (SetupHelp topic : SetupHelp.values()) {
+            assertTrue("duplicate Help row id on " + topic, rowIds.add(topic.rowId()));
         }
     }
 
