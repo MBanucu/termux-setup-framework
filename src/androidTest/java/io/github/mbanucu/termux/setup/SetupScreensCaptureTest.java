@@ -302,7 +302,8 @@ public final class SetupScreensCaptureTest {
         onView(withText("Remove everything")).perform(scrollTo(), click());
         waitFor(R.id.setup_primary, READY_TIMEOUT_MS,
                 allOf(withText("Remove everything"), isEnabled()));
-        onView(withId(R.id.setup_primary)).perform(scrollTo());
+        onView(withId(R.id.setup_primary)).check(matches(allOf(
+                isDisplayed(), not(isDescendantOfA(withId(R.id.setup_scroll))))));
     }
 
     @Test
