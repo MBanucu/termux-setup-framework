@@ -80,20 +80,34 @@ missing or older than 15 minutes. **Open** stays on Overview.
 
 ## Result
 
-The result stage shows the command verdict, the exit code, the parsed agent
-status for a check, and the output. The output card is full-bleed and its title
-keeps the 16dp card inset, while the read-only terminal keeps the run page's
-12dp side margins instead of the page's 20dp inset. The output is fed after the
-terminal has its final size, so the replay uses the same grid as the live run
-and a long line wraps at the same columns on a tablet or wide landscape window.
-The read-only pane then shrinks to the rows its output uses, up to a 240dp
-maximum and never below the grid's four-row minimum; a result that used to
-leave two or three black rows below its last line now ends at that line. The
-output keeps the same 3000-row history limit. Its **Copy output** action is the
-small copy icon at the right of the OUTPUT title row, with the same clipboard
-text and confirmation as before. The summary, status and action cards keep
-their standard padding. A drag that starts in the terminal scrolls its history
-without moving the result page.
+The result stage shows the command verdict and its captured output. A check
+whose output parses into an agent status merges that status and the verdict
+into one **Result** card: the installed state replaces the generic success
+line, and the version, package, runtime and any error stay next to it. The
+captured output starts collapsed. When it contains anything the status cannot
+show, such as progress, warnings or other diagnostic lines, **Show raw output**
+reveals a full-bleed **Raw output** card and the same control hides it again. A
+check whose capture contains only the status keys omits the raw card entirely
+instead of showing an empty terminal.
+
+![Check result with the parsed status summary and the raw output collapsed](images/ui/check-result.png)
+
+![The same check with Show raw output expanded](images/ui/check-result-raw.png)
+
+Install, uninstall and open results keep their verdict card and the full
+**Output** card. Both panes are full-bleed and their title keeps the 16dp card
+inset, while the read-only terminal keeps the run page's 12dp side margins
+instead of the page's 20dp inset. The output is fed after the terminal has its
+final size, so the replay uses the same grid as the live run and a long line
+wraps at the same columns on a tablet or wide landscape window. The read-only
+pane then shrinks to the rows its output uses, up to a 240dp maximum and never
+below the grid's four-row minimum; a result that used to leave two or three
+black rows below its last line now ends at that line. The output keeps the same
+3000-row history limit. Its **Copy output** action is the small copy icon at the
+right of the OUTPUT or RAW OUTPUT title row; it still puts the logical result
+bundle on the clipboard, with the same confirmation as before. The summary and
+action cards keep their standard padding. A drag that starts in the terminal
+scrolls its history without moving the result page.
 
 ## Tools
 

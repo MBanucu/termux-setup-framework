@@ -76,6 +76,7 @@
     <item name="setup_consent_command" type="id" />
     <item name="setup_terminal" type="id" />
     <item name="setup_copy" type="id" />
+    <item name="setup_raw_toggle" type="id" />
     <item name="setup_uninstall_options" type="id" />
     <item name="setup_primary" type="id" />
     <item name="setup_secondary" type="id" />

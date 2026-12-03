@@ -1360,33 +1360,16 @@ public abstract class SetupActivity extends Activity {
         content.addView(heading);
 
         CommandResult result = snapshot.lastResult();
-        if (last != null && last.purpose() == Command.Purpose.CHECK
-                && snapshot.status() != null) {
-            LinearLayout status = card();
-            status.setId(R.id.setup_status);
-            addSectionTitle(status, getString(R.string.setup_agent_status),
-                    R.id.setup_info_status, SetupHelp.STATUS);
-            addStatusBody(status, snapshot.status());
-            content.addView(status);
-        }
-
+        SetupStatus status = snapshot.status();
+        boolean checkSummary = result != null && status != null
+                && last != null && last.purpose() == Command.Purpose.CHECK;
         if (result != null) {
-            LinearLayout summary = card();
-            addSectionTitle(summary, getString(R.string.setup_result));
-            String verdictText = result.success()
-                    ? getString(R.string.setup_success)
-                    : result.error() != null
-                            ? getString(R.string.setup_status_error, result.error())
-                            : getString(R.string.setup_failure);
-            TextView verdict = text(verdictText, 15,
-                    result.success() ? theme.ok() : theme.error(), true);
-            summary.addView(verdict);
-            if (result.exitCode() >= 0) {
-                addMuted(summary, getString(R.string.setup_exit, result.exitCode()));
-            }
-            content.addView(summary);
-
             String capturedOutput = ResultText.forDisplay(result, output);
+            // A successful parse without captured text has nothing to reveal,
+            // so the check omits the raw pane instead of showing an empty one.
+            boolean statusOnly = checkSummary
+                    && (isBlank(capturedOutput)
+                            || SetupStatusParser.isStatusOnly(capturedOutput));
             if (isBlank(capturedOutput)) {
                 capturedOutput = getString(R.string.setup_no_output);
             }
@@ -1394,19 +1377,28 @@ public abstract class SetupActivity extends Activity {
             String copyOutput = ResultText.forCopy(result, output);
             final String copyText = isBlank(copyOutput)
                     ? getString(R.string.setup_no_output) : copyOutput;
-            LinearLayout outputCard = resultOutputCard(copyText);
-            TerminalView view = new TerminalView(this);
-            view.setId(R.id.setup_terminal);
-            view.setReadOnly(true);
-            view.setHistoryLimit(3000);
-            feedAfterLayout(view, outputText);
-            LinearLayout.LayoutParams outputParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(240));
-            outputParams.setMargins(dp(SetupLayout.RESULT_TERMINAL_SIDE_INSET_DP), 0,
-                    dp(SetupLayout.RESULT_TERMINAL_SIDE_INSET_DP), 0);
-            outputCard.addView(view, outputParams);
-            page.column.addView(outputCard);
-            terminal = view;
+
+            if (checkSummary) {
+                addCheckSummary(content, result, status);
+                if (!statusOnly) {
+                    LinearLayout outputCard = resultOutputCard(copyText,
+                            R.string.setup_raw_output);
+                    outputCard.setVisibility(View.GONE);
+                    TerminalView view = resultTerminal(outputText);
+                    outputCard.addView(view, resultTerminalParams());
+                    addAction(content, rawOutputToggle(outputCard));
+                    page.column.addView(outputCard);
+                    terminal = view;
+                }
+            } else {
+                addResultSummary(content, result);
+                LinearLayout outputCard = resultOutputCard(copyText,
+                        R.string.setup_output);
+                TerminalView view = resultTerminal(outputText);
+                outputCard.addView(view, resultTerminalParams());
+                page.column.addView(outputCard);
+                terminal = view;
+            }
         }
 
         LinearLayout footer = addPaddedSection(page.column);
@@ -2303,13 +2295,131 @@ public abstract class SetupActivity extends Activity {
     }
 
     /**
+     * The result card for a command that does not carry a parsed status.
+     *
+     * <p>Install, uninstall and open results keep the verdict and exit code
+     * here, while a check folds both into its status card.
+     */
+    private void addResultSummary(LinearLayout parent, CommandResult result) {
+        LinearLayout summary = card();
+        addSectionTitle(summary, getString(R.string.setup_result));
+        String verdictText = result.success()
+                ? getString(R.string.setup_success)
+                : result.error() != null
+                        ? getString(R.string.setup_status_error, result.error())
+                        : getString(R.string.setup_failure);
+        TextView verdict = text(verdictText, 15,
+                result.success() ? theme.ok() : theme.error(), true);
+        summary.addView(verdict);
+        if (result.exitCode() >= 0) {
+            addMuted(summary, getString(R.string.setup_exit, result.exitCode()));
+        }
+        parent.addView(summary);
+    }
+
+    /**
+     * One card for a check's parsed status and its verdict.
+     *
+     * <p>The status is the useful outcome of a check, so its installed state
+     * replaces the generic "finished successfully" line. The version, package,
+     * runtime, error and a failed exit code stay next to it instead of in a
+     * second card. The card keeps the status id and its contextual help button.
+     */
+    private void addCheckSummary(LinearLayout parent, CommandResult result,
+            SetupStatus status) {
+        LinearLayout summary = card();
+        summary.setId(R.id.setup_status);
+        addSectionTitle(summary, getString(R.string.setup_result),
+                R.id.setup_info_status, SetupHelp.STATUS);
+
+        String verdictText;
+        int verdictColor;
+        if (!result.success()) {
+            verdictText = getString(R.string.setup_failure);
+            verdictColor = theme.error();
+        } else if (status.installed()) {
+            verdictText = getString(R.string.setup_status_installed);
+            verdictColor = theme.ok();
+        } else {
+            verdictText = getString(R.string.setup_status_not_installed);
+            verdictColor = theme.error();
+        }
+        summary.addView(text(verdictText, 15, verdictColor, true));
+
+        if (!isBlank(status.version())) {
+            addMuted(summary, getString(R.string.setup_status_version, status.version()));
+        }
+        if (!isBlank(status.packageState())) {
+            addMuted(summary, getString(R.string.setup_status_package,
+                    status.packageState()));
+        }
+        if (!isBlank(status.runtimeState())) {
+            addMuted(summary, getString(R.string.setup_status_runtime,
+                    status.runtimeState()));
+        }
+        String error = !isBlank(status.lastError())
+                ? status.lastError() : result.error();
+        if (!isBlank(error)) {
+            addMuted(summary, getString(R.string.setup_status_error, error));
+        }
+        if (!result.success() && result.exitCode() >= 0) {
+            addMuted(summary, getString(R.string.setup_exit, result.exitCode()));
+        }
+        parent.addView(summary);
+    }
+
+    /**
+     * A read-only terminal for the result page.
+     *
+     * <p>The replay waits for the final grid, and the caller adds it to a card
+     * before that card becomes visible, so a hidden raw pane fits and wraps
+     * when the toggle reveals it.
+     */
+    private TerminalView resultTerminal(String text) {
+        TerminalView view = new TerminalView(this);
+        view.setId(R.id.setup_terminal);
+        view.setReadOnly(true);
+        view.setHistoryLimit(3000);
+        feedAfterLayout(view, text);
+        return view;
+    }
+
+    private LinearLayout.LayoutParams resultTerminalParams() {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(240));
+        params.setMargins(dp(SetupLayout.RESULT_TERMINAL_SIDE_INSET_DP), 0,
+                dp(SetupLayout.RESULT_TERMINAL_SIDE_INSET_DP), 0);
+        return params;
+    }
+
+    /**
+     * The disclosure that reveals a check's captured output.
+     *
+     * <p>It starts collapsed because the parsed status already answers the
+     * question; the raw text is still one tap away, and Copy on the revealed
+     * pane keeps using the logical result bundle.
+     */
+    private Button rawOutputToggle(final LinearLayout outputCard) {
+        final Button toggle = actionButton(R.id.setup_raw_toggle,
+                getString(R.string.setup_show_raw_output), false, () -> { });
+        toggle.setOnClickListener(v -> {
+            boolean reveal = outputCard.getVisibility() != View.VISIBLE;
+            outputCard.setVisibility(reveal ? View.VISIBLE : View.GONE);
+            toggle.setText(reveal ? R.string.setup_hide_raw_output
+                    : R.string.setup_show_raw_output);
+        });
+        return toggle;
+    }
+
+    /**
      * The full-bleed result output card.
      *
      * <p>The card spans the page while its terminal keeps the run page's 12dp
      * side margins, so both terminals get the same grid width. The title keeps
-     * the readable 16dp card padding.
+     * the readable 16dp card padding and names whether the pane holds the
+     * command output or a check's raw output.
      */
-    private LinearLayout resultOutputCard(final String copyText) {
+    private LinearLayout resultOutputCard(final String copyText, int titleRes) {
         LinearLayout card = card();
         card.setPadding(0, dp(14), 0, dp(16));
 
@@ -2317,7 +2427,7 @@ public abstract class SetupActivity extends Activity {
         title.setOrientation(LinearLayout.HORIZONTAL);
         title.setGravity(Gravity.CENTER_VERTICAL);
         title.setPadding(dp(16), 0, dp(8), 0);
-        TextView label = text(getString(R.string.setup_output), 14, theme.muted(), true);
+        TextView label = text(getString(titleRes), 14, theme.muted(), true);
         label.setAllCaps(true);
         title.addView(label, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));

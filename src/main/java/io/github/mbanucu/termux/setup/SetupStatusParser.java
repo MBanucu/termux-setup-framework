@@ -100,6 +100,49 @@ public final class SetupStatusParser {
                 raw, checkedAtEpochMillis);
     }
 
+    /**
+     * Whether every non-blank line is a recognized status key.
+     *
+     * <p>The result screen uses this to omit a raw pane that would only repeat
+     * what the parsed status card already shows. ANSI colour sequences, bare
+     * carriage returns and surrounding whitespace are ignored like in {@link
+     * #parse(String, long)}. An unknown key or any other text makes the output
+     * non-redundant, because the parser kept it only in the raw output.
+     *
+     * @param output the check output, possibly {@code null}
+     * @return {@code true} when the output has at least one status key and no
+     *     other content
+     */
+    static boolean isStatusOnly(String output) {
+        if (output == null) {
+            return false;
+        }
+        boolean sawStatusKey = false;
+        for (String line : output.split("\\r\\n|\\r|\\n", -1)) {
+            String clean = ANSI_ESCAPE.matcher(line).replaceAll("").trim();
+            if (clean.isEmpty()) {
+                continue;
+            }
+            int equals = clean.indexOf('=');
+            if (equals <= 0) {
+                return false;
+            }
+            String key = clean.substring(0, equals).trim().toUpperCase(Locale.ROOT);
+            switch (key) {
+                case KEY_INSTALLED:
+                case KEY_VERSION:
+                case KEY_PACKAGE:
+                case KEY_RUNTIME:
+                case KEY_ERROR:
+                    sawStatusKey = true;
+                    break;
+                default:
+                    return false;
+            }
+        }
+        return sawStatusKey;
+    }
+
     private static boolean isTrue(String value) {
         if (value == null) {
             return false;

@@ -10,10 +10,12 @@ import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.anything;
+import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -48,6 +50,7 @@ import org.junit.runner.RunWith;
 public final class SetupScreensCaptureTest {
 
     private static final long READY_TIMEOUT_MS = 30_000L;
+    private static final long COMMAND_TIMEOUT_MS = 60_000L;
     private static final String CAPTURE_DIR = "ui-captures";
 
     private ActivityScenario<SetupTestActivity> scenario;
@@ -90,6 +93,40 @@ public final class SetupScreensCaptureTest {
         waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
 
         capture("setup-ready");
+    }
+
+    @Test
+    public void capturesCheckResultWithRawOutputCollapsed() {
+        launch(SetupTestAgent.DETAILS);
+        waitForPage(R.string.setup_page_overview);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPage(R.string.setup_page_setup);
+        waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_check)).perform(scrollTo(), click());
+
+        waitFor(R.id.setup_raw_toggle, COMMAND_TIMEOUT_MS,
+                withText(R.string.setup_show_raw_output));
+        onView(withId(R.id.setup_terminal)).check(matches(not(isDisplayed())));
+
+        capture("check-result");
+    }
+
+    @Test
+    public void capturesCheckResultWithRawOutputRevealed() {
+        launch(SetupTestAgent.DETAILS);
+        waitForPage(R.string.setup_page_overview);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPage(R.string.setup_page_setup);
+        waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_check)).perform(scrollTo(), click());
+
+        waitFor(R.id.setup_raw_toggle, COMMAND_TIMEOUT_MS,
+                withText(R.string.setup_show_raw_output));
+        onView(withId(R.id.setup_raw_toggle)).perform(scrollTo(), click());
+        waitFor(R.id.setup_copy, COMMAND_TIMEOUT_MS, isDisplayed());
+        waitFor(R.id.setup_terminal, COMMAND_TIMEOUT_MS, isDisplayed());
+
+        capture("check-result-raw");
     }
 
     @Test
@@ -207,6 +244,10 @@ public final class SetupScreensCaptureTest {
 
     private static void waitForPresent(int id, long timeoutMillis) {
         waitFor(id, timeoutMillis, anything());
+    }
+
+    private static void waitForEnabled(int id, long timeoutMillis) {
+        waitFor(id, timeoutMillis, isEnabled());
     }
 
     private static void waitFor(int id, long timeoutMillis, Matcher<? super View> check) {

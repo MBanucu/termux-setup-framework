@@ -177,7 +177,8 @@ if ! grep -qE '^OK \([1-9][0-9]* tests?\)' "$log"; then
     echo "::error::instrumentation produced no successful test summary" >&2
     exit 1
 fi
-for name in overview setup-ready setup-missing-permission tools help about menu; do
+for name in overview setup-ready setup-missing-permission check-result check-result-raw \
+        tools help about menu; do
     if [ ! -s "$screenshot_dir/$name.png" ]; then
         echo "::error::capture test produced no $name.png" >&2
         exit 1
