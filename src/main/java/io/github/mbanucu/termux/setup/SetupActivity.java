@@ -1102,12 +1102,26 @@ public abstract class SetupActivity extends Activity {
         }
     }
 
+    /**
+     * Returns a dialog builder that follows the resolved palette.
+     *
+     * <p>The pages can be dark while the host activity keeps a light theme, so
+     * a platform dialog would otherwise open as a white sheet in the night
+     * palette. The night palette uses the dark platform dialog theme; day keeps
+     * the host builder so the host's own dialog styling is unchanged.
+     */
+    private AlertDialog.Builder dialogBuilder() {
+        return theme.dark()
+                ? new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                : new AlertDialog.Builder(this);
+    }
+
     private void showHelp(SetupHelp topic) {
         dismissMenu(false);
         if (topic == null || agent == null) {
             return;
         }
-        new AlertDialog.Builder(this)
+        dialogBuilder()
                 .setTitle(topic.titleRes())
                 .setMessage(getString(topic.bodyRes(), agent.displayName()))
                 .setPositiveButton(R.string.setup_help_learn_more,
@@ -1924,7 +1938,7 @@ public abstract class SetupActivity extends Activity {
      * @param option the selected destructive option
      */
     private void confirmDestructiveUninstall(UninstallOption option) {
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = dialogBuilder()
                 .setTitle(getString(R.string.setup_uninstall_confirm_title, option.label()))
                 .setMessage(getString(R.string.setup_uninstall_confirm_message,
                         option.description()))
@@ -1950,7 +1964,7 @@ public abstract class SetupActivity extends Activity {
         if (stopListeningDialog != null && stopListeningDialog.isShowing()) {
             return;
         }
-        stopListeningDialog = new AlertDialog.Builder(this)
+        stopListeningDialog = dialogBuilder()
                 .setTitle(R.string.setup_stop_listening_title)
                 .setMessage(R.string.setup_stop_listening_body)
                 .setPositiveButton(R.string.setup_stop_listening,
