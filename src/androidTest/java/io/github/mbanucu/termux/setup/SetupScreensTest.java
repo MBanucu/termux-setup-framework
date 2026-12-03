@@ -834,7 +834,7 @@ public final class SetupScreensTest {
     }
 
     @Test
-    public void missingPermissionActionsLiveInThePreflightCard() {
+    public void missingPermissionActionsLiveInTheFixTermuxGroup() {
         launch(SetupTestAgent.MINIMAL, SetupTestActivity.PROBES_MISSING_PERMISSION);
 
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
@@ -844,12 +844,15 @@ public final class SetupScreensTest {
         navigateTo(R.id.setup_menu_setup);
 
         waitForPresent(R.id.setup_grant, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_grant))
-                .check(matches(allOf(
-                        isDescendantOfA(withId(R.id.setup_preflight)), isDisplayed())));
-        onView(withId(R.id.setup_open_settings))
-                .check(matches(allOf(
-                        isDescendantOfA(withId(R.id.setup_preflight)), isDisplayed())));
+        onView(withId(R.id.setup_fix_termux_title)).perform(scrollTo())
+                .check(matches(allOf(isDisplayed(),
+                        withText(R.string.setup_fix_termux_title))));
+        onView(withId(R.id.setup_grant)).perform(scrollTo())
+                .check(matches(allOf(isDisplayed(), withText(R.string.setup_grant),
+                        not(isDescendantOfA(withId(R.id.setup_preflight))))));
+        onView(withId(R.id.setup_open_settings)).perform(scrollTo())
+                .check(matches(allOf(isDisplayed(),
+                        not(isDescendantOfA(withId(R.id.setup_preflight))))));
     }
 
     @Test
@@ -1848,6 +1851,8 @@ public final class SetupScreensTest {
         try {
             launch(SetupTestAgent.FULL);
             waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+            scenario.onActivity(activity -> assertEquals("font scale override",
+                    1.3f, activity.getResources().getConfiguration().fontScale, 0.01f));
             navigateTo(R.id.setup_menu_setup);
             waitForPresent(R.id.setup_info_actions, READY_TIMEOUT_MS);
 
