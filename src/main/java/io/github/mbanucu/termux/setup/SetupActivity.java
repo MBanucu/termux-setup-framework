@@ -1867,7 +1867,21 @@ public abstract class SetupActivity extends Activity {
         final String fittedText = TerminalText.trimTrailingLineBreaks(text);
         view.clear();
         view.feed(fittedText);
-        if (!view.fitContentHeight(dp(240))) {
+        fitResultHeight(view, fittedText, 3);
+    }
+
+    /**
+     * Fits the pane, then replays once the shorter grid is final.
+     *
+     * <p>A shrink moves the rows that no longer fit into history, so the caller
+     * must feed its text again after the next layout. That replay can reveal a
+     * shorter content row (the first fit ran on the taller grid); repeat the fit
+     * a bounded number of times so the pane settles without an unbounded layout
+     * loop.
+     */
+    private void fitResultHeight(final TerminalView view, final String text,
+            final int attemptsLeft) {
+        if (attemptsLeft <= 0 || !view.fitContentHeight(dp(240))) {
             return;
         }
         view.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
@@ -1879,7 +1893,8 @@ public abstract class SetupActivity extends Activity {
                 }
                 view.removeOnLayoutChangeListener(this);
                 view.clear();
-                view.feed(fittedText);
+                view.feed(text);
+                fitResultHeight(view, text, attemptsLeft - 1);
             }
         });
     }
