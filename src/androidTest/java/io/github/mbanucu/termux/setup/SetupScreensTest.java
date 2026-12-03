@@ -207,8 +207,8 @@ public final class SetupScreensTest {
         waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_check)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
-        waitForEnabled(R.id.setup_primary, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
+        pressBack();
         waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
 
         navigateTo(R.id.setup_menu_tools);
@@ -288,8 +288,8 @@ public final class SetupScreensTest {
         waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_check)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
-        waitForEnabled(R.id.setup_primary, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
+        pressBack();
         waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
 
         navigateTo(R.id.setup_menu_tools);
