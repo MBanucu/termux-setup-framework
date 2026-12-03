@@ -31,6 +31,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -74,8 +75,10 @@ import java.util.Set;
  *
  * <p>The framework's app label and icon are read from the host package, not
  * bundled here. The colours come from {@link SetupTheme#from(android.content.Context)},
- * which resolves the activity theme's standard attributes; a host can override
- * {@link #setupTheme()} for an accent or a complete palette.
+ * which resolves the activity theme's standard attributes and a fixed night
+ * palette when the system is in dark mode; a host can override
+ * {@link #setupTheme()} for an accent or a complete palette. The status and
+ * navigation bar follow the resolved palette so their icons stay legible.
  *
  * <p>The activity keeps no service, schedules no work and posts no notification.
  * A running command lives in Termux; the activity listens for its result only
@@ -295,21 +298,34 @@ public abstract class SetupActivity extends Activity {
     }
 
     private void configureWindow() {
-        getWindow().setStatusBarColor(theme.background());
-        getWindow().setNavigationBarColor(theme.background());
-        int flags = getWindow().getDecorView().getSystemUiVisibility();
-        if (!theme.dark()) {
+        Window window = getWindow();
+        window.setStatusBarColor(theme.background());
+        window.setNavigationBarColor(theme.background());
+        boolean lightBars = !theme.dark();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController controller =
+                    window.getDecorView().getWindowInsetsController();
+            if (controller != null) {
+                int lightAppearance = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(lightBars ? lightAppearance : 0,
+                        lightAppearance);
+                return;
+            }
+        }
+        int flags = window.getDecorView().getSystemUiVisibility();
+        if (lightBars) {
             flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             }
         } else {
             flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             }
         }
-        getWindow().getDecorView().setSystemUiVisibility(flags);
+        window.getDecorView().setSystemUiVisibility(flags);
     }
 
     private final SetupFlow.Listener listener = new SetupFlow.Listener() {

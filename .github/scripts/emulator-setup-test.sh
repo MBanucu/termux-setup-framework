@@ -154,7 +154,8 @@ log="$log_dir/instrumentation.txt"
 set +e
 timeout "${INSTRUMENT_TIMEOUT:-900}" adb shell am instrument -w -r \
     -e class io.github.mbanucu.termux.setup.SetupScreensTest,\
-io.github.mbanucu.termux.setup.SetupScreensCaptureTest \
+io.github.mbanucu.termux.setup.SetupScreensCaptureTest,\
+io.github.mbanucu.termux.setup.SetupThemeInstrumentationTest \
     "$test_package/androidx.test.runner.AndroidJUnitRunner" \
     >"$log" 2>&1
 status=$?
@@ -178,7 +179,8 @@ if ! grep -qE '^OK \([1-9][0-9]* tests?\)' "$log"; then
     exit 1
 fi
 for name in overview setup-ready setup-missing-permission check-result check-result-raw \
-        tools help about menu; do
+        tools help about menu \
+        night-overview night-setup night-consent night-result night-help night-about; do
     if [ ! -s "$screenshot_dir/$name.png" ]; then
         echo "::error::capture test produced no $name.png" >&2
         exit 1

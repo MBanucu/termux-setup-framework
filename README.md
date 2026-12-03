@@ -376,9 +376,12 @@ on the agent, such as opening Termux, should keep the default enabled predicate.
 
 The activity builds its views in Java, so the AAR carries no layouts and no
 product colours. The Overview header uses the host package's label and icon; the
-palette comes from the activity theme's standard Android attributes, and a host
-can override `setupTheme()` to change the accent with
-`SetupTheme.withAccent(int)`. On the HOME stage a persistent top bar shows the
+day palette comes from the activity theme's standard Android attributes and the
+night palette follows the system `uiMode`, including the status-bar icon
+appearance. A host can override `setupTheme()` to change the accent with
+`SetupTheme.withAccent(int)`; accents that would be unreadable on the resolved
+background are lifted until they meet the contrast contract. On the HOME stage
+a persistent top bar shows the
 hamburger button (`setup_menu`, content description "Open menu"), the host app
 label and the current page title. The menu is a modal platform `Dialog`; the
 current destination is marked, every row including About is at least 48dp high,
