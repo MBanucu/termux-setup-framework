@@ -182,7 +182,8 @@ fi
 for name in overview setup-ready setup-missing-permission check-result check-result-raw \
         tools help about menu landscape tablet \
         consent consent-large-font uninstall uninstall-large-font \
-        night-overview night-setup night-consent night-result night-help night-about; do
+        night-overview night-setup night-consent night-result night-uninstall night-help \
+        night-about; do
     if [ ! -s "$screenshot_dir/$name.png" ]; then
         echo "::error::capture test produced no $name.png" >&2
         exit 1

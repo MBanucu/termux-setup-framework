@@ -14,6 +14,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
@@ -1743,6 +1744,15 @@ public abstract class SetupActivity extends Activity {
         RadioGroup group = new RadioGroup(this);
         group.setId(R.id.setup_uninstall_options);
         group.setOrientation(RadioGroup.VERTICAL);
+        // The fixed night palette paints the page dark, but the platform radio
+        // keeps the host light theme's control tint. The day palette keeps that
+        // tint; only the night ring is tied back to the palette.
+        ColorStateList ringTint = null;
+        if (theme.dark()) {
+            ringTint = new ColorStateList(
+                    new int[][] {new int[] {android.R.attr.state_checked}, new int[0]},
+                    new int[] {theme.accent(), theme.muted()});
+        }
         for (UninstallOption option : snapshot.uninstallOptions()) {
             RadioButton choice = new RadioButton(this);
             choice.setId(View.generateViewId());
@@ -1750,6 +1760,9 @@ public abstract class SetupActivity extends Activity {
             choice.setText(option.label());
             choice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             choice.setTextColor(theme.text());
+            if (ringTint != null) {
+                choice.setButtonTintList(ringTint);
+            }
             choice.setPadding(0, dp(8), 0, dp(2));
             choice.setChecked(option.id().equals(snapshot.selectedUninstallId()));
             group.addView(choice);

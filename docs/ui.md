@@ -168,6 +168,13 @@ On both screens, the primary action and **Cancel** live in a fixed bottom bar
 outside the page scroll. They stay fully visible at 1.0x and 1.3x font scale on
 the reference phone; only the page content and the command block scroll.
 
+The night palette tints the uninstall choice rings from the palette: the checked
+ring uses the accent and the unchecked ring the muted text colour, so the
+unselected option no longer looks like an empty row. Day mode keeps the host
+theme's platform radio tint.
+
+![Uninstall choices in the night palette with palette-tinted rings](images/ui/night-uninstall.png)
+
 ## Result
 
 The result stage shows the command verdict and its captured output. A check
