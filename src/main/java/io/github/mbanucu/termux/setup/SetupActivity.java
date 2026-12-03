@@ -89,6 +89,7 @@ public abstract class SetupActivity extends Activity {
     private static final int REQUEST_RUN_COMMAND = 41;
     private static final String TERMUX_FDROID = "https://f-droid.org/packages/com.termux/";
     private static final String STATE_DESTINATION = "setup_destination";
+    private static final String STATE_CHECK_ORIGIN = "setup_check_origin";
 
     private SetupFlow flow;
     private SetupAgent agent;
@@ -97,6 +98,7 @@ public abstract class SetupActivity extends Activity {
     private SetupFlow.Stage previousStage = SetupFlow.Stage.IDLE;
     private TerminalView terminal;
     private Destination destination = Destination.OVERVIEW;
+    private Destination checkOrigin = Destination.SETUP;
     private Dialog menuDialog;
     private AlertDialog stopListeningDialog;
     private LinearLayout homeRoot;
@@ -241,6 +243,7 @@ public abstract class SetupActivity extends Activity {
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putString(STATE_DESTINATION, destination.name());
+        outState.putString(STATE_CHECK_ORIGIN, checkOrigin.name());
     }
 
     @Override
@@ -258,7 +261,7 @@ public abstract class SetupActivity extends Activity {
         if (snapshot != null) {
             switch (snapshot.stage()) {
                 case RESULT:
-                    dismissResultToSetup();
+                    dismissResultToOrigin();
                     return;
                 case CONSENT:
                     flow.cancelConsent();
@@ -797,7 +800,7 @@ public abstract class SetupActivity extends Activity {
         addActionWithInfo(column, install, R.id.setup_info_reinstall, SetupHelp.REINSTALL);
 
         Button check = actionButton(R.id.setup_check, getString(R.string.setup_check),
-                false, flow::check);
+                false, this::startCheck);
         check.setEnabled(canRun);
         addActionWithInfo(column, check, R.id.setup_info_check, SetupHelp.CHECK_SETUP);
 
@@ -1385,14 +1388,20 @@ public abstract class SetupActivity extends Activity {
         if (savedInstanceState == null) {
             return;
         }
-        String saved = savedInstanceState.getString(STATE_DESTINATION);
+        destination = parseDestination(savedInstanceState.getString(STATE_DESTINATION),
+                Destination.OVERVIEW);
+        checkOrigin = parseDestination(savedInstanceState.getString(STATE_CHECK_ORIGIN),
+                Destination.SETUP);
+    }
+
+    private static Destination parseDestination(String saved, Destination fallback) {
         if (saved == null) {
-            return;
+            return fallback;
         }
         try {
-            destination = Destination.valueOf(saved);
+            return Destination.valueOf(saved);
         } catch (IllegalArgumentException unknown) {
-            destination = Destination.OVERVIEW;
+            return fallback;
         }
     }
 
@@ -1548,7 +1557,7 @@ public abstract class SetupActivity extends Activity {
             Button again = actionButton(R.id.setup_check,
                     getString(last.purpose() == Command.Purpose.CHECK
                             ? R.string.setup_check_again : R.string.setup_check_status),
-                    false, flow::check);
+                    false, this::startCheck);
             again.setEnabled(snapshot.canRunCommands());
             addAction(footer, again);
         }
@@ -1668,8 +1677,35 @@ public abstract class SetupActivity extends Activity {
         stopListeningDialog.show();
     }
 
-    private void dismissResultToSetup() {
-        destination = Destination.SETUP;
+    /**
+     * Starts a check and remembers the HOME page that offered it.
+     *
+     * <p>The result page keeps the destination it was opened from until it is
+     * dismissed, so re-checking from a result keeps that origin.
+     */
+    private void startCheck() {
+        checkOrigin = destination == Destination.OVERVIEW
+                ? Destination.OVERVIEW : Destination.SETUP;
+        flow.check();
+    }
+
+    /**
+     * Leaves a result for the HOME page the command was started from.
+     *
+     * <p>A check returns to the page that offered it, so Check now on Overview
+     * lands on Overview with the refreshed status card instead of Setup.
+     * Install, uninstall and open results keep their existing Setup
+     * destination. The result menu remains the explicit way to choose another
+     * page.
+     */
+    private void dismissResultToOrigin() {
+        SetupFlow.Snapshot snapshot = flow == null ? null : flow.snapshot();
+        if (snapshot == null || snapshot.stage() != SetupFlow.Stage.RESULT) {
+            return;
+        }
+        Command last = snapshot.lastCommand();
+        destination = last != null && last.purpose() == Command.Purpose.CHECK
+                ? checkOrigin : Destination.SETUP;
         if (flow.dismissResult()) {
             flow.refreshPreflight();
         }
@@ -2030,7 +2066,7 @@ public abstract class SetupActivity extends Activity {
         }
         if (statusNeedsCheck(snapshot.status())) {
             Button checkNow = textActionButton(R.id.setup_check_now,
-                    getString(R.string.setup_check_now), flow::check);
+                    getString(R.string.setup_check_now), this::startCheck);
             checkNow.setContentDescription(getString(
                     R.string.setup_check_now_description, agent.displayName()));
             setActionEnabled(checkNow, snapshot.canRunCommands());

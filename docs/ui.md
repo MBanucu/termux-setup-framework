@@ -67,8 +67,9 @@ Overview is the landing page after the preflight finishes. It contains:
 - an **Agent status** card from the last read-only check, or "Not checked yet".
   An installed status shows the version and the relative check time. When the
   status is missing or older than 15 minutes, the card adds a **Check now** text
-  button that runs the same check as Setup and returns through the run and
-  result stages;
+  button that runs the same check as Setup through the run and result stages
+  and returns to Overview with the refreshed card. A check started on Setup
+  returns to Setup instead;
 - **Install** as the primary action when the agent is not installed. Once a
   check says it is installed, the install action reads **Reinstall** and
   **Open** becomes primary when the recipe declares `Capability.OPEN_AGENT`;
@@ -106,7 +107,8 @@ Below readiness are the **Agent status** card, an optional message card, and
 the actions the recipe allows: install/reinstall, check setup, uninstall (when
 the recipe declares options), refresh, and install Termux (only when the
 package is missing). The status card also shows **Check now** when its check is
-missing or older than 15 minutes. **Open** stays on Overview.
+missing or older than 15 minutes. A check started here returns here when it
+finishes. **Open** stays on Overview.
 
 ## Consent and uninstall
 
@@ -287,8 +289,11 @@ and send no command; uninstall **Cancel** and **Back** do the same. **Stop
 listening** asks whether to stop watching the command or stay, and Back while a
 command is running shows the same choice. Stopping closes the command reference
 and returns HOME with the "may still be running in Termux" message; it never
-claims the command was killed. On a result, Back returns to Setup and refreshes
-the preflight, and a menu destination leaves the result for the chosen page.
+claims the command was killed. On a result, Back returns to the HOME page that
+started the command: a check returns to Overview or Setup with the refreshed
+status card and preflight, while install, uninstall and open return to Setup.
+A menu destination leaves the result for the chosen page. The result page has
+no separate Done action; Back and the menu are its dismissal controls.
 
 ## Host actions
 

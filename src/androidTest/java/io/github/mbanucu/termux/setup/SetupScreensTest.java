@@ -147,9 +147,11 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
         pressBack();
-        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+        waitForPresent(R.id.setup_nav_setup, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_overview)));
+        onView(withId(R.id.setup_preflight)).check(doesNotExist());
 
-        navigateTo(R.id.setup_menu_overview);
         waitForPresent(R.id.setup_status, READY_TIMEOUT_MS);
         onView(withText(R.string.setup_status_installed)).perform(scrollTo())
                 .check(matches(isDisplayed()));
@@ -170,9 +172,11 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
         pressBack();
-        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+        waitForPresent(R.id.setup_nav_setup, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_overview)));
+        onView(withId(R.id.setup_preflight)).check(doesNotExist());
 
-        navigateTo(R.id.setup_menu_overview);
         waitForPresent(R.id.setup_status, READY_TIMEOUT_MS);
         onView(withText(R.string.setup_status_not_installed)).perform(scrollTo())
                 .check(matches(isDisplayed()));
@@ -190,9 +194,11 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
         pressBack();
-        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+        waitForPresent(R.id.setup_nav_setup, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_overview)));
+        onView(withId(R.id.setup_preflight)).check(doesNotExist());
 
-        navigateTo(R.id.setup_menu_overview);
         waitForEnabled(R.id.setup_open, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_open)).perform(scrollTo()).check(matches(
                 allOf(isDisplayed(), withText("Open Synthetic Full"))));
@@ -894,9 +900,9 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
         pressBack();
-        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+        waitForPresent(R.id.setup_nav_setup, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_preflight)).check(doesNotExist());
 
-        navigateTo(R.id.setup_menu_overview);
         onView(withText(SetupTestActivity.HOST_ACTION_GATED_LABEL))
                 .perform(scrollTo())
                 .check(matches(allOf(isDisplayed(), isEnabled())));
@@ -1469,6 +1475,28 @@ public final class SetupScreensTest {
                 .check(matches(withText(R.string.setup_page_setup)));
         onView(withId(R.id.setup_refresh)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_nav_setup)).check(doesNotExist());
+    }
+
+    @Test
+    public void checkFromSetupReturnsToSetupWithRefreshedStatus() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+
+        onView(withId(R.id.setup_check)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
+        pressBack();
+
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_setup)));
+        onView(withId(R.id.setup_nav_setup)).check(doesNotExist());
+        onView(withId(R.id.setup_status)).check(matches(isDisplayed()));
+        onView(withText(R.string.setup_status_installed)).perform(scrollTo())
+                .check(matches(isDisplayed()));
+        onView(withText(containsString("1.2.3"))).perform(scrollTo())
+                .check(matches(isDisplayed()));
     }
 
     @Test
