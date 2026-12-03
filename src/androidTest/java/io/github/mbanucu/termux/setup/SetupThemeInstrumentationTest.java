@@ -5,12 +5,16 @@
 package io.github.mbanucu.termux.setup;
 
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.Matchers.allOf;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -25,13 +29,16 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.SystemClock;
+import android.util.TypedValue;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.WindowInsetsController;
 import android.widget.Button;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
+import android.widget.TextView;
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.ViewAssertion;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import io.github.mbanucu.R;
@@ -211,6 +218,123 @@ public final class SetupThemeInstrumentationTest {
                     SetupTheme.contrastRatio(theme.muted(), theme.background())
                             >= SetupTheme.MIN_UI_CONTRAST);
         });
+    }
+
+    @Test
+    public void nightHelpDialogUsesTheDarkPlatformTheme() {
+        launch(true);
+        waitForRoot();
+        openSetup();
+        waitFor(R.id.setup_info_readiness, isDisplayed());
+
+        onView(withId(R.id.setup_info_readiness)).perform(scrollTo(), click());
+        onView(withText(R.string.setup_help_readiness_title)).inRoot(isDialog())
+                .check(matches(isDisplayed()))
+                .check(dialogUsesPlatformTheme(true));
+        onView(withText(R.string.setup_help_learn_more)).inRoot(isDialog())
+                .check(matches(isDisplayed()));
+    }
+
+    @Test
+    public void dayHelpDialogKeepsTheHostDialogTheme() {
+        launch(false);
+        waitForRoot();
+        openSetup();
+        waitFor(R.id.setup_info_readiness, isDisplayed());
+
+        onView(withId(R.id.setup_info_readiness)).perform(scrollTo(), click());
+        onView(withText(R.string.setup_help_readiness_title)).inRoot(isDialog())
+                .check(matches(isDisplayed()))
+                .check(dialogUsesPlatformTheme(false));
+        onView(withText(R.string.setup_help_learn_more)).inRoot(isDialog())
+                .check(matches(isDisplayed()));
+    }
+
+    @Test
+    public void nightDestructiveConfirmationUsesTheDarkPlatformTheme() {
+        launch(true, SetupTestAgent.FULL);
+        waitForRoot();
+        openSetup();
+        waitFor(R.id.setup_uninstall, isEnabled());
+
+        onView(withId(R.id.setup_uninstall)).perform(scrollTo(), click());
+        waitFor(R.id.setup_uninstall_options, isDisplayed());
+        onView(withText("Remove everything")).perform(scrollTo(), click());
+        waitFor(R.id.setup_primary,
+                allOf(withText("Remove everything"), isEnabled()));
+        onView(withId(R.id.setup_primary)).perform(click());
+
+        onView(withText("Remove everything?")).inRoot(isDialog())
+                .check(matches(isDisplayed()))
+                .check(dialogUsesPlatformTheme(true));
+    }
+
+    @Test
+    public void nightStopListeningDialogUsesTheDarkPlatformTheme() {
+        launch(true, SetupTestAgent.SLOW);
+        waitForRoot();
+        openSetup();
+        waitFor(R.id.setup_check, isEnabled());
+
+        onView(withId(R.id.setup_check)).perform(scrollTo(), click());
+        waitFor(R.id.setup_secondary,
+                allOf(withText(R.string.setup_stop_listening), isDisplayed()));
+        pressBack();
+
+        onView(withText(R.string.setup_stop_listening_title)).inRoot(isDialog())
+                .check(matches(isDisplayed()))
+                .check(dialogUsesPlatformTheme(true));
+        onView(withText(R.string.setup_stop_listening_stay)).inRoot(isDialog())
+                .perform(click());
+    }
+
+    private void openSetup() {
+        onView(withId(R.id.setup_menu)).perform(click());
+        waitFor(R.id.setup_menu_setup, isDisplayed());
+        onView(withId(R.id.setup_menu_setup)).perform(click());
+    }
+
+    private static ViewAssertion dialogUsesPlatformTheme(boolean dark) {
+        return (view, noViewFoundException) -> {
+            if (noViewFoundException != null) {
+                throw noViewFoundException;
+            }
+            Context context = view.getContext();
+            int background = resolveColor(context, android.R.attr.colorBackground);
+            int text = ((TextView) view).getCurrentTextColor();
+            if (dark) {
+                assertTrue("the dialog background is not dark: #"
+                                + Integer.toHexString(background),
+                        SetupTheme.contrastRatio(background, Color.WHITE) > 5.0f);
+                assertTrue("the dialog text is not light: #"
+                                + Integer.toHexString(text),
+                        SetupTheme.contrastRatio(text, Color.WHITE) < 2.0f);
+            } else {
+                assertTrue("the dialog background is not light: #"
+                                + Integer.toHexString(background),
+                        SetupTheme.contrastRatio(background, Color.BLACK) > 5.0f);
+                assertTrue("the dialog text is not dark: #"
+                                + Integer.toHexString(text),
+                        SetupTheme.contrastRatio(text, Color.WHITE) > 5.0f);
+            }
+            assertTrue("the dialog text does not contrast with its background",
+                    SetupTheme.contrastRatio(text, background)
+                            >= SetupTheme.MIN_TEXT_CONTRAST);
+        };
+    }
+
+    private static int resolveColor(Context context, int attribute) {
+        TypedValue value = new TypedValue();
+        assertTrue("the dialog theme does not define 0x"
+                        + Integer.toHexString(attribute),
+                context.getTheme().resolveAttribute(attribute, value, true));
+        if (value.type >= TypedValue.TYPE_FIRST_COLOR_INT
+                && value.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+            return value.data;
+        }
+        assertTrue("attribute 0x" + Integer.toHexString(attribute)
+                + " is not a colour", value.resourceId != 0);
+        return context.getColorStateList(value.resourceId).getDefaultColor();
     }
 
     private void launch(boolean night) {
