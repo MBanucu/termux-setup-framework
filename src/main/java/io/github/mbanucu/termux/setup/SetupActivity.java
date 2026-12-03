@@ -16,6 +16,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -26,6 +27,7 @@ import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -43,6 +45,7 @@ import io.github.mbanucu.terminal.TerminalView;
 import io.github.mbanucu.termux.TermuxContract;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -91,7 +94,12 @@ public abstract class SetupActivity extends Activity {
     private Destination destination = Destination.OVERVIEW;
     private Dialog menuDialog;
     private AlertDialog stopListeningDialog;
+    private LinearLayout homeRoot;
     private FrameLayout homeContent;
+    private ScrollView homeScroll;
+    private Destination homeScrollDestination;
+    private final EnumMap<Destination, Integer> destinationScroll =
+            new EnumMap<>(Destination.class);
     private TextView pageTitle;
     // Re-read and normalized on every HOME render; never reused across renders.
     private List<SetupHostAction> hostActionsForRender = Collections.emptyList();
@@ -327,6 +335,9 @@ public abstract class SetupActivity extends Activity {
             stopListeningDialog.dismiss();
             stopListeningDialog = null;
         }
+        if (previousStage == SetupFlow.Stage.HOME) {
+            rememberHomeScroll();
+        }
         if (snapshot.stage() == SetupFlow.Stage.RUNNING
                 && previousStage != SetupFlow.Stage.RUNNING) {
             output.setLength(0);
@@ -366,26 +377,32 @@ public abstract class SetupActivity extends Activity {
         if (destination == Destination.TOOLS && !diagnosticsAvailable()) {
             destination = Destination.OVERVIEW;
         }
+        if (homeRoot == null) {
+            LinearLayout root = new LinearLayout(this);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setBackgroundColor(theme.background());
+            root.setFitsSystemWindows(true);
+            root.setId(R.id.setup_root);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(theme.background());
-        root.setFitsSystemWindows(true);
-        root.setId(R.id.setup_root);
+            root.addView(buildTopBar(), new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT));
+            View divider = new View(this);
+            divider.setBackgroundColor(theme.border());
+            root.addView(divider, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
 
-        root.addView(buildTopBar(), new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
-        View divider = new View(this);
-        divider.setBackgroundColor(theme.border());
-        root.addView(divider, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
-
-        homeContent = new FrameLayout(this);
-        homeContent.setId(R.id.setup_content);
-        root.addView(homeContent, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        setContentView(root);
+            homeContent = new FrameLayout(this);
+            homeContent.setId(R.id.setup_content);
+            root.addView(homeContent, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+            homeRoot = root;
+            setContentView(homeRoot);
+        } else if (homeRoot.getParent() == null) {
+            // A flow stage replaced the HOME shell; reattach it instead of
+            // rebuilding the top bar and scroll container.
+            setContentView(homeRoot);
+        }
         renderDestination(snapshot);
     }
 
@@ -452,20 +469,36 @@ public abstract class SetupActivity extends Activity {
             return;
         }
         hostActionsForRender = readHostActions();
-        homeContent.removeAllViews();
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(theme.background());
-        scroll.setFillViewport(true);
+        ScrollView scroll = homeScroll;
+        if (scroll == null) {
+            scroll = new ScrollView(this);
+            scroll.setId(R.id.setup_scroll);
+            scroll.setBackgroundColor(theme.background());
+            scroll.setFillViewport(true);
+            homeScroll = scroll;
+        }
+        Integer remembered = destinationScroll.get(destination);
+        int restoreY = remembered == null ? 0 : remembered;
+        int focusId = destination == homeScrollDestination
+                ? focusedHomeViewId() : View.NO_ID;
+
+        if (scroll.getParent() != homeContent) {
+            if (scroll.getParent() instanceof ViewGroup) {
+                ((ViewGroup) scroll.getParent()).removeView(scroll);
+            }
+            homeContent.addView(scroll, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT));
+        }
+
+        scroll.removeAllViews();
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(dp(20), dp(16), dp(20), dp(24));
         scroll.addView(column, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT,
                 ScrollView.LayoutParams.WRAP_CONTENT));
-        homeContent.addView(scroll, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT));
 
         switch (destination) {
             case SETUP:
@@ -485,6 +518,117 @@ public abstract class SetupActivity extends Activity {
                 buildOverviewPage(column, snapshot);
                 break;
         }
+        homeScrollDestination = destination;
+        restoreHomeScroll(scroll, column, restoreY);
+        restoreHomeFocus(scroll, focusId, destination);
+    }
+
+    /**
+     * Saves the live HOME offset for the page currently in the scroll view.
+     *
+     * <p>Called before the page is rebuilt and before flow stages replace the
+     * HOME shell, so a check result and the preflight refresh that follows it
+     * return to the offset the user left.
+     */
+    private void rememberHomeScroll() {
+        if (homeScroll == null || homeScrollDestination == null) {
+            return;
+        }
+        // A rebuild replaces the column before the new one is laid out. The
+        // ScrollView briefly reports 0 then, which must not overwrite the
+        // offset that rebuild is about to restore.
+        if (homeScroll.getChildCount() == 0 || homeScroll.getChildAt(0).getHeight() == 0) {
+            return;
+        }
+        destinationScroll.put(homeScrollDestination, homeScroll.getScrollY());
+    }
+
+    /**
+     * Restores a page offset after the new column has been laid out.
+     *
+     * <p>The immediate {@code scrollTo} keeps the first draw at the restored
+     * offset instead of flashing the top; the layout listener clamps it when
+     * the refreshed page is shorter than the remembered one.
+     */
+    private void restoreHomeScroll(final ScrollView scroll, final View content, int offset) {
+        final int target = Math.max(0, offset);
+        final Destination built = destination;
+        scroll.scrollTo(0, target);
+        if (target == 0) {
+            return;
+        }
+        content.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View view, int left, int top, int right, int bottom,
+                    int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                if (right - left <= 0 || bottom - top <= 0) {
+                    return;
+                }
+                view.removeOnLayoutChangeListener(this);
+                if (scroll != homeScroll || homeScrollDestination != built) {
+                    return;
+                }
+                int max = Math.max(0, content.getHeight() - scroll.getHeight());
+                int clamped = Math.min(target, max);
+                scroll.scrollTo(0, clamped);
+                destinationScroll.put(built, clamped);
+            }
+        });
+    }
+
+    /**
+     * Returns focus to the action the user was on, when it is still on screen.
+     *
+     * <p>Focus is only captured for the same destination and only when the
+     * focused view was visible, so restoring it cannot scroll a different page
+     * away from its remembered offset.
+     */
+    private void restoreHomeFocus(final ScrollView scroll, int focusId,
+            final Destination built) {
+        if (focusId == View.NO_ID) {
+            return;
+        }
+        scroll.post(() -> {
+            if (isFinishing() || isDestroyed() || scroll != homeScroll
+                    || homeScrollDestination != built) {
+                return;
+            }
+            View focus = scroll.findViewById(focusId);
+            if (focus == null || !focus.isFocusable()) {
+                return;
+            }
+            Rect bounds = new Rect();
+            focus.getDrawingRect(bounds);
+            scroll.offsetDescendantRectToMyCoords(focus, bounds);
+            if (bounds.bottom < 0 || bounds.top > scroll.getHeight()) {
+                return;
+            }
+            focus.requestFocus();
+        });
+    }
+
+    private int focusedHomeViewId() {
+        View focus = getCurrentFocus();
+        if (focus == null || homeScroll == null || focus.getId() == View.NO_ID) {
+            return View.NO_ID;
+        }
+        View current = focus;
+        while (current != null && current != homeScroll) {
+            if (!(current.getParent() instanceof View)) {
+                return View.NO_ID;
+            }
+            current = (View) current.getParent();
+        }
+        if (current == null) {
+            return View.NO_ID;
+        }
+        Rect bounds = new Rect();
+        focus.getDrawingRect(bounds);
+        homeScroll.offsetDescendantRectToMyCoords(focus, bounds);
+        if (bounds.bottom < 0 || bounds.top > homeScroll.getHeight()) {
+            return View.NO_ID;
+        }
+        return focus.getId();
     }
 
     private void buildOverviewPage(LinearLayout column, SetupFlow.Snapshot snapshot) {
@@ -742,6 +886,10 @@ public abstract class SetupActivity extends Activity {
     private void selectDestination(Destination target) {
         if (target == Destination.TOOLS && !diagnosticsAvailable()) {
             target = Destination.OVERVIEW;
+        }
+        if (flow != null && homeContent != null
+                && flow.snapshot().stage() == SetupFlow.Stage.HOME) {
+            rememberHomeScroll();
         }
         destination = target;
         if (flow == null) {

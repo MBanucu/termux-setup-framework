@@ -870,6 +870,80 @@ public final class SetupScreensTest {
     }
 
     @Test
+    public void setupScrollSurvivesCheckAndBack() throws IOException {
+        UiDevice device = UiDevice.getInstance(
+                InstrumentationRegistry.getInstrumentation());
+        try {
+            device.executeShellCommand("wm size 1080x1600");
+            SystemClock.sleep(500L);
+            launch(SetupTestAgent.FULL);
+            waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+            navigateTo(R.id.setup_menu_setup);
+            waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+
+            // Reach the bottom first so the status card cannot already be
+            // visible without a real scroll on a tall emulator.
+            onView(withId(R.id.setup_refresh)).perform(scrollTo());
+            int before = scrollHomeToViewTop(R.id.setup_status);
+            assertTrue("the Setup page must be scrollable for this check", before > 0);
+            onView(withId(R.id.setup_status)).check(matches(isDisplayed()));
+
+            scenario.onActivity(activity ->
+                    activity.findViewById(R.id.setup_check).performClick());
+            waitForPresent(R.id.setup_copy, COMMAND_TIMEOUT_MS);
+            pressBack();
+            waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+
+            waitForHomeScrollY(before, READY_TIMEOUT_MS);
+            onView(withId(R.id.setup_status)).check(matches(isDisplayed()));
+            onView(withText(containsString("1.2.3"))).check(matches(isDisplayed()));
+        } finally {
+            device.executeShellCommand("wm size reset");
+            SystemClock.sleep(500L);
+        }
+    }
+
+    @Test
+    public void destinationSwitchKeepsEachPageScroll() throws IOException {
+        UiDevice device = UiDevice.getInstance(
+                InstrumentationRegistry.getInstrumentation());
+        try {
+            device.executeShellCommand("wm size 1080x1600");
+            SystemClock.sleep(500L);
+            launch(SetupTestAgent.FULL);
+            waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+            navigateTo(R.id.setup_menu_setup);
+            waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+
+            int[] setupOffset = new int[1];
+            scenario.onActivity(activity -> {
+                ScrollView scroll = activity.findViewById(R.id.setup_scroll);
+                int max = Math.max(0,
+                        scroll.getChildAt(0).getHeight() - scroll.getHeight());
+                scroll.scrollTo(0, max);
+                setupOffset[0] = max;
+            });
+            assertTrue("the Setup page must be scrollable for this check",
+                    setupOffset[0] > 0);
+
+            navigateTo(R.id.setup_menu_overview);
+            waitForPresent(R.id.setup_readiness, READY_TIMEOUT_MS);
+            assertEquals("Overview opens at the top", 0, homeScrollY());
+
+            navigateTo(R.id.setup_menu_help);
+            waitForPresent(R.id.setup_help_group_before, READY_TIMEOUT_MS);
+            assertEquals("an unvisited page opens at the top", 0, homeScrollY());
+
+            navigateTo(R.id.setup_menu_setup);
+            waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+            waitForHomeScrollY(setupOffset[0], READY_TIMEOUT_MS);
+        } finally {
+            device.executeShellCommand("wm size reset");
+            SystemClock.sleep(500L);
+        }
+    }
+
+    @Test
     public void backFromOverviewFinishesActivity() {
         launch(SetupTestAgent.MINIMAL);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
@@ -1441,6 +1515,43 @@ public final class SetupScreensTest {
 
     private static void waitForPresent(int id, long timeoutMillis) {
         waitFor(id, timeoutMillis, anything());
+    }
+
+    private int homeScrollY() {
+        int[] value = new int[1];
+        scenario.onActivity(activity -> {
+            ScrollView scroll = activity.findViewById(R.id.setup_scroll);
+            value[0] = scroll == null ? -1 : scroll.getScrollY();
+        });
+        return value[0];
+    }
+
+    /** Scrolls the HOME page so the view is at the top, or as close as it can get. */
+    private int scrollHomeToViewTop(int viewId) {
+        int[] value = new int[1];
+        scenario.onActivity(activity -> {
+            ScrollView scroll = activity.findViewById(R.id.setup_scroll);
+            View view = activity.findViewById(viewId);
+            int max = Math.max(0,
+                    scroll.getChildAt(0).getHeight() - scroll.getHeight());
+            int target = Math.min(view.getTop(), max);
+            scroll.scrollTo(0, target);
+            value[0] = target;
+        });
+        return value[0];
+    }
+
+    private void waitForHomeScrollY(final int expected, long timeoutMillis) {
+        long deadline = SystemClock.uptimeMillis() + timeoutMillis;
+        int[] actual = new int[1];
+        while (SystemClock.uptimeMillis() < deadline) {
+            actual[0] = homeScrollY();
+            if (actual[0] == expected) {
+                return;
+            }
+            SystemClock.sleep(100L);
+        }
+        assertEquals("the HOME page offset must be preserved", expected, actual[0]);
     }
 
     private static void waitForEnabled(int id, long timeoutMillis) {

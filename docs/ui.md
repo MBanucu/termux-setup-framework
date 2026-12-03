@@ -182,6 +182,11 @@ On a HOME page, Back is a small navigation stack:
 
 The selected destination survives rotation through `onSaveInstanceState`.
 
+Each HOME destination remembers its own vertical scroll offset while the
+activity lives. Returning from a result or an asynchronous preflight refresh
+restores the offset the user left; a destination opened for the first time
+starts at the top.
+
 Consent, running, result and uninstall are **full-screen flow stages**. They
 replace the HOME shell instead of opening as pages inside it, so the top bar and
 page title are absent. The result page keeps the hamburger in its app header;

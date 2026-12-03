@@ -19,6 +19,7 @@
     <item name="setup_menu_footer" type="id" />
     <item name="setup_page_title" type="id" />
     <item name="setup_content" type="id" />
+    <item name="setup_scroll" type="id" />
     <item name="setup_nav_setup" type="id" />
     <item name="setup_readiness" type="id" />
     <item name="setup_host_actions" type="id" />
