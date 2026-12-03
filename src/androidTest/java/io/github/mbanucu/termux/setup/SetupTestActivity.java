@@ -4,7 +4,9 @@
  */
 package io.github.mbanucu.termux.setup;
 
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.os.Looper;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -59,6 +61,8 @@ public final class SetupTestActivity extends SetupActivity {
     static final String HOST_ACTION_GATED_DESCRIPTION =
             "Opens the host app when the agent is installed";
 
+    private static boolean forceNight;
+
     private final Map<String, Integer> hostActionRunCounts = new HashMap<>();
     private boolean hostActionOffMainThread;
     private int sentCommandCount;
@@ -99,6 +103,31 @@ public final class SetupTestActivity extends SetupActivity {
                 delegate.close();
             }
         };
+    }
+
+    /**
+     * Makes the next activity instance resolve a night configuration.
+     *
+     * <p>The override has to happen in {@link #attachBaseContext(Context)},
+     * before the activity has created its resources. The capture tests switch
+     * this on for the night screenshots and back off afterwards, so the real
+     * screenshots exercise the same {@code uiMode} branch as a system theme
+     * change.
+     */
+    static void forceNight(boolean force) {
+        forceNight = force;
+    }
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        if (forceNight) {
+            Configuration night = new Configuration(
+                    newBase.getResources().getConfiguration());
+            night.uiMode = (night.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                    | Configuration.UI_MODE_NIGHT_YES;
+            applyOverrideConfiguration(night);
+        }
+        super.attachBaseContext(newBase);
     }
 
     @Override

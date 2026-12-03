@@ -56,6 +56,7 @@ public final class SetupScreensCaptureTest {
     private ActivityScenario<SetupTestActivity> scenario;
     private UiDevice device;
     private File outputDir;
+    private boolean forcedNight;
 
     @Before
     public void setUp() {
@@ -71,6 +72,10 @@ public final class SetupScreensCaptureTest {
         if (scenario != null) {
             scenario.close();
             scenario = null;
+        }
+        if (forcedNight) {
+            SetupTestActivity.forceNight(false);
+            forcedNight = false;
         }
     }
 
@@ -194,6 +199,71 @@ public final class SetupScreensCaptureTest {
         capture("menu");
     }
 
+    @Test
+    public void capturesNightOverviewWithHostActions() {
+        launchNight(SetupTestAgent.MINIMAL, null, SetupTestActivity.HOST_ACTIONS_SINGLE);
+        waitForPage(R.string.setup_page_overview);
+        onView(withText(SetupTestActivity.HOST_ACTION_LABEL)).perform(scrollTo())
+                .check(matches(isDisplayed()));
+
+        capture("night-overview");
+    }
+
+    @Test
+    public void capturesNightSetupWithReadyTermux() {
+        launchNight(SetupTestAgent.MINIMAL);
+        waitForPage(R.string.setup_page_overview);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPage(R.string.setup_page_setup);
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+
+        capture("night-setup");
+    }
+
+    @Test
+    public void capturesNightConsent() {
+        launchNight(SetupTestAgent.MINIMAL);
+        waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_install)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
+
+        capture("night-consent");
+    }
+
+    @Test
+    public void capturesNightResult() {
+        launchNight(SetupTestAgent.MINIMAL);
+        waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_install)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForEnabled(R.id.setup_check, COMMAND_TIMEOUT_MS);
+
+        capture("night-result");
+    }
+
+    @Test
+    public void capturesNightHelpPage() {
+        launchNight(SetupTestAgent.MINIMAL);
+        waitForPage(R.string.setup_page_overview);
+        navigateTo(R.id.setup_menu_help);
+        waitForPage(R.string.setup_page_help);
+        waitForPresent(R.id.setup_help_group_before, READY_TIMEOUT_MS);
+
+        capture("night-help");
+    }
+
+    @Test
+    public void capturesNightAboutPage() {
+        launchNight(SetupTestAgent.MINIMAL);
+        waitForPage(R.string.setup_page_overview);
+        navigateTo(R.id.setup_menu_about);
+        waitForPage(R.string.setup_page_about);
+        waitForPresent(R.id.setup_about_app, READY_TIMEOUT_MS);
+
+        capture("night-about");
+    }
+
     private void capture(String name) {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         SystemClock.sleep(300L);
@@ -230,6 +300,16 @@ public final class SetupScreensCaptureTest {
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         scenario = ActivityScenario.launch(intent);
+    }
+
+    private void launchNight(String recipe) {
+        launchNight(recipe, null, null);
+    }
+
+    private void launchNight(String recipe, String probes, String hostActions) {
+        SetupTestActivity.forceNight(true);
+        forcedNight = true;
+        launch(recipe, probes, hostActions);
     }
 
     private static void openMenu() {

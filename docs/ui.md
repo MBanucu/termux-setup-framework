@@ -23,6 +23,34 @@ layout, type, spacing and colours are the shipped framework, not a mockup.
 | [About](#about) | App, framework, recipe, license and support information. |
 | [Menu](#menu-and-version-footer) | The hamburger menu, the current-page marker, app actions and the version footer. |
 
+## Dark theme
+
+The screens follow the system night mode. `SetupTheme` selects a fixed night
+palette when `uiMode` is `UI_MODE_NIGHT_YES`, so a host whose activity theme is
+light-only still gets dark pages after the normal configuration recreation. A
+host that already supplies a dark theme is detected from its background colour.
+The terminal keeps its own dark palette in both modes; only the surrounding
+cards, text and controls change.
+
+The status and navigation bars take the page background, and their icons switch
+between dark and light with the palette. Text, muted text, borders, status
+colours and the primary button are checked against the page background and card
+surface in both modes. A host accent that is too dark or too light is lifted
+only enough to stay readable, and the primary label is the darker or lighter
+on-colour with the higher contrast.
+
+| Overview | Setup |
+|---|---|
+| ![Overview in dark mode](images/ui/night-overview.png) | ![Setup in dark mode](images/ui/night-setup.png) |
+
+| Consent | Result |
+|---|---|
+| ![Consent in dark mode](images/ui/night-consent.png) | ![Result in dark mode](images/ui/night-result.png) |
+
+| Help | About |
+|---|---|
+| ![Help in dark mode](images/ui/night-help.png) | ![About in dark mode](images/ui/night-about.png) |
+
 ## Overview
 
 ![Overview page with readiness, agent status and a host action](images/ui/overview.png)
