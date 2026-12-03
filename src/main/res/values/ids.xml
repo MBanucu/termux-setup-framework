@@ -28,23 +28,17 @@
     <item name="setup_nav_setup" type="id" />
     <item name="setup_readiness" type="id" />
     <item name="setup_host_actions" type="id" />
-    <item name="setup_info_what" type="id" />
     <item name="setup_info_readiness" type="id" />
-    <item name="setup_info_termux" type="id" />
-    <item name="setup_info_permission" type="id" />
-    <item name="setup_info_external" type="id" />
     <item name="setup_info_status" type="id" />
-    <item name="setup_info_primary_action" type="id" />
-    <item name="setup_info_reinstall" type="id" />
-    <item name="setup_info_check" type="id" />
-    <item name="setup_info_uninstall" type="id" />
-    <item name="setup_info_refresh" type="id" />
-    <item name="setup_info_install_termux" type="id" />
-    <item name="setup_info_grant" type="id" />
-    <item name="setup_info_open_settings" type="id" />
+    <item name="setup_info_actions" type="id" />
+    <item name="setup_info_fix_termux" type="id" />
     <item name="setup_info_diagnostics" type="id" />
     <item name="setup_info_about_version" type="id" />
-    <item name="setup_info_about_framework" type="id" />
+    <item name="setup_actions_title" type="id" />
+    <item name="setup_fix_termux_title" type="id" />
+    <item name="setup_readiness_row_termux" type="id" />
+    <item name="setup_readiness_row_permission" type="id" />
+    <item name="setup_readiness_row_external" type="id" />
     <item name="setup_help_group_before" type="id" />
     <item name="setup_help_group_setup" type="id" />
     <item name="setup_help_group_failures" type="id" />

@@ -49,7 +49,8 @@
     <string name="setup_about_copied">Support info copied.</string>
 
     <string name="setup_help_intro">Short explanations for the checks and actions in this app.</string>
-    <string name="setup_help_close">OK</string>
+    <string name="setup_help_close">Close</string>
+    <string name="setup_help_learn_more">Learn more in Help</string>
     <string name="setup_help_row_collapsed">%1$s, opens explanation</string>
     <string name="setup_help_row_expanded">%1$s, closes explanation</string>
     <string name="setup_help_row_state">%1$s, %2$s</string>
@@ -61,11 +62,11 @@
     <string name="setup_help_group_about">About this app</string>
 
     <string name="setup_help_what_title">What this app does</string>
-    <string name="setup_help_what_body">This app installs, checks, opens or removes %1$s inside Termux. Install and uninstall show the exact command and ask before sending it; check and open send only the recipe\'s declared command. The setup screen never sends anything by itself.</string>
+    <string name="setup_help_what_body">This app installs, checks, opens or removes %1$s inside Termux. Install and uninstall show the exact command first; check and open send only the command the agent declares. The app never sends anything by itself.</string>
     <string name="setup_help_what_description">About what this app does</string>
 
     <string name="setup_help_readiness_title">How readiness is checked</string>
-    <string name="setup_help_readiness_body">The app asks Android whether Termux is installed and whether this app holds the RUN_COMMAND permission. Termux keeps allow-external-apps in its private files, so the app cannot read it directly; that check stays unknown until Termux accepts or refuses a command.</string>
+    <string name="setup_help_readiness_body">This page asks Android whether Termux is installed and whether this app may run commands in it. One Termux setting stays private, so allow-external-apps remains Unknown until Termux accepts or refuses a command.</string>
     <string name="setup_help_readiness_description">About how readiness is checked</string>
 
     <string name="setup_help_termux_title">Termux</string>
@@ -73,43 +74,43 @@
     <string name="setup_help_termux_description">About the Termux check</string>
 
     <string name="setup_help_permission_title">RUN_COMMAND permission</string>
-    <string name="setup_help_permission_body">Android must grant this app the com.termux.permission.RUN_COMMAND permission before it can ask Termux to run a command. Use Grant Termux permission and allow the request. If the request does not appear, allow the permission in Android app settings.</string>
+    <string name="setup_help_permission_body">Android must allow this app to run commands in Termux. Tap Grant Termux permission and allow the request. If no request appears, use Open app settings.</string>
     <string name="setup_help_permission_description">About the RUN_COMMAND permission check</string>
 
     <string name="setup_help_external_title">allow-external-apps</string>
-    <string name="setup_help_external_body">Termux only accepts commands from other apps when allow-external-apps is enabled in its private settings. The app cannot read that setting, so the check may stay unknown. If Termux refuses a command, run the command shown in the allow-external-apps row on the Setup page inside Termux.</string>
+    <string name="setup_help_external_body">Termux only accepts commands from other apps when allow-external-apps is enabled in its private settings. This app cannot read that setting, so the check may stay Unknown. If Termux refuses a command, run the command shown in the allow-external-apps row on the Setup page inside Termux.</string>
     <string name="setup_help_external_description">About the allow-external-apps check</string>
 
     <string name="setup_help_status_title">What the status means</string>
-    <string name="setup_help_status_body">The status comes from the recipe\'s read-only check command. Installed, version, package and runtime values are reported by that command. A missing status means no check has run yet; an error line is the command\'s own explanation. Nothing here is guessed by the app.</string>
+    <string name="setup_help_status_body">This is what the last check found: whether the agent is installed, its version and any error. It comes from a read-only command, not a guess. Run Check now if it looks out of date.</string>
     <string name="setup_help_status_description">About the agent status</string>
 
-    <string name="setup_help_primary_title">Install, open and check</string>
-    <string name="setup_help_primary_body">Install shows the exact command and asks before sending it to Termux. Open starts %1$s in Termux when the recipe supports it. Check runs a read-only status command and reports what it finds; it does not change the installation.</string>
-    <string name="setup_help_primary_description">About the primary action</string>
+    <string name="setup_help_primary_title">What the setup actions do</string>
+    <string name="setup_help_primary_body">Install and Reinstall show the exact command before anything runs. Open starts the agent in Termux. Check only reads the current status. Uninstall lists the agent\'s removal options, and Refresh only rechecks Termux readiness.</string>
+    <string name="setup_help_primary_description">About the setup actions</string>
 
     <string name="setup_help_reinstall_title">Reinstall</string>
-    <string name="setup_help_reinstall_body">Reinstall runs the same install command again. On a fresh setup the button says Install and creates the first installation; later it replaces or updates %1$s. The command preview is shown before anything runs.</string>
+    <string name="setup_help_reinstall_body">Reinstall runs the install command again. On a first setup the button says Install; later it replaces or updates %1$s. The command is shown before anything runs.</string>
     <string name="setup_help_reinstall_description">About install or reinstall</string>
 
     <string name="setup_help_check_title">Check setup</string>
-    <string name="setup_help_check_body">Check setup and Check now run the recipe\'s read-only check command in Termux and show the parsed status. Use them after a change, or when the status looks out of date. They do not install or remove anything.</string>
+    <string name="setup_help_check_body">Check setup and Check now run a read-only status check in Termux and show what it finds. Use them after a change or when the status looks out of date. They do not install or remove anything.</string>
     <string name="setup_help_check_description">About Check setup</string>
 
     <string name="setup_help_uninstall_title">Uninstall</string>
-    <string name="setup_help_uninstall_body">Uninstall offers only the removal options the recipe declares. You choose one, see its exact command and confirm before anything runs. An option marked as destructive may also delete %1$s user data.</string>
+    <string name="setup_help_uninstall_body">Uninstall offers only the removal options the agent declares. You choose one, see its exact command and confirm before anything runs. A destructive option may also delete %1$s user data.</string>
     <string name="setup_help_uninstall_description">About Uninstall</string>
 
     <string name="setup_help_refresh_title">Refresh</string>
-    <string name="setup_help_refresh_body">Refresh runs the Termux readiness checks again. Use it after installing Termux, granting the RUN_COMMAND permission, or changing allow-external-apps. It does not run the recipe\'s install or check command.</string>
+    <string name="setup_help_refresh_body">Refresh runs the Termux readiness checks again. Use it after installing Termux, granting the RUN_COMMAND permission or changing allow-external-apps. It does not run the agent\'s install or check command.</string>
     <string name="setup_help_refresh_description">About Refresh</string>
 
     <string name="setup_help_install_termux_title">Install Termux</string>
-    <string name="setup_help_install_termux_body">Install Termux opens the Termux listing on F-Droid in your browser. Install Termux there, open it once so its bootstrap finishes, then return and refresh the readiness check.</string>
+    <string name="setup_help_install_termux_body">Install Termux opens the Termux page on F-Droid. Install it there, open it once so setup can finish, then return and refresh this check.</string>
     <string name="setup_help_install_termux_description">About Install Termux</string>
 
     <string name="setup_help_grant_title">Grant Termux permission</string>
-    <string name="setup_help_grant_body">Grant Termux permission asks Android for com.termux.permission.RUN_COMMAND. Allow the request so this app can ask Termux to run commands. If Android does not show the request, use Open app settings instead.</string>
+    <string name="setup_help_grant_body">Grant Termux permission asks Android for access to run commands in Termux. Allow the request, then refresh. If Android does not show it, use Open app settings.</string>
     <string name="setup_help_grant_description">About Grant Termux permission</string>
 
     <string name="setup_help_settings_title">Open app settings</string>
@@ -117,11 +118,11 @@
     <string name="setup_help_settings_description">About Open app settings</string>
 
     <string name="setup_help_diagnostics_title">What diagnostics contains</string>
-    <string name="setup_help_diagnostics_body">Diagnostics lists the app and framework versions, the recipe, Termux readiness, the parsed agent status, the last command with its exit code, and the command output. Copy diagnostics puts the complete report on the clipboard; Share sends the same text through another app.</string>
+    <string name="setup_help_diagnostics_body">Diagnostics gathers the app, framework, Termux and agent details and the last command output. Copy puts the full report on the clipboard; Share sends it to another app.</string>
     <string name="setup_help_diagnostics_description">About diagnostics</string>
 
     <string name="setup_help_report_title">What to include in a bug report</string>
-    <string name="setup_help_report_body">Include the app and framework versions, the recipe id, the Android version and the exact error or command output. Copy diagnostics on the Tools page puts the complete report on the clipboard; remove anything private before sharing.</string>
+    <string name="setup_help_report_body">Include the app and framework versions, the agent name, your Android version and the exact error. Copy support info on About or Copy diagnostics on Tools puts that report on the clipboard.</string>
     <string name="setup_help_report_description">About what to include in a bug report</string>
 
     <string name="setup_readiness_ready">Termux is ready</string>
@@ -130,6 +131,8 @@
     <string name="setup_readiness_unknown">Readiness not checked yet</string>
     <string name="setup_readiness_ready_detail">Commands can run in Termux.</string>
     <string name="setup_readiness_setup_hint">Open Setup for details and fixes.</string>
+    <string name="setup_readiness_row_description">%1$s: %2$s</string>
+    <string name="setup_fix_termux_title">Fix Termux</string>
     <string name="setup_tools_explanation">Diagnostics lists the app, framework, Termux readiness, agent status and last command, and can copy or share the complete report.</string>
 
     <string name="setup_preflight_title">Termux readiness</string>

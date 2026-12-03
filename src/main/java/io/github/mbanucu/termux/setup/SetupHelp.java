@@ -11,11 +11,14 @@ import java.util.List;
 /**
  * The single registry of contextual help topics.
  *
- * <p>Every {@code ⓘ} button and the Help page read from this enum. A topic has
- * a stable id, a title, a body, a content description, a stable Help row id and
- * exactly one group. The text lives in {@code strings.xml}; a body that needs
- * the recipe's display name uses {@code %1$s}. Nothing here names an agent or a
- * product.
+ * <p>Every info button and the Help page read from this enum. A topic has a
+ * stable id, a title, a body, a content description, a stable Help row id and
+ * exactly one group. Inline controls are deliberately few: one per readiness
+ * card, status card and action group, plus the About version, so the same entry
+ * is the short dialog copy and the full Help row. The text lives in
+ * {@code strings.xml}; a body that
+ * needs the recipe's display name uses {@code %1$s}. Nothing here names an
+ * agent or a product.
  *
  * <p>The registry is plain Java so the JVM tests can check the ids, resources
  * and groups without an Android runtime. The Help page must never keep a second

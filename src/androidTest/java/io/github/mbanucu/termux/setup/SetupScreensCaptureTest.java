@@ -155,6 +155,8 @@ public final class SetupScreensCaptureTest {
         waitForPage(R.string.setup_page_setup);
         waitForPresent(R.id.setup_grant, READY_TIMEOUT_MS);
         waitForPresent(R.id.setup_open_settings, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_open_settings)).perform(scrollTo())
+                .check(matches(isDisplayed()));
 
         capture("setup-missing-permission");
     }
@@ -218,6 +220,56 @@ public final class SetupScreensCaptureTest {
             capture("uninstall-large-font");
         } finally {
             setFontScale(device, "1.0");
+        }
+    }
+
+    @Test
+    public void capturesSetupInfoDialog() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPage(R.string.setup_page_overview);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPage(R.string.setup_page_setup);
+        waitForPresent(R.id.setup_info_readiness, READY_TIMEOUT_MS);
+
+        onView(withId(R.id.setup_info_readiness)).perform(scrollTo(), click());
+        onView(withText(R.string.setup_help_learn_more)).inRoot(isDialog())
+                .check(matches(isDisplayed()));
+
+        capture("setup-info-dialog");
+    }
+
+    @Test
+    public void capturesHelpLinkedFromSetup() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPage(R.string.setup_page_overview);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPage(R.string.setup_page_setup);
+        waitForPresent(R.id.setup_info_status, READY_TIMEOUT_MS);
+
+        onView(withId(R.id.setup_info_status)).perform(scrollTo(), click());
+        onView(withText(R.string.setup_help_learn_more)).inRoot(isDialog())
+                .perform(click());
+        waitForPage(R.string.setup_page_help);
+        waitFor(SetupHelp.STATUS.rowId(), READY_TIMEOUT_MS, isDisplayed());
+
+        capture("help-linked");
+    }
+
+    @Test
+    public void capturesSetupAtLargeFontScale() {
+        SetupTestActivity.setFontScaleOverride(1.3f);
+        try {
+            launch(SetupTestAgent.MINIMAL);
+            waitForPage(R.string.setup_page_overview);
+            navigateTo(R.id.setup_menu_setup);
+            waitForPage(R.string.setup_page_setup);
+            waitForPresent(R.id.setup_info_actions, READY_TIMEOUT_MS);
+            onView(withId(R.id.setup_refresh)).perform(scrollTo())
+                    .check(matches(isDisplayed()));
+
+            capture("setup-large-font");
+        } finally {
+            SetupTestActivity.setFontScaleOverride(0f);
         }
     }
 
