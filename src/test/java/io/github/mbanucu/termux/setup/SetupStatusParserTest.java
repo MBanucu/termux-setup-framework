@@ -91,4 +91,28 @@ public final class SetupStatusParserTest {
         SetupStatus status = SetupStatusParser.parse(output, 1L);
         assertEquals(output, status.rawOutput());
     }
+
+    @Test
+    public void statusOnlyAcceptsRecognizedKeysAndAnsiOrBlankLines() {
+        assertTrue(SetupStatusParser.isStatusOnly(
+                "SETUP_INSTALLED=true\n"
+                        + "SETUP_VERSION=1.2.3\n"
+                        + "SETUP_PACKAGE=installed\n"
+                        + "SETUP_RUNTIME=ready\n"));
+        assertTrue(SetupStatusParser.isStatusOnly(
+                "\u001B[32mSETUP_INSTALLED=true\u001B[0m\r\n\r\n"));
+        assertTrue(SetupStatusParser.isStatusOnly("SETUP_INSTALLED=false\n"));
+    }
+
+    @Test
+    public void statusOnlyRejectsAnythingTheStatusCardCannotShow() {
+        assertFalse(SetupStatusParser.isStatusOnly(null));
+        assertFalse(SetupStatusParser.isStatusOnly(""));
+        assertFalse(SetupStatusParser.isStatusOnly("\n \r\n"));
+        assertFalse(SetupStatusParser.isStatusOnly(
+                "checking...\nSETUP_INSTALLED=true\n"));
+        assertFalse(SetupStatusParser.isStatusOnly(
+                "SETUP_INSTALLED=true\nnotice=ignored\n"));
+        assertFalse(SetupStatusParser.isStatusOnly("SETUP_INSTALLED\n"));
+    }
 }

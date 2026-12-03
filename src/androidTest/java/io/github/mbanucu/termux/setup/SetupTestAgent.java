@@ -31,11 +31,14 @@ final class SetupTestAgent implements SetupAgent {
     static final String GRID = "grid";
     static final String HISTORY = "history";
     static final String SLOW = "slow";
+    static final String DETAILS = "details";
 
     static final String INSTALL_OUTPUT = "synthetic install complete";
     static final String OPEN_OUTPUT = "synthetic open";
     static final String UNINSTALL_OUTPUT = "synthetic uninstall";
     static final String PURGE_OUTPUT = "synthetic purge --purge";
+    static final String DETAILS_LINE = "synthetic check details";
+    static final String LF_ONLY_DETAIL = "synthetic lf-only detail";
     static final String LF_ONLY_FIRST_LINE = "SETUP_INSTALLED=false";
     static final String LF_ONLY_SECOND_LINE = "SETUP_PACKAGE=installed";
     static final String PROGRESS_PREFIX = "Building dependency tree...";
@@ -53,8 +56,15 @@ final class SetupTestAgent implements SetupAgent {
                     + "SETUP_PACKAGE=installed\\n"
                     + "SETUP_RUNTIME=ready\\n'";
     private static final String LF_ONLY_CHECK_COMMAND =
-            "printf '" + LF_ONLY_FIRST_LINE + "\\n"
+            "printf '" + LF_ONLY_DETAIL + "\\n"
+                    + LF_ONLY_FIRST_LINE + "\\n"
                     + LF_ONLY_SECOND_LINE + "\\n'";
+    private static final String DETAILS_CHECK_COMMAND =
+            "printf '" + DETAILS_LINE + "\\n"
+                    + "SETUP_INSTALLED=true\\n"
+                    + "SETUP_VERSION=1.2.3\\n"
+                    + "SETUP_PACKAGE=installed\\n"
+                    + "SETUP_RUNTIME=ready\\n'";
     private static final String PROGRESS_CHECK_COMMAND =
             "printf '" + PROGRESS_PREFIX + " 50%%\\r"
                     + PROGRESS_PREFIX + " 50%%\\r"
@@ -110,6 +120,9 @@ final class SetupTestAgent implements SetupAgent {
         if (SLOW.equals(recipe)) {
             return new SetupTestAgent(SLOW);
         }
+        if (DETAILS.equals(recipe)) {
+            return new SetupTestAgent(DETAILS);
+        }
         return new SetupTestAgent(MINIMAL);
     }
 
@@ -137,6 +150,10 @@ final class SetupTestAgent implements SetupAgent {
         return SLOW.equals(recipe);
     }
 
+    private boolean details() {
+        return DETAILS.equals(recipe);
+    }
+
     @Override
     public String id() {
         if (full()) {
@@ -153,6 +170,9 @@ final class SetupTestAgent implements SetupAgent {
         }
         if (slow()) {
             return "synthetic-slow";
+        }
+        if (details()) {
+            return "synthetic-details";
         }
         return lfOnly() ? "synthetic-lf-only" : "synthetic-minimal";
     }
@@ -173,6 +193,9 @@ final class SetupTestAgent implements SetupAgent {
         }
         if (slow()) {
             return "Synthetic Slow";
+        }
+        if (details()) {
+            return "Synthetic Details";
         }
         return lfOnly() ? "Synthetic LF Only" : "Synthetic Minimal";
     }
@@ -204,6 +227,9 @@ final class SetupTestAgent implements SetupAgent {
         }
         if (history()) {
             return HISTORY_CHECK_COMMAND;
+        }
+        if (details()) {
+            return DETAILS_CHECK_COMMAND;
         }
         return lfOnly() ? LF_ONLY_CHECK_COMMAND : CHECK_COMMAND;
     }
