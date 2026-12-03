@@ -41,6 +41,17 @@ final class SetupLayout {
      */
     static final int COMMAND_PREVIEW_HEIGHT_DP = 160;
 
+    /** The navigation menu width on a phone. */
+    static final int MENU_PHONE_WIDTH_DP = 320;
+    /** The navigation menu width on a tablet. */
+    static final int MENU_TABLET_WIDTH_DP = 360;
+    /** From this width the menu uses the tablet measurement. */
+    static final int MENU_TABLET_MIN_WIDTH_DP = 600;
+    /** The menu surface starts this far from the left edge, under the hamburger. */
+    static final int MENU_SIDE_MARGIN_DP = 8;
+    /** The scrim stays visible on the trailing edge by at least this much. */
+    static final int MENU_MIN_TRAILING_GAP_DP = 24;
+
     private SetupLayout() {
     }
 
@@ -78,6 +89,26 @@ final class SetupLayout {
      */
     static int px(int valueDp, float density) {
         return Math.round(valueDp * density);
+    }
+
+    /**
+     * The width of the navigation menu surface.
+     *
+     * <p>A phone gets a 320dp drawer and a tablet a 360dp one, capped so the
+     * scrim remains visible on the right. A narrow window, such as a split
+     * screen, keeps a smaller drawer rather than filling the page.
+     *
+     * @param windowWidthPx the current window width in pixels
+     * @param smallestWidthDp the configuration's smallest screen width in dp
+     * @param density the display density
+     * @return the drawer width in pixels, never negative
+     */
+    static int menuWidthPx(int windowWidthPx, int smallestWidthDp, float density) {
+        int capDp = smallestWidthDp >= MENU_TABLET_MIN_WIDTH_DP
+                ? MENU_TABLET_WIDTH_DP : MENU_PHONE_WIDTH_DP;
+        int available = windowWidthPx - px(MENU_SIDE_MARGIN_DP, density)
+                - px(MENU_MIN_TRAILING_GAP_DP, density);
+        return Math.max(0, Math.min(px(capDp, density), available));
     }
 
     /**

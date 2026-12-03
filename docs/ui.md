@@ -23,7 +23,7 @@ layout, type, spacing and colours are the shipped framework, not a mockup.
 | [Uninstall](#consent-and-uninstall) | The removal choices and the exact selected command, with fixed Confirm/Cancel actions. |
 | [Help](#help) | Every contextual-help topic, grouped by when the user needs it. |
 | [About](#about) | App, framework, recipe, license and support information. |
-| [Menu](#menu-and-version-footer) | The hamburger menu, the current-page marker, app actions and the version footer. |
+| [Menu](#menu-and-version-footer) | The navigation drawer, the current-page marker, app actions and the version footer. |
 
 ## Dark theme
 
@@ -239,15 +239,35 @@ About contains the support information a user or maintainer needs:
 
 ## Menu and version footer
 
-The hamburger button is the leading control in the HOME top bar. It opens a
-modal menu over the current page; it does not replace the page.
+The hamburger button is the leading control in the HOME top bar and in the
+result page's app header. It opens a navigation drawer over the current page: a
+translucent scrim dims the page while a rounded, elevated surface slides in
+below the app bar, aligned with the hamburger. The surface does not replace the
+page and does not cover the top bar.
 
-![Open menu with the current Setup page marked and the version footer](images/ui/menu.png)
+![Open menu drawer with the current Setup page marked and the version footer](images/ui/menu.png)
+
+The drawer is built from platform views in the activity window. It is not a
+`Dialog` and does not use AndroidX `DrawerLayout`/`NavigationView`, so the AAR
+still has no AndroidX dependency. On a phone the surface is 320dp wide; on a
+tablet whose smallest width is at least 600dp it is 360dp. Both are capped to
+leave at least a 24dp scrim margin on the trailing edge, so a narrow
+split-screen window gets the available width instead of a full-width panel. The
+surface has a 16dp corner radius, a hairline border and 12dp elevation. On a
+short window its height stops below the app bar and the rows scroll inside the
+surface.
+
+Opening fades the scrim in and slides the surface 12dp over 180ms; closing takes
+140ms. Both are skipped when the system animator duration scale is zero, so the
+menu does not delay a user who removed motion. The page behind the scrim is
+hidden from accessibility while the drawer is open; the pane is announced as
+**Go to** and the rows keep the order below.
 
 The menu lists Overview, Setup, Tools (only with `Capability.DIAGNOSTICS`),
 Help and About. The current destination is marked with a check and a bordered
 row, for example `Setup  ✓`; it is also announced as "Setup, current page" to a
-screen reader. Every row is at least 48dp high.
+screen reader. Every row is at least 48dp high. The row order — Overview, Setup,
+Tools, Help, About, **App actions**, footer — is the TalkBack order.
 
 When the host declares actions, an **App actions** heading and one row per
 action appear before the footer. The footer shows the host label, the app
@@ -261,6 +281,9 @@ Version 1.2.3 (42) · Framework 0.3.3
 The footer is itself a 48dp target with a TalkBack description; tapping it
 closes the menu and opens About. This keeps the version reachable from every
 HOME page without adding it to the top bar.
+
+Back or a tap on the scrim closes the drawer and stays on the current page. The
+scrim is not a TalkBack stop; only the drawer's heading, rows and footer are.
 
 ## Back behavior
 

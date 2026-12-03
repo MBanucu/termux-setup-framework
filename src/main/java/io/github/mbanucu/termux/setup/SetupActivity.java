@@ -99,7 +99,10 @@ public abstract class SetupActivity extends Activity {
     private TerminalView terminal;
     private Destination destination = Destination.OVERVIEW;
     private Destination checkOrigin = Destination.SETUP;
-    private Dialog menuDialog;
+    private FrameLayout menuOverlay;
+    private boolean menuOpen;
+    private View menuBackgroundView;
+    private int menuBackgroundAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO;
     private AlertDialog stopListeningDialog;
     private LinearLayout homeRoot;
     private FrameLayout homeContent;
@@ -222,10 +225,7 @@ public abstract class SetupActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (menuDialog != null) {
-            menuDialog.dismiss();
-            menuDialog = null;
-        }
+        dismissMenu(false);
         if (stopListeningDialog != null) {
             stopListeningDialog.dismiss();
             stopListeningDialog = null;
@@ -249,8 +249,8 @@ public abstract class SetupActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (menuDialog != null && menuDialog.isShowing()) {
-            menuDialog.dismiss();
+        if (menuOpen || menuOverlay != null) {
+            dismissMenu(true);
             return;
         }
         if (stopListeningDialog != null && stopListeningDialog.isShowing()) {
@@ -456,7 +456,7 @@ public abstract class SetupActivity extends Activity {
         menu.setMinHeight(dp(48));
         menu.setMinimumHeight(dp(48));
         menu.setBackgroundColor(Color.TRANSPARENT);
-        menu.setOnClickListener(v -> showMenu());
+        menu.setOnClickListener(v -> showMenu(v));
         return menu;
     }
 
@@ -1030,9 +1030,7 @@ public abstract class SetupActivity extends Activity {
     }
 
     private void showHelp(SetupHelp topic) {
-        if (menuDialog != null && menuDialog.isShowing()) {
-            menuDialog.dismiss();
-        }
+        dismissMenu(false);
         if (topic == null || agent == null) {
             return;
         }
@@ -1043,19 +1041,38 @@ public abstract class SetupActivity extends Activity {
                 .show();
     }
 
-    private void showMenu() {
-        if (menuDialog != null && menuDialog.isShowing()) {
-            menuDialog.dismiss();
+    private void showMenu(View anchor) {
+        if (menuOpen) {
+            dismissMenu(true);
+            return;
+        }
+        if (menuOverlay != null) {
+            clearMenuOverlay(menuOverlay);
+        }
+        if (anchor == null || anchor.getWindowToken() == null) {
             return;
         }
 
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        View decor = getWindow().getDecorView();
+        int windowWidth = decor.getWidth() > 0 ? decor.getWidth() : metrics.widthPixels;
+        int windowHeight = decor.getHeight() > 0 ? decor.getHeight() : metrics.heightPixels;
+        int width = SetupLayout.menuWidthPx(windowWidth,
+                getResources().getConfiguration().smallestScreenWidthDp, metrics.density);
+        if (width <= 0) {
+            return;
+        }
+        int topMargin = menuTopMargin(anchor, decor);
+        int maxHeight = Math.max(dp(96), windowHeight - topMargin - dp(16));
+
         LinearLayout content = new LinearLayout(this);
+        content.setId(R.id.setup_menu_content);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(8), dp(12), dp(8), dp(8));
-        content.setBackgroundColor(theme.surface());
 
         TextView heading = text(getString(R.string.setup_menu_title), 16,
                 theme.muted(), true);
+        heading.setId(R.id.setup_menu_heading);
         heading.setPadding(dp(20), dp(4), dp(20), dp(12));
         content.addView(heading);
 
@@ -1083,31 +1100,175 @@ public abstract class SetupActivity extends Activity {
         version.setLineSpacing(0f, 1.15f);
         footer.addView(version);
         footer.setOnClickListener(v -> {
-            Dialog open = menuDialog;
-            if (open != null) {
-                open.dismiss();
-            }
+            dismissMenu(false);
             selectDestination(Destination.ABOUT);
         });
         content.addView(footer);
 
-        Dialog dialog = new Dialog(this);
-        dialog.setContentView(content);
-        dialog.setCanceledOnTouchOutside(true);
-        dialog.setOnDismissListener(closed -> {
-            if (menuDialog == closed) {
-                menuDialog = null;
-            }
-        });
-        menuDialog = dialog;
-        dialog.show();
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(new ColorDrawable(theme.surface()));
-            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.WRAP_CONTENT);
-            window.setGravity(Gravity.TOP);
+        content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int panelHeight = Math.max(dp(48),
+                Math.min(content.getMeasuredHeight(), maxHeight));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(content, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT));
+
+        FrameLayout panel = new FrameLayout(this);
+        panel.setId(R.id.setup_menu_drawer);
+        panel.setBackground(shape(theme.surface(), theme.border(), dp(16)));
+        panel.setClipToOutline(true);
+        panel.setElevation(dp(12));
+        // Rows and the scroll view keep their own gestures; a tap on the
+        // surface padding must not fall through to the dismissible scrim.
+        panel.setOnTouchListener((view, event) -> true);
+        panel.addView(scroll, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
+        View scrim = new View(this);
+        scrim.setId(R.id.setup_menu_scrim);
+        scrim.setBackgroundColor(0x66000000);
+        scrim.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        scrim.setOnClickListener(v -> dismissMenu(true));
+
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setClipChildren(false);
+        overlay.setClipToPadding(false);
+        overlay.addView(scrim, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        FrameLayout.LayoutParams panelParams =
+                new FrameLayout.LayoutParams(width, panelHeight);
+        panelParams.gravity = Gravity.TOP | Gravity.START;
+        panelParams.leftMargin = dp(SetupLayout.MENU_SIDE_MARGIN_DP);
+        panelParams.topMargin = topMargin;
+        overlay.addView(panel, panelParams);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            overlay.setAccessibilityPaneTitle(getString(R.string.setup_menu_title));
         }
+
+        menuBackgroundView = contentRootView();
+        if (menuBackgroundView != null) {
+            menuBackgroundAccessibility =
+                    menuBackgroundView.getImportantForAccessibility();
+            menuBackgroundView.setImportantForAccessibility(
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        }
+
+        menuOverlay = overlay;
+        menuOpen = true;
+        ((ViewGroup) decor).addView(overlay, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        int duration = menuAnimationDuration(180);
+        if (duration > 0) {
+            scrim.setAlpha(0f);
+            panel.setAlpha(0f);
+            panel.setTranslationX(-dp(12));
+            scrim.animate().alpha(1f).setDuration(duration).start();
+            panel.animate().alpha(1f).translationX(0f).setDuration(duration).start();
+        }
+    }
+
+    /**
+     * The top of the menu surface, just below the app bar.
+     *
+     * <p>The bar and the decor are both measured in window coordinates, so
+     * the result is independent of the stage that supplied the button.
+     */
+    private int menuTopMargin(View anchor, View decor) {
+        View bar = anchor.getParent() instanceof View ? (View) anchor.getParent() : anchor;
+        int[] barLocation = new int[2];
+        int[] decorLocation = new int[2];
+        bar.getLocationInWindow(barLocation);
+        decor.getLocationInWindow(decorLocation);
+        int barBottom = barLocation[1] - decorLocation[1] + bar.getHeight();
+        return Math.max(0, barBottom + dp(4));
+    }
+
+    private View contentRootView() {
+        ViewGroup content = findViewById(android.R.id.content);
+        return content == null || content.getChildCount() == 0
+                ? null : content.getChildAt(0);
+    }
+
+    /**
+     * Closes the menu, optionally with the short slide-out animation.
+     *
+     * <p>The menu is not a {@code Dialog}, so it does not own a window and
+     * Back never leaves the page while it is open. The scrim and the surface
+     * animate independently, then the whole overlay is removed.
+     */
+    private void dismissMenu(boolean animate) {
+        if (!menuOpen) {
+            if (menuOverlay != null) {
+                clearMenuOverlay(menuOverlay);
+            }
+            return;
+        }
+        menuOpen = false;
+        FrameLayout overlay = menuOverlay;
+        if (overlay == null) {
+            restoreMenuBackgroundAccessibility();
+            return;
+        }
+        FrameLayout panel = overlay.findViewById(R.id.setup_menu_drawer);
+        View scrim = overlay.findViewById(R.id.setup_menu_scrim);
+        int duration = animate ? menuAnimationDuration(140) : 0;
+        if (duration <= 0 || panel == null) {
+            clearMenuOverlay(overlay);
+            return;
+        }
+        if (scrim != null) {
+            scrim.animate().alpha(0f).setDuration(duration).start();
+        }
+        panel.animate().alpha(0f).translationX(-dp(12)).setDuration(duration)
+                .withEndAction(() -> {
+                    if (menuOverlay == overlay) {
+                        clearMenuOverlay(overlay);
+                    }
+                })
+                .start();
+    }
+
+    private void clearMenuOverlay(FrameLayout overlay) {
+        if (overlay == null || menuOverlay != overlay) {
+            return;
+        }
+        menuOverlay = null;
+        ViewGroup parent = (ViewGroup) overlay.getParent();
+        if (parent != null) {
+            parent.removeView(overlay);
+        }
+        restoreMenuBackgroundAccessibility();
+    }
+
+    private void restoreMenuBackgroundAccessibility() {
+        if (menuBackgroundView != null) {
+            menuBackgroundView.setImportantForAccessibility(menuBackgroundAccessibility);
+            menuBackgroundView = null;
+        }
+    }
+
+    /**
+     * The menu animation duration, or zero when animations are switched off.
+     *
+     * <p>The system animation scale is honoured explicitly: the emulator suite
+     * disables animations, and a user who removes motion should not get a
+     * delayed menu close.
+     */
+    private int menuAnimationDuration(int baseMillis) {
+        float scale = Settings.Global.getFloat(getContentResolver(),
+                Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+        if (scale <= 0f) {
+            return 0;
+        }
+        return Math.max(1, Math.round(baseMillis * Math.min(1f, scale)));
     }
 
     private void addMenuRow(LinearLayout parent, Destination target, int id) {
@@ -1132,10 +1293,7 @@ public abstract class SetupActivity extends Activity {
             row.setBackground(shape(theme.background(), theme.border(), dp(10)));
         }
         row.setOnClickListener(v -> {
-            Dialog open = menuDialog;
-            if (open != null) {
-                open.dismiss();
-            }
+            dismissMenu(false);
             selectDestination(target);
         });
         parent.addView(row, new LinearLayout.LayoutParams(
@@ -1164,10 +1322,7 @@ public abstract class SetupActivity extends Activity {
                 if (!action.isEnabled(current)) {
                     return;
                 }
-                Dialog open = menuDialog;
-                if (open != null) {
-                    open.dismiss();
-                }
+                dismissMenu(false);
                 action.action().run();
             });
             parent.addView(row, new LinearLayout.LayoutParams(

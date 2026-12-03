@@ -21,7 +21,7 @@ the API 35 x86_64 emulator, not mockups.
 
 | Overview | Setup | Menu |
 |---|---|---|
-| [![Overview page with readiness, agent status and a host action](docs/images/ui/overview.png)](docs/ui.md#overview) | [![Setup page with ready Termux and the full readiness report](docs/images/ui/setup-ready.png)](docs/ui.md#setup) | [![Open menu with the current Setup page marked and the version footer](docs/images/ui/menu.png)](docs/ui.md#menu-and-version-footer) |
+| [![Overview page with readiness, agent status and a host action](docs/images/ui/overview.png)](docs/ui.md#overview) | [![Setup page with ready Termux and the full readiness report](docs/images/ui/setup-ready.png)](docs/ui.md#setup) | [![Open menu drawer with the current Setup page marked and the version footer](docs/images/ui/menu.png)](docs/ui.md#menu-and-version-footer) |
 | **Tools** | **Help** | **About** |
 | [![Tools page with the diagnostics entry point](docs/images/ui/tools.png)](docs/ui.md#tools) | [![Help page with grouped cards and disclosure chevrons](docs/images/ui/help.png)](docs/ui.md#help) | [![About page with app, framework, recipe and license details](docs/images/ui/about.png)](docs/ui.md#about) |
 | **Setup, missing permission** | | |
@@ -380,12 +380,16 @@ day palette comes from the activity theme's standard Android attributes and the
 night palette follows the system `uiMode`, including the status-bar icon
 appearance. A host can override `setupTheme()` to change the accent with
 `SetupTheme.withAccent(int)`; accents that would be unreadable on the resolved
-background are lifted until they meet the contrast contract. On the HOME stage
-a persistent top bar shows the
-hamburger button (`setup_menu`, content description "Open menu"), the host app
-label and the current page title. The menu is a modal platform `Dialog`; the
-current destination is marked, every row including About is at least 48dp high,
-and the footer (`setup_menu_footer`) shows the app label, the app version as
+background are lifted until they meet the contrast contract. On the HOME stage a
+persistent top bar shows the hamburger button (`setup_menu`, content description
+"Open menu"), the host app label and the current page title. The hamburger opens
+a platform-view navigation drawer anchored below the app bar: a translucent
+scrim, a rounded elevated surface (320dp on a phone, 360dp on a tablet, always
+leaving a scrim margin), a short open/close animation that yields to a zero
+animator duration scale, and Back or a scrim tap to dismiss. It is not a `Dialog`
+and adds no AndroidX `DrawerLayout`/`NavigationView` dependency. The current
+destination is marked, every row including About is at least 48dp high, and the
+footer (`setup_menu_footer`) shows the app label, the app version as
 `versionName (versionCode)`, and the framework version. The footer is itself a
 48dp clickable row with a TalkBack description and opens About. When the host
 declares actions, an **App actions** section lists one 48dp row per action before
