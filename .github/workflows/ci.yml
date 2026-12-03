@@ -4,8 +4,13 @@ name: ci
 # The AAR build still needs an Android SDK because that is the artifact the apps
 # consume, and the publishing smoke tests catch a broken POM or missing sources
 # jar before a release tag does.
+# A feature branch is covered by its pull request. Running push and
+# pull_request together starts two identical runs for every branch push, so
+# push owns main and tags while pull_request owns branches.
 on:
   push:
+    branches: [main]
+    tags: ['**']
   pull_request:
   workflow_dispatch:
 
