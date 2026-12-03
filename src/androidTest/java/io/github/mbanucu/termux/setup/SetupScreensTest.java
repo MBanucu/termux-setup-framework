@@ -140,8 +140,9 @@ public final class SetupScreensTest {
                 withText("Install Synthetic Minimal")));
 
         onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
-        waitForEnabled(R.id.setup_primary, COMMAND_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
+        waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
+        pressBack();
         waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
 
         navigateTo(R.id.setup_menu_overview);
@@ -163,8 +164,9 @@ public final class SetupScreensTest {
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
 
         onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
-        waitForEnabled(R.id.setup_primary, COMMAND_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
+        waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
+        pressBack();
         waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
 
         navigateTo(R.id.setup_menu_overview);
@@ -183,8 +185,9 @@ public final class SetupScreensTest {
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
 
         onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
-        waitForEnabled(R.id.setup_primary, COMMAND_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
+        waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
+        pressBack();
         waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
 
         navigateTo(R.id.setup_menu_overview);
@@ -688,8 +691,9 @@ public final class SetupScreensTest {
                 .check(matches(allOf(isDisplayed(), not(isEnabled()))));
 
         onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
-        waitForEnabled(R.id.setup_primary, COMMAND_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
+        waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
+        pressBack();
         waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
 
         navigateTo(R.id.setup_menu_overview);
