@@ -240,6 +240,21 @@ public final class SetupScreensCaptureTest {
     }
 
     @Test
+    public void capturesNightHelpDialog() {
+        launchNight(SetupTestAgent.MINIMAL);
+        waitForPage(R.string.setup_page_overview);
+        navigateTo(R.id.setup_menu_setup);
+        waitForPage(R.string.setup_page_setup);
+        waitForPresent(R.id.setup_info_readiness, READY_TIMEOUT_MS);
+
+        onView(withId(R.id.setup_info_readiness)).perform(scrollTo(), click());
+        onView(withText(R.string.setup_help_learn_more)).inRoot(isDialog())
+                .check(matches(isDisplayed()));
+
+        capture("night-help-dialog");
+    }
+
+    @Test
     public void capturesHelpLinkedFromSetup() {
         launch(SetupTestAgent.MINIMAL);
         waitForPage(R.string.setup_page_overview);
@@ -335,10 +350,20 @@ public final class SetupScreensCaptureTest {
     }
 
     @Test
-    public void capturesNightDestructiveUninstallConfirmation() {
+    public void capturesNightDestructiveUninstallState() {
         openDestructiveUninstall(true);
 
         capture("night-uninstall-destructive");
+    }
+
+    @Test
+    public void capturesNightDestructiveUninstallConfirmation() {
+        openDestructiveUninstall(true);
+        onView(withId(R.id.setup_primary)).perform(click());
+        onView(withText("Remove everything?")).inRoot(isDialog())
+                .check(matches(isDisplayed()));
+
+        capture("night-uninstall-confirm");
     }
 
     private void openDestructiveUninstall(boolean night) {

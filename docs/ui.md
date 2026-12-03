@@ -41,6 +41,10 @@ surface in both modes. A host accent that is too dark or too light is lifted
 only enough to stay readable, and the primary label is the darker or lighter
 on-colour with the higher contrast.
 
+The contextual-help, destructive-confirmation and stop/stay platform dialogs
+follow the same palette: night uses the dark platform dialog theme, while day
+keeps the host's dialog theme unchanged.
+
 | Overview | Setup |
 |---|---|
 | ![Overview in dark mode](images/ui/night-overview.png) | ![Setup in dark mode](images/ui/night-setup.png) |
@@ -151,6 +155,10 @@ adds **Learn more in Help**; the capture below shows the readiness topic.
 
 ![Readiness info dialog with a Learn more in Help action](images/ui/setup-info-dialog.png)
 
+In the night palette the same dialog uses the dark platform dialog theme:
+
+![Readiness info dialog in dark mode](images/ui/night-help-dialog.png)
+
 The same page at 1.3x system font scale keeps every 48dp target apart:
 
 ![Setup page at 1.3x font scale](images/ui/setup-large-font.png)
@@ -203,6 +211,11 @@ visible while the command preview scrolls.
 The same state in the night palette:
 
 ![Destructive uninstall confirmation in the night palette](images/ui/night-uninstall-destructive.png)
+
+Opening the confirmation itself with the night palette also uses the dark
+platform dialog theme:
+
+![Destructive uninstall confirmation dialog in dark mode](images/ui/night-uninstall-confirm.png)
 
 ## Result
 
