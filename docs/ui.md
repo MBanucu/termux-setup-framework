@@ -175,6 +175,21 @@ theme's platform radio tint.
 
 ![Uninstall choices in the night palette with palette-tinted rings](images/ui/night-uninstall.png)
 
+### Destructive confirmation
+
+An option that removes user data fills the primary button with the theme's
+error colour, labels it with `SetupTheme.onError()` and asks for a second
+confirmation before sending. The label is derived from the error fill rather
+than the accent, so it stays above the 4.5:1 text-contrast floor even when the
+accent's label colour would not. The fixed action bar keeps both choices
+visible while the command preview scrolls.
+
+![Destructive uninstall confirmation with an error-filled button and readable label](images/ui/uninstall-destructive.png)
+
+The same state in the night palette:
+
+![Destructive uninstall confirmation in the night palette](images/ui/night-uninstall-destructive.png)
+
 ## Result
 
 The result stage shows the command verdict and its captured output. A check
@@ -205,21 +220,6 @@ small copy icon at the right of the OUTPUT or RAW OUTPUT title row; it still
 puts the logical result bundle on the clipboard, with the same confirmation as
 before. The summary and action cards keep their standard padding. A drag that
 starts in the terminal scrolls its history without moving the result page.
-
-## Uninstall
-
-![Destructive uninstall confirmation with an error-filled button and readable label](images/ui/uninstall-destructive.png)
-
-Uninstall offers only the removal options the recipe declares. Choosing one
-shows its exact command; an option that removes user data fills the primary
-button with the theme's error colour, labels it with `SetupTheme.onError()` and
-asks for a second confirmation before sending. The label is derived from the
-error fill rather than the accent, so it stays above the 4.5:1 text-contrast
-floor even when the accent's label colour would not.
-
-The same state in the night palette:
-
-![Destructive uninstall confirmation in the night palette](images/ui/night-uninstall-destructive.png)
 
 ## Tools
 
