@@ -180,6 +180,7 @@ if ! grep -qE '^OK \([1-9][0-9]* tests?\)' "$log"; then
 fi
 for name in overview setup-ready setup-missing-permission check-result check-result-raw \
         tools help about menu \
+        consent consent-large-font uninstall uninstall-large-font \
         night-overview night-setup night-consent night-result night-help night-about; do
     if [ ! -s "$screenshot_dir/$name.png" ]; then
         echo "::error::capture test produced no $name.png" >&2

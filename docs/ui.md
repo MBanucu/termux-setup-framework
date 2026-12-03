@@ -19,6 +19,8 @@ layout, type, spacing and colours are the shipped framework, not a mockup.
 | [Overview](#overview) | The host header and tagline, a compact readiness summary, the state-aware agent status with a Check now action, install/reinstall and open, host actions and a link to Setup. |
 | [Setup](#setup) | The full Termux readiness report, the agent status, and every install, check, uninstall, refresh and Termux-remediation action. |
 | [Tools](#tools) | Read-only diagnostics; shown only when the recipe declares `Capability.DIAGNOSTICS`. |
+| [Consent](#consent-and-uninstall) | The exact install command before anything is sent, with linked sources and fixed Start/Cancel actions. |
+| [Uninstall](#consent-and-uninstall) | The removal choices and the exact selected command, with fixed Confirm/Cancel actions. |
 | [Help](#help) | Every contextual-help topic, grouped by when the user needs it. |
 | [About](#about) | App, framework, recipe, license and support information. |
 | [Menu](#menu-and-version-footer) | The hamburger menu, the current-page marker, app actions and the version footer. |
@@ -105,6 +107,33 @@ the actions the recipe allows: install/reinstall, check setup, uninstall (when
 the recipe declares options), refresh, and install Termux (only when the
 package is missing). The status card also shows **Check now** when its check is
 missing or older than 15 minutes. **Open** stays on Overview.
+
+## Consent and uninstall
+
+Consent and uninstall share one exact-command card. The command keeps the
+recipe's original string, including shell quoting, in a selectable monospace
+block with a fixed 160dp height: a long installer scrolls inside the block
+instead of growing the page. The title row carries a copy icon with a 48dp
+target, content description "Copy command", and a polite live region that
+announces **Copied** after the clipboard write. The SHA-256 is repeated on its
+own selectable line below the block, so it is never read from the middle of a
+wrapped command.
+
+| Consent at 1.0x | Consent at 1.3x |
+|---|---|
+| ![Consent with linked sources and the bounded exact-command card](images/ui/consent.png) | ![Consent at 1.3x font scale with both actions still visible](images/ui/consent-large-font.png) |
+
+Each source is a 48dp row: the short repository name is the link, the URL is
+the secondary line, and any short context around the URL stays as detail.
+Tapping the row opens the URL with `ACTION_VIEW` in a browser.
+
+| Uninstall at 1.0x | Uninstall at 1.3x |
+|---|---|
+| ![Uninstall choices with the same bounded exact-command card](images/ui/uninstall.png) | ![Uninstall at 1.3x font scale with Confirm and Cancel still visible](images/ui/uninstall-large-font.png) |
+
+On both screens, the primary action and **Cancel** live in a fixed bottom bar
+outside the page scroll. They stay fully visible at 1.0x and 1.3x font scale on
+the reference phone; only the page content and the command block scroll.
 
 ## Result
 

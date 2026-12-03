@@ -43,6 +43,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
@@ -108,9 +109,9 @@ public final class SetupScreensTest {
 
         onView(withId(R.id.setup_install)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_consent_command)).perform(scrollTo())
+        onView(withId(R.id.setup_consent_command))
                 .check(matches(withText(containsString("synthetic install"))));
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        onView(withId(R.id.setup_primary)).perform(click());
 
         waitForTerminal(SetupTestAgent.INSTALL_OUTPUT, COMMAND_TIMEOUT_MS);
         waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
@@ -265,7 +266,7 @@ public final class SetupScreensTest {
         waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_install)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        onView(withId(R.id.setup_primary)).perform(click());
 
         waitForTerminal(SetupTestAgent.INSTALL_OUTPUT, COMMAND_TIMEOUT_MS);
         waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
@@ -283,6 +284,123 @@ public final class SetupScreensTest {
         assertNotNull(copied[0]);
         assertTrue("Copy must keep the install output",
                 copied[0].contains(SetupTestAgent.INSTALL_OUTPUT));
+    }
+
+    @Test
+    public void consentPreviewIsBoundedCopyableAndShowsTheChecksum() {
+        launch(SetupTestAgent.MINIMAL);
+        openConsent();
+
+        onView(withId(R.id.setup_consent_command))
+                .check(matches(withText(SetupTestAgent.INSTALL_COMMAND)));
+        assertCommandBlockBounded();
+        assertFixedActions(R.id.setup_primary, R.id.setup_secondary);
+        onView(withId(R.id.setup_command_sha))
+                .perform(scrollTo())
+                .check(matches(allOf(isDisplayed(),
+                        withText(SetupTestAgent.INSTALL_SHA256))));
+        onView(withId(R.id.setup_command_copy))
+                .perform(scrollTo())
+                .check(matches(allOf(isDisplayed(),
+                        withContentDescription(R.string.setup_command_copy))))
+                .perform(click());
+
+        scenario.onActivity(activity -> {
+            assertEquals("the copy action changed the exact command",
+                    SetupTestAgent.INSTALL_COMMAND, clipboardText(activity));
+            TextView status = activity.findViewById(R.id.setup_command_copy_status);
+            assertNotNull("the copy state is missing", status);
+            assertEquals(View.VISIBLE, status.getVisibility());
+            assertEquals(activity.getString(R.string.setup_command_copied_status),
+                    status.getText().toString());
+            TextView sha = activity.findViewById(R.id.setup_command_sha);
+            assertNotNull("the SHA-256 line is missing", sha);
+            assertTrue("the SHA-256 line must be selectable", sha.isTextSelectable());
+        });
+    }
+
+    @Test
+    public void consentSourcesOpenTheirRepositoryInABrowser() {
+        launch(SetupTestAgent.MINIMAL);
+        openConsent();
+
+        Intents.init();
+        try {
+            intending(hasAction(Intent.ACTION_VIEW)).respondWith(
+                    new Instrumentation.ActivityResult(Activity.RESULT_OK, null));
+            for (String value : SetupTestAgent.SOURCES) {
+                CommandText.Source source = CommandText.source(value);
+                assertTrue("the fixture source has no URL: " + value, source.hasUrl());
+                onView(withContentDescription(containsString(source.url())))
+                        .perform(scrollTo(), click());
+                intended(allOf(
+                        hasAction(Intent.ACTION_VIEW),
+                        hasData(Uri.parse(source.url()))));
+            }
+        } finally {
+            Intents.release();
+        }
+    }
+
+    @Test
+    public void uninstallPreviewIsBoundedCopyableAndTracksTheSelectedCommand() {
+        launch(SetupTestAgent.FULL);
+        navigateTo(R.id.setup_menu_setup);
+        waitForEnabled(R.id.setup_uninstall, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_uninstall)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_uninstall_options, READY_TIMEOUT_MS);
+        waitFor(R.id.setup_consent_command, READY_TIMEOUT_MS,
+                withText(SetupTestAgent.UNINSTALL_COMMAND));
+
+        assertCommandBlockBounded();
+        assertFixedActions(R.id.setup_primary, R.id.setup_secondary);
+        onView(withId(R.id.setup_command_sha))
+                .perform(scrollTo())
+                .check(matches(withText(SetupTestAgent.UNINSTALL_SHA256)));
+        onView(withId(R.id.setup_command_copy)).perform(scrollTo(), click());
+        scenario.onActivity(activity -> assertEquals(SetupTestAgent.UNINSTALL_COMMAND,
+                clipboardText(activity)));
+
+        onView(withText("Remove everything")).perform(scrollTo(), click());
+        waitFor(R.id.setup_consent_command, READY_TIMEOUT_MS,
+                withText(SetupTestAgent.PURGE_COMMAND));
+        onView(withId(R.id.setup_command_sha))
+                .perform(scrollTo())
+                .check(matches(withText(SetupTestAgent.PURGE_SHA256)));
+        onView(withId(R.id.setup_command_copy)).perform(scrollTo(), click());
+        scenario.onActivity(activity -> assertEquals(SetupTestAgent.PURGE_COMMAND,
+                clipboardText(activity)));
+    }
+
+    @Test
+    public void consentAndUninstallActionsStayFixedAtLargeFont() throws IOException {
+        UiDevice device = UiDevice.getInstance(
+                InstrumentationRegistry.getInstrumentation());
+        try {
+            setFontScale(device, "1.3");
+
+            launch(SetupTestAgent.MINIMAL);
+            openConsent();
+            assertLargeFont();
+            assertFixedActions(R.id.setup_primary, R.id.setup_secondary);
+
+            scenario.close();
+            scenario = null;
+
+            launch(SetupTestAgent.FULL);
+            navigateTo(R.id.setup_menu_setup);
+            waitForEnabled(R.id.setup_uninstall, READY_TIMEOUT_MS);
+            onView(withId(R.id.setup_uninstall)).perform(scrollTo(), click());
+            waitForPresent(R.id.setup_uninstall_options, READY_TIMEOUT_MS);
+            assertLargeFont();
+            assertFixedActions(R.id.setup_primary, R.id.setup_secondary);
+        } finally {
+            if (scenario != null) {
+                scenario.close();
+                scenario = null;
+            }
+            setFontScale(device, "1.0");
+        }
     }
 
     @Test
@@ -634,9 +752,9 @@ public final class SetupScreensTest {
         waitForPresent(R.id.setup_uninstall_options, READY_TIMEOUT_MS);
         onView(withText("Remove everything")).perform(scrollTo(), click());
         waitForText("--purge", READY_TIMEOUT_MS);
-        onView(withText(containsString("--purge"))).perform(scrollTo())
-                .check(matches(isDisplayed()));
-        onView(withId(R.id.setup_secondary)).perform(scrollTo(), click());
+        onView(withId(R.id.setup_consent_command))
+                .check(matches(withText(containsString("--purge"))));
+        onView(withId(R.id.setup_secondary)).perform(click());
 
         waitForEnabled(R.id.setup_uninstall, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_uninstall)).perform(scrollTo(), click());
@@ -644,7 +762,7 @@ public final class SetupScreensTest {
         onView(withText("Uninstall Synthetic Full")).perform(scrollTo(), click());
         waitForText("synthetic uninstall", READY_TIMEOUT_MS);
         waitForEnabled(R.id.setup_primary, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        onView(withId(R.id.setup_primary)).perform(click());
 
         waitForTerminal(SetupTestAgent.UNINSTALL_OUTPUT, COMMAND_TIMEOUT_MS);
         waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
@@ -679,7 +797,7 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_primary))
                 .check(matches(withText("Remove everything")));
 
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        onView(withId(R.id.setup_primary)).perform(click());
         onView(withText("Remove everything?")).inRoot(isDialog())
                 .check(matches(isDisplayed()));
         onView(withText(containsString("~/.config/synthetic"))).inRoot(isDialog())
@@ -691,7 +809,7 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_uninstall_options)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_terminal)).check(doesNotExist());
 
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        onView(withId(R.id.setup_primary)).perform(click());
         onView(withText("Remove everything?")).inRoot(isDialog())
                 .check(matches(isDisplayed()));
         pressBack();
@@ -699,7 +817,7 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_uninstall_options)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_terminal)).check(doesNotExist());
 
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        onView(withId(R.id.setup_primary)).perform(click());
         onView(withText("Remove everything")).inRoot(isDialog()).perform(click());
         waitForTerminal(SetupTestAgent.PURGE_OUTPUT, COMMAND_TIMEOUT_MS);
     }
@@ -1339,7 +1457,7 @@ public final class SetupScreensTest {
         waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_install)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        onView(withId(R.id.setup_primary)).perform(click());
 
         waitForTerminal(SetupTestAgent.INSTALL_OUTPUT, COMMAND_TIMEOUT_MS);
         waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
@@ -1743,6 +1861,23 @@ public final class SetupScreensTest {
                 });
     }
 
+    private static Matcher<View> isFullyVisible() {
+        return new BoundedMatcher<View, View>(View.class) {
+            @Override
+            public void describeTo(Description description) {
+                description.appendText("view is fully visible");
+            }
+
+            @Override
+            protected boolean matchesSafely(View view) {
+                Rect visible = new Rect();
+                return view.getGlobalVisibleRect(visible)
+                        && visible.width() == view.getWidth()
+                        && visible.height() == view.getHeight();
+            }
+        };
+    }
+
     private static Matcher<View> withHeightAtMost(final int maxPx) {
         return new BoundedMatcher<View, View>(View.class) {
             @Override
@@ -1810,6 +1945,73 @@ public final class SetupScreensTest {
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         scenario = ActivityScenario.launch(intent);
+    }
+
+    private void openConsent() {
+        waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_install)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
+    }
+
+    private void assertCommandBlockBounded() {
+        float density = InstrumentationRegistry.getInstrumentation()
+                .getTargetContext().getResources().getDisplayMetrics().density;
+        int maxPx = SetupLayout.px(SetupLayout.COMMAND_PREVIEW_HEIGHT_DP, density);
+        int[] measured = new int[3];
+        long deadline = SystemClock.uptimeMillis() + READY_TIMEOUT_MS;
+        do {
+            scenario.onActivity(activity -> {
+                ScrollView block = activity.findViewById(R.id.setup_command_scroll);
+                TextView command = activity.findViewById(R.id.setup_consent_command);
+                measured[0] = block == null ? -1 : block.getHeight();
+                measured[1] = command == null ? -1 : command.getHeight();
+                measured[2] = block != null && block.canScrollVertically(1) ? 1 : 0;
+            });
+            if (measured[0] == maxPx && measured[1] > measured[0]) {
+                break;
+            }
+            SystemClock.sleep(50L);
+        } while (SystemClock.uptimeMillis() < deadline);
+
+        assertEquals("the command block must keep its fixed height",
+                maxPx, measured[0]);
+        assertTrue("the complete command must be taller than its window; command="
+                + measured[1] + " window=" + measured[0], measured[1] > measured[0]);
+        assertEquals("the command block must scroll internally", 1, measured[2]);
+    }
+
+    private void assertFixedActions(int primaryId, int secondaryId) {
+        onView(withId(R.id.setup_actions))
+                .check(matches(not(isDescendantOfA(withId(R.id.setup_scroll)))));
+        onView(withId(primaryId)).check(matches(allOf(
+                isFullyVisible(), isDescendantOfA(withId(R.id.setup_actions)))));
+        onView(withId(secondaryId)).check(matches(allOf(
+                isFullyVisible(), isDescendantOfA(withId(R.id.setup_actions)))));
+
+        int[] bounds = new int[2];
+        scenario.onActivity(activity -> {
+            View root = activity.findViewById(R.id.setup_root);
+            View actions = activity.findViewById(R.id.setup_actions);
+            Rect visible = new Rect();
+            assertTrue("the action bar is not visible", actions.getGlobalVisibleRect(visible));
+            bounds[0] = actions.getBottom();
+            bounds[1] = root.getHeight();
+        });
+        assertTrue("the action bar must stay inside the page: "
+                + bounds[0] + " > " + bounds[1], bounds[0] <= bounds[1]);
+    }
+
+    private void assertLargeFont() {
+        scenario.onActivity(activity -> {
+            float scale = activity.getResources().getConfiguration().fontScale;
+            assertTrue("the large-font configuration did not apply: " + scale,
+                    scale >= 1.25f);
+        });
+    }
+
+    private static void setFontScale(UiDevice device, String value) throws IOException {
+        device.executeShellCommand("settings put system font_scale " + value);
+        SystemClock.sleep(800L);
     }
 
     private static void openMenu() {

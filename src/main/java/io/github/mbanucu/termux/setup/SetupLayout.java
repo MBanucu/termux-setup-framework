@@ -5,13 +5,14 @@
 package io.github.mbanucu.termux.setup;
 
 /**
- * The horizontal measurements the setup screens share.
+ * The measurements the setup screens share.
  *
  * <p>The run and result terminals must have the same view width: the result
  * page replays the raw PTY bytes, and a narrower grid wraps them at different
  * cells than the live screen did. The result output section therefore uses the
  * run page's side inset instead of the page and card padding the other result
- * cards keep.
+ * cards keep. The command preview keeps one fixed height on consent and
+ * uninstall so neither page grows with the command.
  */
 final class SetupLayout {
 
@@ -30,6 +31,15 @@ final class SetupLayout {
     static final int DIAGNOSTICS_TERMINAL_MIN_HEIGHT_DP = 120;
     /** The diagnostics terminal never takes more than this height. */
     static final int DIAGNOSTICS_TERMINAL_MAX_HEIGHT_DP = 220;
+
+    /**
+     * The fixed height of the scrollable command preview.
+     *
+     * <p>The exact command is always fully present in the block, but the block
+     * does not grow the page: it keeps this height and scrolls internally. The
+     * primary and cancel actions live in a separate bar below the page scroll.
+     */
+    static final int COMMAND_PREVIEW_HEIGHT_DP = 160;
 
     private SetupLayout() {
     }
