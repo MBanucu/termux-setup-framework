@@ -266,7 +266,7 @@ public final class SetupScreensTest {
         waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
         onView(withId(R.id.setup_install)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        onView(withId(R.id.setup_primary)).perform(click());
 
         waitForTerminal(SetupTestAgent.INSTALL_OUTPUT, COMMAND_TIMEOUT_MS);
         waitForPresent(R.id.setup_copy, READY_TIMEOUT_MS);
