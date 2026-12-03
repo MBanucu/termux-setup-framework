@@ -275,6 +275,37 @@ public final class SetupScreensCaptureTest {
     }
 
     @Test
+    public void capturesDestructiveUninstallConfirmation() {
+        openDestructiveUninstall(false);
+
+        capture("uninstall-destructive");
+    }
+
+    @Test
+    public void capturesNightDestructiveUninstallConfirmation() {
+        openDestructiveUninstall(true);
+
+        capture("night-uninstall-destructive");
+    }
+
+    private void openDestructiveUninstall(boolean night) {
+        if (night) {
+            launchNight(SetupTestAgent.FULL);
+        } else {
+            launch(SetupTestAgent.FULL);
+        }
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForEnabled(R.id.setup_uninstall, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_uninstall)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_uninstall_options, READY_TIMEOUT_MS);
+        onView(withText("Remove everything")).perform(scrollTo(), click());
+        waitFor(R.id.setup_primary, READY_TIMEOUT_MS,
+                allOf(withText("Remove everything"), isEnabled()));
+        onView(withId(R.id.setup_primary)).perform(scrollTo());
+    }
+
+    @Test
     public void capturesNightOverviewWithHostActions() {
         launchNight(SetupTestAgent.MINIMAL, null, SetupTestActivity.HOST_ACTIONS_SINGLE);
         waitForPage(R.string.setup_page_overview);
