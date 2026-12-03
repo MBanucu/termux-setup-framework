@@ -109,11 +109,11 @@
     <string name="setup_help_settings_description">About Open app settings</string>
 
     <string name="setup_help_diagnostics_title">What diagnostics contains</string>
-    <string name="setup_help_diagnostics_body">Diagnostics lists the recipe and its capabilities, the three Termux readiness results, the parsed agent status, and the last command with its exit code. The command output is shown in a read-only terminal and can be selected and copied.</string>
+    <string name="setup_help_diagnostics_body">Diagnostics lists the app and framework versions, the recipe, Termux readiness, the parsed agent status, the last command with its exit code, and the command output. Copy diagnostics puts the complete report on the clipboard; Share sends the same text through another app.</string>
     <string name="setup_help_diagnostics_description">About diagnostics</string>
 
     <string name="setup_help_report_title">What to include in a bug report</string>
-    <string name="setup_help_report_body">Include the app version, the framework version, the recipe id, the Android version and the exact error or command output. Copy version info on this page puts the first four values on the clipboard. Remove anything private before sharing.</string>
+    <string name="setup_help_report_body">Include the app and framework versions, the recipe id, the Android version and the exact error or command output. Copy diagnostics on the Tools page puts the complete report on the clipboard; remove anything private before sharing.</string>
     <string name="setup_help_report_description">About what to include in a bug report</string>
 
     <string name="setup_readiness_ready">Termux is ready</string>
@@ -122,7 +122,7 @@
     <string name="setup_readiness_unknown">Readiness not checked yet</string>
     <string name="setup_readiness_ready_detail">Commands can run in Termux.</string>
     <string name="setup_readiness_setup_hint">Open Setup for details and fixes.</string>
-    <string name="setup_tools_explanation">Diagnostics lists the recipe, capabilities, Termux readiness, agent status and the last command.</string>
+    <string name="setup_tools_explanation">Diagnostics lists the app, framework, Termux readiness, agent status and last command, and can copy or share the complete report.</string>
 
     <string name="setup_preflight_title">Termux readiness</string>
     <string name="setup_check_termux">Termux</string>
@@ -184,15 +184,34 @@
 
     <string name="setup_diagnostics_title">Diagnostics</string>
     <string name="setup_diagnostics_close">Close</string>
-    <string name="setup_diagnostics_agent">Recipe: %1$s (%2$s)</string>
-    <string name="setup_diagnostics_capabilities">Capabilities: %1$s</string>
-    <string name="setup_diagnostics_preflight">Preflight</string>
+    <string name="setup_diagnostics_copy">Copy diagnostics</string>
+    <string name="setup_diagnostics_copied">Diagnostics copied.</string>
+    <string name="setup_diagnostics_share">Share</string>
+    <string name="setup_diagnostics_share_title">Share diagnostics</string>
+    <string name="setup_diagnostics_share_failed">No app can share the diagnostics report.</string>
+    <string name="setup_diagnostics_readiness">Readiness</string>
     <string name="setup_diagnostics_status">Status</string>
     <string name="setup_diagnostics_last">Last command</string>
     <string name="setup_diagnostics_output">Output</string>
     <string name="setup_diagnostics_check_output">Check output</string>
     <string name="setup_diagnostics_command_output">Last command output</string>
-    <string name="setup_diagnostics_none">none</string>
+    <string name="setup_diagnostics_android_api">Android API</string>
+    <string name="setup_diagnostics_installed_label">Installed</string>
+    <string name="setup_diagnostics_version_label">Version</string>
+    <string name="setup_diagnostics_runtime_label">Runtime</string>
+    <string name="setup_diagnostics_error_label">Error</string>
+    <string name="setup_diagnostics_yes">Yes</string>
+    <string name="setup_diagnostics_no">No</string>
+    <string name="setup_diagnostics_purpose_label">Purpose</string>
+    <string name="setup_diagnostics_label_label">Label</string>
+    <string name="setup_diagnostics_interactive_label">Interactive</string>
+    <string name="setup_diagnostics_exit_label">Exit code</string>
+    <string name="setup_diagnostics_result_label">Result</string>
+    <string name="setup_diagnostics_no_command">No command has run.</string>
+    <string name="setup_diagnostics_purpose_install">Install</string>
+    <string name="setup_diagnostics_purpose_check">Check</string>
+    <string name="setup_diagnostics_purpose_open">Open</string>
+    <string name="setup_diagnostics_purpose_uninstall">Uninstall</string>
 
     <string name="setup_recipe_invalid">This setup recipe is invalid.</string>
     <string name="setup_app_fallback">Setup</string>

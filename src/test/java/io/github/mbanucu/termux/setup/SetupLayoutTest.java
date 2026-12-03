@@ -36,4 +36,19 @@ public final class SetupLayoutTest {
         assertEquals(1600 - 2 * Math.round(12 * 2.5f),
                 SetupLayout.terminalWidthPx(1600, 12, 2.5f));
     }
+
+    @Test
+    public void diagnosticsHeightCapKeepsTheScreenFractionAndDpLimit() {
+        assertEquals(640 * 3,
+                SetupLayout.diagnosticsHeightCap(3200, 3f));
+        assertEquals((int) (1000 * 0.82f),
+                SetupLayout.diagnosticsHeightCap(1000, 3f));
+    }
+
+    @Test
+    public void diagnosticsTerminalHeightStaysBounded() {
+        assertEquals(240, SetupLayout.diagnosticsTerminalHeight(100, 2f));
+        assertEquals(440, SetupLayout.diagnosticsTerminalHeight(5000, 2f));
+        assertEquals(333, SetupLayout.diagnosticsTerminalHeight(1000, 2f));
+    }
 }

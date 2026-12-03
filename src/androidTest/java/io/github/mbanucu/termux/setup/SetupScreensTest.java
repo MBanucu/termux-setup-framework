@@ -11,6 +11,11 @@ import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.action.ViewActions.swipeDown;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.intent.Intents.intended;
+import static androidx.test.espresso.intent.Intents.intending;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasType;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
@@ -23,8 +28,12 @@ import static org.hamcrest.Matchers.anything;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
+import android.app.Instrumentation;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -34,6 +43,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.SystemClock;
+import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -41,6 +51,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.intent.Intents;
 import androidx.test.espresso.matcher.BoundedMatcher;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -186,6 +197,121 @@ public final class SetupScreensTest {
                 .check(matches(not(hasTerminalText("50%"))));
         onView(withText(R.string.setup_diagnostics_close)).inRoot(isDialog())
                 .perform(click());
+    }
+
+    @Test
+    public void diagnosticsCopyAndShareCarryTheCompleteReport() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_setup);
+        waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_check)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
+        waitForEnabled(R.id.setup_primary, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+
+        navigateTo(R.id.setup_menu_tools);
+        waitForEnabled(R.id.setup_diagnostics, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_diagnostics)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_diagnostics_copy, READY_TIMEOUT_MS);
+
+        onView(withId(R.id.setup_diagnostics_copy)).inRoot(isDialog())
+                .check(matches(allOf(isDisplayed(),
+                        withContentDescription(R.string.setup_diagnostics_copy))))
+                .perform(click());
+
+        String[] values = new String[7];
+        scenario.onActivity(activity -> {
+            values[0] = clipboardText(activity);
+            values[1] = activity.getString(R.string.setup_diagnostics_output);
+            values[2] = activity.getString(R.string.setup_about_app_label) + ": ";
+            values[3] = activity.getString(R.string.setup_about_framework_label) + ": ";
+            values[4] = activity.getString(R.string.setup_about_recipe_label) + ": ";
+            values[5] = activity.getString(R.string.setup_diagnostics_readiness);
+            values[6] = activity.getString(R.string.setup_diagnostics_last);
+        });
+        assertNotNull("Copy diagnostics left the clipboard empty", values[0]);
+        int outputAt = values[0].indexOf("\n\n" + values[1] + "\n");
+        assertTrue("the copied report has no output section", outputAt > 0);
+        String metadata = values[0].substring(0, outputAt);
+        assertTrue("the copied report has no app label", metadata.contains(values[2]));
+        assertTrue("the copied report has no framework version",
+                metadata.contains(values[3]));
+        assertTrue("the copied report has no recipe", metadata.contains(values[4]));
+        assertTrue("the copied report has no readiness section",
+                metadata.contains(values[5]));
+        assertTrue("the copied report has no last-command section",
+                metadata.contains(values[6]));
+        assertTrue("the copied report has no parsed status",
+                metadata.contains("Installed: Yes"));
+        assertFalse("metadata still exposes raw status keys", metadata.contains("SETUP_"));
+        assertTrue("the copied report has no command transcript",
+                values[0].substring(outputAt).contains("SETUP_INSTALLED=true"));
+
+        Intents.init();
+        try {
+            intending(hasAction(Intent.ACTION_CHOOSER)).respondWith(
+                    new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null));
+            onView(withId(R.id.setup_diagnostics_share)).inRoot(isDialog())
+                    .check(matches(allOf(isDisplayed(),
+                            withContentDescription(R.string.setup_diagnostics_share))))
+                    .perform(click());
+            intended(allOf(
+                    hasAction(Intent.ACTION_CHOOSER),
+                    hasExtra(Intent.EXTRA_INTENT, allOf(
+                            hasAction(Intent.ACTION_SEND),
+                            hasType("text/plain"),
+                            hasExtra(Intent.EXTRA_TEXT, values[0])))));
+        } finally {
+            Intents.release();
+        }
+        onView(withId(R.id.setup_diagnostics_close)).inRoot(isDialog()).perform(click());
+    }
+
+    @Test
+    public void diagnosticsDialogSizesToContentAndBoundsTheLongReport() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_tools);
+        waitForEnabled(R.id.setup_diagnostics, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_diagnostics)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_diagnostics_copy, READY_TIMEOUT_MS);
+
+        int[] cap = new int[1];
+        scenario.onActivity(activity -> cap[0] = diagnosticsHeightCap(activity));
+        assertDiagnosticsDialogHeight(cap[0], true);
+        onView(withId(R.id.setup_diagnostics_close)).inRoot(isDialog()).perform(click());
+        waitForGone(R.id.setup_diagnostics_copy, READY_TIMEOUT_MS);
+
+        navigateTo(R.id.setup_menu_setup);
+        waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_check)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
+        waitForEnabled(R.id.setup_primary, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_primary)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_preflight, READY_TIMEOUT_MS);
+
+        navigateTo(R.id.setup_menu_tools);
+        waitForEnabled(R.id.setup_diagnostics, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_diagnostics)).perform(scrollTo(), click());
+        waitForPresent(R.id.setup_diagnostics_terminal, READY_TIMEOUT_MS);
+
+        assertDiagnosticsDialogHeight(cap[0], false);
+        onView(withId(R.id.setup_diagnostics_details)).inRoot(isDialog())
+                .check((view, noView) -> {
+                    if (noView != null) {
+                        throw noView;
+                    }
+                    assertTrue("a long report must scroll its metadata",
+                            ((ScrollView) view).canScrollVertically(1));
+                });
+        int[] terminalMax = new int[1];
+        scenario.onActivity(activity -> terminalMax[0] = SetupLayout.px(
+                SetupLayout.DIAGNOSTICS_TERMINAL_MAX_HEIGHT_DP,
+                activity.getResources().getDisplayMetrics().density));
+        onView(withId(R.id.setup_diagnostics_terminal)).inRoot(isDialog())
+                .check(matches(withHeightAtMost(terminalMax[0])));
     }
 
     @Test
@@ -1068,6 +1194,49 @@ public final class SetupScreensTest {
                 info == null ? null : info.versionName, versionCode(info),
                 activity.getString(R.string.setup_framework_version),
                 "synthetic-minimal", Build.VERSION.SDK_INT);
+    }
+
+    private static String clipboardText(Activity activity) {
+        ClipboardManager clipboard =
+                (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+        ClipData clip = clipboard == null ? null : clipboard.getPrimaryClip();
+        return clip == null || clip.getItemCount() == 0
+                ? null : clip.getItemAt(0).coerceToText(activity).toString();
+    }
+
+    private static int diagnosticsHeightCap(Activity activity) {
+        DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
+        return SetupLayout.diagnosticsHeightCap(metrics.heightPixels, metrics.density);
+    }
+
+    private static void assertDiagnosticsDialogHeight(int capPx, boolean strictlyBelowCap) {
+        onView(withId(R.id.setup_diagnostics_content)).inRoot(isDialog())
+                .check((view, noView) -> {
+                    if (noView != null) {
+                        throw noView;
+                    }
+                    int height = view.getRootView().getHeight();
+                    assertTrue("diagnostics dialog is taller than its cap: "
+                            + height + " > " + capPx, height <= capPx);
+                    if (strictlyBelowCap) {
+                        assertTrue("a short report used the full dialog cap: " + height,
+                                height < capPx);
+                    }
+                });
+    }
+
+    private static Matcher<View> withHeightAtMost(final int maxPx) {
+        return new BoundedMatcher<View, View>(View.class) {
+            @Override
+            public void describeTo(Description description) {
+                description.appendText("view height at most ").appendValue(maxPx);
+            }
+
+            @Override
+            protected boolean matchesSafely(View view) {
+                return view.getHeight() > 0 && view.getHeight() <= maxPx;
+            }
+        };
     }
 
     private static String appLabel(SetupTestActivity activity) {
