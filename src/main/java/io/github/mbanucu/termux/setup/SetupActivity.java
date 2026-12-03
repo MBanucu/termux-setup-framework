@@ -1921,7 +1921,9 @@ public abstract class SetupActivity extends Activity {
      * <p>Consent and uninstall both use this shape: the command preview card
      * scrolls internally and the page scrolls above a fixed action bar. The two
      * actions stay on screen at any font scale, and the scroll content never
-     * pushes them below the fold.
+     * pushes them below the fold. Both the scroll content and the action bar use
+     * the capped content column, so on a wide window the actions stay aligned
+     * with the command card instead of stretching across the window.
      */
     private FlowPage createFlowPage() {
         LinearLayout root = new LinearLayout(this);
