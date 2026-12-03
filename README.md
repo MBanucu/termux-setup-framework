@@ -33,7 +33,7 @@ the API 35 x86_64 emulator, not mockups.
 |---|---|
 | group | `io.github.mbanucu` |
 | artifact | `termux-setup-framework` |
-| version | `0.3.2` |
+| version | `0.3.3` |
 | packaging | Android AAR, Java 17 |
 | minSdk / targetSdk | 24 / 35 |
 | license | GPL-3.0-or-later |
@@ -42,7 +42,7 @@ The apps depend on a **published** version:
 
 ```kotlin
 dependencies {
-    implementation("io.github.mbanucu:termux-setup-framework:0.3.2")
+    implementation("io.github.mbanucu:termux-setup-framework:0.3.3")
 }
 ```
 
@@ -62,6 +62,12 @@ scrolls its history instead of moving the page
 ([#37](https://github.com/MBanucu/termux-setup-framework/issues/37),
 [#38](https://github.com/MBanucu/termux-setup-framework/issues/38),
 [#40](https://github.com/MBanucu/termux-setup-framework/issues/40)).
+`0.3.3` fits the read-only result pane to its content up to 240dp, moves Copy
+into the OUTPUT title as an icon, removes the redundant Done action and keeps
+the hamburger on the result page; Back returns to Setup and a menu destination
+leaves the result. It adopts `android-accessible-terminal` `0.3.4`, whose
+read-only pane no longer reserves a prompt row and adds the fit API
+([#45](https://github.com/MBanucu/termux-setup-framework/issues/45)).
 
 The apps consume the framework as a published AAR, not as a source project or a
 Gradle composite build in their own repositories. A framework change is released
@@ -70,7 +76,7 @@ composite substitution to verify the next change against both apps before it is
 released. The low-level libraries are pinned by the framework itself:
 
 ```kotlin
-implementation("io.github.mbanucu:android-accessible-terminal:0.3.3")
+implementation("io.github.mbanucu:android-accessible-terminal:0.3.4")
 implementation("io.github.mbanucu:termux-run-command:0.1.0")
 implementation("io.github.mbanucu:termux-result:0.1.0")
 ```
@@ -435,7 +441,7 @@ the device, user, accounts or command output:
 
 ```text
 App: Setup test 1.2.3 (42)
-Framework: 0.3.2
+Framework: 0.3.3
 Recipe: synthetic-minimal
 Android API: 35
 ```
@@ -651,11 +657,17 @@ matches what the run page showed. When no live output is available, it falls
 back to the normalized result bundle. Copy output stays on the logical bundle
 text ([#35](https://github.com/MBanucu/termux-setup-framework/issues/35)).
 
-`0.3.2` is the current release. It moves diagnostics into a terminal pane in a
-plain dialog, makes the result output full-bleed at the run page's terminal
-width and feeds it after layout, and adopts `android-accessible-terminal` 0.3.3
-so an embedded result terminal keeps its drags. The apps pin the published
-version they have tested.
+`0.3.2` moved diagnostics into a terminal pane in a plain dialog, made the
+result output full-bleed at the run page's terminal width, fed it after layout,
+and adopted `android-accessible-terminal` 0.3.3 so an embedded result terminal
+keeps its drags.
+
+`0.3.3` is the current release. It fits the read-only result pane to its
+content up to 240dp, puts Copy in the OUTPUT title as an icon, removes Done and
+keeps the hamburger on the result page; Back returns to Setup and a menu
+destination leaves the result. It adopts `android-accessible-terminal` 0.3.4,
+whose read-only pane uses its whole height and can be fitted to its content
+([#45](https://github.com/MBanucu/termux-setup-framework/issues/45)).
 
 ## License
 
