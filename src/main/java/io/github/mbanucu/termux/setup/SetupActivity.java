@@ -2203,6 +2203,9 @@ public abstract class SetupActivity extends Activity {
      * is missing, the install command behind the consent screen.
      */
     private void buildStatusDetails(LinearLayout column, SetupFlow.Snapshot snapshot) {
+        // Landscape leaves little vertical room; keep the page scrollable
+        // rather than squeezing the two panes away.
+        column.setMinimumHeight(dp(360));
         SetupStatus status = snapshot.status();
         addBody(column, status == null
                 ? getString(R.string.setup_status_not_checked)
@@ -2215,25 +2218,16 @@ public abstract class SetupActivity extends Activity {
                 copyGlyph(R.id.setup_details_copy,
                         getString(R.string.setup_details_copy_command),
                         agent.checkCommand())));
-        // The check command can be a whole script, so its pane takes the rest
-        // of the screen; the output below it sizes to its own content.
-        TerminalView script = detailsTerminal(R.id.setup_details_command,
-                CommandText.script(agent.checkCommand()));
+        // Both panes are fitted to their content and to the page once the
+        // whole column is laid out, so the output and fix cards stay visible.
+        String scriptText = CommandText.script(agent.checkCommand());
+        TerminalView script = detailsTerminal(R.id.setup_details_command, scriptText);
         command.addView(script, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(200)));
         column.addView(command);
-        column.post(() -> {
-            int[] location = new int[2];
-            script.getLocationInWindow(location);
-            int available = getWindow().getDecorView().getHeight()
-                    - location[1] - dp(16);
-            LinearLayout.LayoutParams params =
-                    (LinearLayout.LayoutParams) script.getLayoutParams();
-            params.height = Math.max(dp(200), Math.min(dp(560), available));
-            script.setLayoutParams(params);
-        });
 
         LinearLayout output = card();
+        TerminalView outputTerminal = null;
         String raw = status == null ? "" : status.rawOutput();
         ImageButton copyOutput = isBlank(raw) ? null
                 : copyGlyph(R.id.setup_details_copy_output,
@@ -2243,18 +2237,13 @@ public abstract class SetupActivity extends Activity {
         if (isBlank(raw)) {
             addMuted(output, getString(R.string.setup_details_no_output));
         } else {
-            TerminalView terminal = detailsTerminal(R.id.setup_details_output, raw);
-            output.addView(terminal, new LinearLayout.LayoutParams(
+            outputTerminal = detailsTerminal(R.id.setup_details_output, raw);
+            output.addView(outputTerminal, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
-            output.post(() -> {
-                LinearLayout.LayoutParams params =
-                        (LinearLayout.LayoutParams) terminal.getLayoutParams();
-                params.height = terminalHeight(raw, output.getWidth()
-                        - output.getPaddingLeft() - output.getPaddingRight());
-                terminal.setLayoutParams(params);
-            });
         }
         column.addView(output);
+        TerminalView outputPane = outputTerminal;
+        column.post(() -> fitDetailPanes(column, script, scriptText, outputPane, raw));
 
         LinearLayout fix = card();
         addSectionTitle(fix, getString(R.string.setup_details_fix));
@@ -2277,30 +2266,69 @@ public abstract class SetupActivity extends Activity {
     }
 
     /**
-     * The height a read-only terminal needs to show {@code text} without
-     * filling the page.
+     * Fits the two detail terminals into the page.
      *
      * <p>{@code TerminalView} does not measure its content, so a wrap_content
-     * height takes the whole remaining space. It draws at the framework's 9sp
-     * monospace metrics; this mirrors them, allows one spare row and caps the
-     * pane.
+     * height takes all the space. Each pane instead gets its content height,
+     * capped so the remaining page stays on screen: the output keeps its few
+     * rows and the command takes what is left of the viewport. In landscape
+     * the panes fall back to a minimum height and the page scrolls.
+     *
+     * @param column the page column
+     * @param script the check command pane
+     * @param scriptText the formatted script
+     * @param output the output pane, or {@code null} when there is no output
+     * @param outputText the raw check output
+     */
+    private void fitDetailPanes(LinearLayout column, TerminalView script, String scriptText,
+            TerminalView output, String outputText) {
+        int[] location = new int[2];
+        column.getLocationInWindow(location);
+        int available = getWindow().getDecorView().getHeight() - location[1] - dp(8);
+        int minPane = dp(120);
+        int other = column.getHeight() - script.getHeight()
+                - (output == null ? 0 : output.getHeight());
+
+        int outputHeight = 0;
+        if (output != null) {
+            outputHeight = Math.min(terminalContentHeight(outputText, output.getWidth()),
+                    Math.max(minPane, available - other - minPane));
+            setHeight(output, outputHeight);
+        }
+        setHeight(script, Math.min(terminalContentHeight(scriptText, script.getWidth()),
+                Math.max(minPane, available - other - outputHeight)));
+    }
+
+    /**
+     * The height a read-only terminal needs to show {@code text}.
+     *
+     * <p>The terminal draws at the framework's 9sp monospace metrics; this
+     * mirrors them, allows one spare row and a one-column margin.
      *
      * @param text the terminal text
      * @param widthPx the width available to the terminal, in pixels
-     * @return the height in pixels, between one row and 200dp
+     * @return the content height in pixels, at least one row
      */
-    private int terminalHeight(String text, int widthPx) {
+    private int terminalContentHeight(String text, int widthPx) {
         Paint paint = new Paint();
         paint.setTypeface(Typeface.MONOSPACE);
         paint.setTextSize(9f * getResources().getDisplayMetrics().scaledDensity);
         float charWidth = Math.max(1f, paint.measureText("M"));
-        int columns = Math.max(1, (int) (widthPx / charWidth));
+        int columns = Math.max(1, (int) ((widthPx - charWidth) / charWidth));
         int rows = 0;
         for (String line : text.split("\n", -1)) {
             rows += Math.max(1, (int) Math.ceil(line.length() / (float) columns));
         }
-        int rowHeight = (int) Math.ceil(paint.getFontSpacing());
-        return Math.min(dp(200), (rows + 1) * rowHeight);
+        return (rows + 1) * (int) Math.ceil(paint.getFontSpacing());
+    }
+
+    /** Sets a view's height, keeping its other layout parameters. */
+    private static void setHeight(View view, int height) {
+        ViewGroup.LayoutParams params = view.getLayoutParams();
+        if (params.height != height) {
+            params.height = height;
+            view.setLayoutParams(params);
+        }
     }
 
     /**
