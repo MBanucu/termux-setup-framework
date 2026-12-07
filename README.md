@@ -646,7 +646,7 @@ unknown values).
 
 Every framework pull request also builds the real consumers. The `consumer
 matrix` job clones `MBanucu/opencode-termux-setup` and
-`MBanucu/freebuff-native-termux` at `main`, then runs `assembleDebug`,
+`MBanucu/freebuff-termux-setup` at `main`, then runs `assembleDebug`,
 `assembleDebugAndroidTest`, `assembleRelease` and `testDebugUnitTest` in each
 `android/` directory with `--include-build` pointing at the framework checkout.
 The Gradle composite substitutes this checkout for the published

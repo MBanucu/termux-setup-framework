@@ -26,7 +26,7 @@ from pathlib import Path
 
 APPS = (
     ("opencode", "opencode-termux-setup", "io.github.mbanucu.opencodesetup"),
-    ("freebuff", "freebuff-native-termux", "io.github.mbanucu.freebuffnative"),
+    ("freebuff", "freebuff-termux-setup", "io.github.mbanucu.freebuffnative"),
 )
 
 SECTION_RE = re.compile(r"^\s*\[([^\]]+)\]\s*(?:#.*)?$")
