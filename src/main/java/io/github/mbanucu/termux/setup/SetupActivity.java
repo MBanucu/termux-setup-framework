@@ -487,6 +487,10 @@ public abstract class SetupActivity extends Activity {
 
         bar.addView(menuButton(), new LinearLayout.LayoutParams(dp(48), dp(48)));
 
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(32), dp(32));
+        iconParams.leftMargin = dp(4);
+        bar.addView(appIcon(), iconParams);
+
         LinearLayout names = new LinearLayout(this);
         names.setOrientation(LinearLayout.VERTICAL);
         TextView app = text(appLabel(), 12, theme.muted(), false);
@@ -687,7 +691,6 @@ public abstract class SetupActivity extends Activity {
     }
 
     private void buildOverviewPage(LinearLayout column, SetupFlow.Snapshot snapshot) {
-        addAppHeader(column, true);
         addBody(column, getString(R.string.setup_tagline, agent.displayName()));
 
         TermuxPreflight.Report report = snapshot.preflight();
@@ -939,7 +942,6 @@ public abstract class SetupActivity extends Activity {
     }
 
     private void buildAboutPage(LinearLayout column) {
-        addAppHeader(column, true);
         addBody(column, getString(R.string.setup_about_intro, agent.displayName()));
 
         PackageInfo info = packageInfo();
@@ -2129,6 +2131,13 @@ public abstract class SetupActivity extends Activity {
         return section;
     }
 
+    /**
+     * The app/agent header of a screen that has no top bar of its own.
+     *
+     * <p>The home pages get one header, the top bar, which carries the icon,
+     * the package label and the page title. Only the screens outside that
+     * shell (consent, running, result, uninstall, messages) draw this row.
+     */
     private void addAppHeader(LinearLayout column, boolean markTitle) {
         addAppHeader(column, markTitle, false);
     }
@@ -2151,22 +2160,14 @@ public abstract class SetupActivity extends Activity {
             row.addView(menuButton(), menuParams);
         }
 
-        ImageView icon = new ImageView(this);
-        try {
-            ApplicationInfo info = getPackageManager().getApplicationInfo(getPackageName(), 0);
-            icon.setImageDrawable(info.loadIcon(getPackageManager()));
-            icon.setContentDescription(info.loadLabel(getPackageManager()));
-        } catch (PackageManager.NameNotFoundException missing) {
-            icon.setVisibility(View.GONE);
-        }
+        ImageView icon = appIcon();
         LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(44), dp(44));
         iconParams.setMargins(0, 0, dp(12), 0);
         row.addView(icon, iconParams);
 
         LinearLayout names = new LinearLayout(this);
         names.setOrientation(LinearLayout.VERTICAL);
-        TextView app = text(appLabel(), 12, theme.muted(), false);
-        names.addView(app);
+        names.addView(text(appLabel(), 12, theme.muted(), false));
         TextView name = text(agent.displayName(), 24, theme.text(), true);
         if (markTitle) {
             name.setId(R.id.setup_title);
@@ -2179,6 +2180,19 @@ public abstract class SetupActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         rowParams.bottomMargin = dp(16);
         column.addView(row, rowParams);
+    }
+
+    /** The package icon, or a hidden view when the package cannot be read. */
+    private ImageView appIcon() {
+        ImageView icon = new ImageView(this);
+        try {
+            ApplicationInfo info = getPackageManager().getApplicationInfo(getPackageName(), 0);
+            icon.setImageDrawable(info.loadIcon(getPackageManager()));
+            icon.setContentDescription(info.loadLabel(getPackageManager()));
+        } catch (PackageManager.NameNotFoundException missing) {
+            icon.setVisibility(View.GONE);
+        }
+        return icon;
     }
 
     private String appLabel() {

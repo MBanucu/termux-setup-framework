@@ -377,8 +377,10 @@ installed status without rebuilding the list. A host action that does not depend
 on the agent, such as opening Termux, should keep the default enabled predicate.
 
 The activity builds its views in Java, so the AAR carries no layouts and no
-product colours. The Overview header uses the host package's label and icon; the
-day palette comes from the activity theme's standard Android attributes and the
+product colours. The home pages have one header, the top bar: the host package's
+icon and label above the page title. The screens outside that shell (consent,
+running, result, uninstall, messages) draw their own app/agent header. The day
+palette comes from the activity theme's standard Android attributes and the
 night palette follows the system `uiMode`, including the status-bar icon
 appearance. A host can override `setupTheme()` to change the accent with
 `SetupTheme.withAccent(int)`; accents that would be unreadable on the resolved
