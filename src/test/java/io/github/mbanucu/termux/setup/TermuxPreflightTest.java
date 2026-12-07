@@ -86,6 +86,56 @@ public final class TermuxPreflightTest {
     }
 
     @Test
+    public void aRefusedCommandSettlesAllowExternalAppsAsDisabled() {
+        TermuxPreflight preflight = new TermuxPreflight(new TermuxPreflight.Probes() {
+            @Override
+            public boolean isTermuxInstalled() {
+                return true;
+            }
+
+            @Override
+            public boolean isRunCommandPermissionGranted() {
+                return true;
+            }
+        });
+        assertTrue(preflight.check().canRunCommands());
+
+        preflight.refuseAllowExternalApps();
+        TermuxPreflight.Report report = preflight.check();
+
+        assertEquals(TermuxPreflight.State.MISSING,
+                report.result(TermuxPreflight.Check.ALLOW_EXTERNAL_APPS).state());
+        assertFalse(report.isAllowExternalAppsUnknown());
+        assertTrue(report.isAllowExternalAppsMissing());
+        assertFalse(report.canRunCommands());
+        assertTrue(report.result(TermuxPreflight.Check.ALLOW_EXTERNAL_APPS)
+                .detail().contains("refused"));
+    }
+
+    @Test
+    public void aCommandThatRanAfterARefusalConfirmsTheSetting() {
+        TermuxPreflight preflight = new TermuxPreflight(new TermuxPreflight.Probes() {
+            @Override
+            public boolean isTermuxInstalled() {
+                return true;
+            }
+
+            @Override
+            public boolean isRunCommandPermissionGranted() {
+                return true;
+            }
+        });
+        preflight.refuseAllowExternalApps();
+
+        preflight.confirmAllowExternalApps();
+
+        TermuxPreflight.Report report = preflight.check();
+        assertEquals(TermuxPreflight.State.OK,
+                report.result(TermuxPreflight.Check.ALLOW_EXTERNAL_APPS).state());
+        assertTrue(report.canRunCommands());
+    }
+
+    @Test
     public void missingTermuxIsAHardStop() {
         TermuxPreflight.Report report = preflight(false, false,
                 TermuxPreflight.AllowExternalApps.UNKNOWN);

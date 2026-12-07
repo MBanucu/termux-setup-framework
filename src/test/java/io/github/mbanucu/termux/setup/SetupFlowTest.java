@@ -378,6 +378,42 @@ public final class SetupFlowTest {
     }
 
     @Test
+    public void aRefusedCommandSettlesAllowExternalAppsAsDisabled() {
+        FakeProbes probes = new FakeProbes();
+        probes.allowExternalApps = TermuxPreflight.AllowExternalApps.UNKNOWN;
+        FakeTransport transport = new FakeTransport();
+        SetupFlow flow = flow(new TestAgent(), probes, transport);
+        flow.start();
+        assertTrue(flow.snapshot().preflight().canRunCommands());
+
+        assertTrue(flow.checkInBackground());
+        transport.finish(new CommandResult(-1, "", "",
+                "Error Code: `2`\nRunCommandService requires `allow-external-apps` property"
+                        + " to be set to `true` in `~/.termux/termux.properties` file.",
+                false, NOW));
+
+        assertEquals(SetupFlow.Stage.HOME, flow.snapshot().stage());
+        assertEquals(TermuxPreflight.State.MISSING,
+                flow.snapshot().preflight()
+                        .result(TermuxPreflight.Check.ALLOW_EXTERNAL_APPS).state());
+        assertFalse(flow.snapshot().preflight().canRunCommands());
+    }
+
+    @Test
+    public void aFailureWithoutTheSettingNameLeavesItUnknown() {
+        FakeProbes probes = new FakeProbes();
+        probes.allowExternalApps = TermuxPreflight.AllowExternalApps.UNKNOWN;
+        FakeTransport transport = new FakeTransport();
+        SetupFlow flow = flow(new TestAgent(), probes, transport);
+        flow.start();
+
+        assertTrue(flow.checkInBackground());
+        transport.finish(new CommandResult(-1, "", "", "transport refused", false, NOW));
+
+        assertTrue(flow.snapshot().preflight().isAllowExternalAppsUnknown());
+    }
+
+    @Test
     public void closeReleasesTheTransportAndIsIdempotent() {
         FakeTransport transport = new FakeTransport();
         SetupFlow flow = flow(new TestAgent(), new FakeProbes(), transport);

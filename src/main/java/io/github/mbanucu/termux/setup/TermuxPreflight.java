@@ -277,6 +277,9 @@ public final class TermuxPreflight {
     /** Confirmed by a command that Termux actually ran. */
     private volatile boolean allowExternalAppsConfirmed;
 
+    /** Refused by Termux, which names allow-external-apps when it is off. */
+    private volatile boolean allowExternalAppsRefused;
+
     /**
      * Records that Termux ran a command for this app.
      *
@@ -286,7 +289,23 @@ public final class TermuxPreflight {
      * as disabled stays authoritative.
      */
     public void confirmAllowExternalApps() {
+        allowExternalAppsRefused = false;
         allowExternalAppsConfirmed = true;
+    }
+
+    /**
+     * Records that Termux refused a command for want of allow-external-apps.
+     *
+     * <p>Termux names the setting in its refusal, so a refusal is proof it is
+     * disabled, just as a command that ran is proof it is enabled. Without this
+     * the setting would stay UNKNOWN after a refusal and the readiness card
+     * would keep its ready mark while every command was being refused. This
+     * settles only an UNKNOWN probe; a host that reports the setting stays
+     * authoritative.
+     */
+    public void refuseAllowExternalApps() {
+        allowExternalAppsConfirmed = false;
+        allowExternalAppsRefused = true;
     }
 
     public Report check() {
@@ -371,8 +390,15 @@ public final class TermuxPreflight {
                 break;
             case UNKNOWN:
             default:
-                externalState = State.UNKNOWN;
-                externalDetail = "allow-external-apps cannot be read from Termux's private files.";
+                if (allowExternalAppsRefused) {
+                    externalState = State.MISSING;
+                    externalDetail =
+                            "Termux refused a command because allow-external-apps is disabled.";
+                } else {
+                    externalState = State.UNKNOWN;
+                    externalDetail =
+                            "allow-external-apps cannot be read from Termux's private files.";
+                }
                 break;
         }
         results.add(new Result(
