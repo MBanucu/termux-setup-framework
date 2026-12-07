@@ -96,9 +96,9 @@ Overview is the landing page after the preflight finishes. It contains:
 
 - the host package's label and icon, the recipe display name in the tagline and
   the Overview page title;
-- a compact **Termux readiness** card with the ready/attention/missing state and
-  one `ⓘ` control on its title. Tapping the card opens Setup for the full check
-  list and fixes;
+- a compact **Termux readiness** card with the ready/attention/missing state,
+  the host's own checks under the Termux rows, and one `ⓘ` control on its title.
+  Tapping the card opens Setup for the full check list and fixes;
 - an **Agent status** card from the last read-only check, or "Not checked yet",
   with one `ⓘ` control on its title. An installed status shows the version and
   the relative check time. When the status is missing or older than 15 minutes,
@@ -141,6 +141,12 @@ Termux**. The capture below is the deterministic missing-permission state from
 `EXTRA_PROBES=missing-permission`.
 
 ![Setup page with the missing RUN_COMMAND permission remediation](images/ui/setup-missing-permission.png)
+
+The Overview cards share one shape: a coloured mark (green check, red cross or
+amber question mark), the all-caps title and an `ⓘ`, and nothing else; the
+verdict used to sit under the title as a coloured headline, which made every
+card tall. Tapping **Termux readiness** or **Agent status** opens that card's
+page with the detail.
 
 Below the readiness card and the optional **Fix Termux** group are the **Agent
 status** card, an optional message card, and a **Setup actions** group with one
@@ -445,6 +451,45 @@ agent and keeps the default enabled predicate.
 
 Host actions never appear on Setup, Tools, Help or About, and never inside the
 full-screen flow stages.
+
+## Host readiness checks
+
+A host can add checks it owns to the readiness card by overriding
+`hostChecks()`:
+
+```java
+@Override
+protected List<SetupHostCheck> hostChecks() {
+    return List.of(new SetupHostCheck("adb", "ADB", state, detail, actions));
+}
+```
+
+A `SetupHostCheck` is a stable id, a label, a `State` (`OK`, `ATTENTION` or
+`UNKNOWN`), an optional one-line detail and an ordered list of
+`SetupHostAction`s. Its row is drawn exactly like a Termux readiness row, under
+the three Termux rows, in the full Setup card; the detail is shown as a muted
+line under the row. On the Overview each check is a gateway card under the
+readiness card: the state mark and the label only, and a tap opens the check's
+own page with the full detail and its actions as buttons, the first primary. The
+Overview card therefore stays as short as the readiness and agent-status cards,
+and an action such as a connect button has a page to live on.
+`withoutTile()` keeps a check that has nothing to run as a row in the cards
+only. The framework normalizes the list the same way
+it does for host actions: `null` is empty, `null` entries are skipped and the
+first check with an id wins.
+
+The framework keeps no copy of a host check's state. The host runs its check,
+records the new state and detail and calls `refreshHostChecks()`, which rebuilds
+the current page on the UI thread; the call is safe from a background thread,
+the thread a check usually finishes on. Nothing is rebuilt while a full-screen
+flow stage is showing.
+
+A host that can settle one of the Termux checks by another route adds that
+action with `checkActions(TermuxPreflight.Result)`. The action is drawn in the
+Termux check's own tile, after the framework's remediation, so the alternative
+fix sits with the check it settles instead of in a separate card. The hook
+receives the check's last state, so a host can keep the action hidden while the
+check is already fine; returning `null` or an empty list adds nothing.
 
 ## Info buttons and help
 

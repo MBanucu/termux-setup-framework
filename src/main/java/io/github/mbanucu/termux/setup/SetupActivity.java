@@ -102,6 +102,9 @@ public abstract class SetupActivity extends Activity {
     private SetupFlow.Stage previousStage = SetupFlow.Stage.IDLE;
     private TerminalView terminal;
     private Destination destination = Destination.OVERVIEW;
+    /** The host check the HOST_CHECK page shows, and the label for its title. */
+    private String hostCheckId;
+    private String hostCheckTitle;
     private Destination checkOrigin = Destination.SETUP;
     private boolean autoCheckAttempted;
     private FrameLayout menuOverlay;
@@ -118,6 +121,8 @@ public abstract class SetupActivity extends Activity {
     private TextView pageTitle;
     // Re-read and normalized on every HOME render; never reused across renders.
     private List<SetupHostAction> hostActionsForRender = Collections.emptyList();
+    // Re-read and normalized on every HOME render; never reused across renders.
+    private List<SetupHostCheck> hostChecksForRender = Collections.emptyList();
     // The Help page keeps one topic open at a time. The view references belong
     // to the current Help page and are cleared whenever that page is rebuilt.
     private SetupHelp expandedHelp;
@@ -192,6 +197,62 @@ public abstract class SetupActivity extends Activity {
      */
     protected List<SetupHostAction> hostActions() {
         return Collections.emptyList();
+    }
+
+    /**
+     * The readiness checks this host app adds to the Termux ones.
+     *
+     * <p>The activity calls this on the UI thread each time a HOME page is
+     * rendered. The checks appear under the Termux rows in the Overview and
+     * Setup readiness cards, and as their own tiles, with their actions, on the
+     * readiness details page. The returned order is preserved. A {@code null}
+     * return is treated as empty, {@code null} entries are skipped, and when two
+     * checks share an id the first one wins; ids are compared exactly.
+     *
+     * @return the host checks, in the order they should be read
+     */
+    protected List<SetupHostCheck> hostChecks() {
+        return Collections.emptyList();
+    }
+
+    /**
+     * Extra actions this host adds to one of the framework's readiness checks.
+     *
+     * <p>The activity calls this on the UI thread while building the readiness
+     * details page, once per Termux check. The actions appear in that check's
+     * tile, after the framework's own remediation, whether or not the check
+     * passed: a host action is an alternative way to settle the check, not a
+     * second copy of the framework's fix. A {@code null} return is treated as
+     * empty, {@code null} entries are skipped and the first action with an id
+     * wins.
+     *
+     * @param result the check and its last state, so a host can keep a repair
+     *     hidden while the check is already fine
+     * @return the host actions for that tile, in the order they should be read
+     */
+    protected List<SetupHostAction> checkActions(TermuxPreflight.Result result) {
+        return Collections.emptyList();
+    }
+
+    /**
+     * Rebuilds the current page after a host check changed its result.
+     *
+     * <p>A host check usually finishes on a background thread, so this may be
+     * called from any thread; the rebuild is posted to the UI thread. Nothing
+     * happens while the activity is finishing, before the flow has started, or
+     * while a full-screen flow stage is showing.
+     */
+    protected final void refreshHostChecks() {
+        runOnUiThread(() -> {
+            if (flow == null || isFinishing() || isDestroyed()) {
+                return;
+            }
+            SetupFlow.Snapshot snapshot = flow.snapshot();
+            if (snapshot == null || snapshot.stage() != SetupFlow.Stage.HOME) {
+                return;
+            }
+            render(snapshot);
+        });
     }
 
     @Override
@@ -523,6 +584,7 @@ public abstract class SetupActivity extends Activity {
             return;
         }
         hostActionsForRender = readHostActions();
+        hostChecksForRender = readHostChecks();
 
         ScrollView scroll = homeScroll;
         if (scroll == null) {
@@ -571,6 +633,9 @@ public abstract class SetupActivity extends Activity {
                 break;
             case STATUS_DETAILS:
                 buildStatusDetails(column, snapshot);
+                break;
+            case HOST_CHECK:
+                buildHostCheckPage(column);
                 break;
             case TOOLS:
                 buildToolsPage(column, snapshot);
@@ -705,16 +770,18 @@ public abstract class SetupActivity extends Activity {
         TermuxPreflight.Report report = snapshot.preflight();
         LinearLayout readiness = card();
         readiness.setId(R.id.setup_readiness);
-        addSectionTitle(readiness, getString(R.string.setup_preflight_title),
+        addStateTitle(readiness, getString(R.string.setup_preflight_title),
+                readinessMark(report), readinessColor(report), readinessStateText(report),
                 R.id.setup_info_readiness, SetupHelp.HOW_READINESS_IS_CHECKED);
-        readiness.addView(text(readinessLabel(report), 16, readinessColor(report), true));
         // The hint earns its line only when something needs attention.
         if (report == null || !report.canRunCommands()) {
             addMuted(readiness, readinessDetail(report));
         }
+        addHostCheckRows(readiness, true);
         readiness.setOnClickListener(v -> selectDestination(Destination.READINESS_DETAILS));
         column.addView(readiness);
 
+        addHostCheckCards(column);
         addStatusCard(column, snapshot, true);
 
         boolean canRun = report != null && report.canRunCommands();
@@ -802,7 +869,8 @@ public abstract class SetupActivity extends Activity {
         TermuxPreflight.Report report = snapshot.preflight();
         LinearLayout preflight = card();
         preflight.setId(R.id.setup_preflight);
-        addSectionTitle(preflight, getString(R.string.setup_preflight_title),
+        addStateTitle(preflight, getString(R.string.setup_preflight_title),
+                readinessMark(report), readinessColor(report), readinessStateText(report),
                 R.id.setup_info_readiness, SetupHelp.HOW_READINESS_IS_CHECKED);
         if (report == null) {
             addMuted(preflight, getString(R.string.setup_status_not_checked));
@@ -814,6 +882,7 @@ public abstract class SetupActivity extends Activity {
                 addMuted(preflight, getString(R.string.setup_cannot_run));
             }
         }
+        addHostCheckRows(preflight, false);
         column.addView(preflight);
 
         addFixTermuxGroup(column, report);
@@ -1082,6 +1151,54 @@ public abstract class SetupActivity extends Activity {
         valueView.setPadding(0, dp(2), 0, 0);
         parent.addView(valueView);
         return valueView;
+    }
+
+    /** Opens the page for one host check. */
+    private void selectHostCheck(String id, String label) {
+        hostCheckId = id;
+        hostCheckTitle = label;
+        destinationScroll.put(Destination.HOST_CHECK, 0);
+        selectDestination(Destination.HOST_CHECK);
+    }
+
+    /**
+     * One host check's page: its mark and label, its full detail and its
+     * actions.
+     *
+     * <p>The Overview card is only a gateway, so this page is where a check
+     * explains itself; a check the host removed between renders falls back to
+     * the Overview.
+     */
+    private void buildHostCheckPage(LinearLayout column) {
+        SetupHostCheck check = hostCheckById(hostCheckId);
+        if (check == null) {
+            SetupFlow.Snapshot snapshot = flow == null ? null : flow.snapshot();
+            if (snapshot != null) {
+                destination = Destination.OVERVIEW;
+                buildOverviewPage(column, snapshot);
+            }
+            return;
+        }
+        LinearLayout tile = card();
+        addStateTitle(tile, check.label(), hostMark(check.state()),
+                hostStateColor(check.state()), hostStateLabel(check.state()), 0, null);
+        if (!isBlank(check.detail())) {
+            addMuted(tile, check.detail());
+        }
+        addHostCheckActions(tile, check);
+        column.addView(tile);
+    }
+
+    private SetupHostCheck hostCheckById(String id) {
+        if (id == null) {
+            return null;
+        }
+        for (SetupHostCheck check : hostChecksForRender) {
+            if (id.equals(check.id())) {
+                return check;
+            }
+        }
+        return null;
     }
 
     private void selectDestination(Destination target) {
@@ -1624,17 +1741,27 @@ public abstract class SetupActivity extends Activity {
         }
     }
 
-    private String readinessLabel(TermuxPreflight.Report report) {
+    /** The verdict mark in front of the readiness title. */
+    private String readinessMark(TermuxPreflight.Report report) {
         if (report == null) {
-            return getString(R.string.setup_readiness_unknown);
+            return "?";
         }
         if (!report.isTermuxInstalled()) {
-            return getString(R.string.setup_readiness_missing);
+            return "\u2717";
         }
-        if (report.canRunCommands()) {
-            return getString(R.string.setup_readiness_ready);
+        return report.canRunCommands() ? "\u2713" : "!";
+    }
+
+    private String readinessStateText(TermuxPreflight.Report report) {
+        if (report == null) {
+            return getString(R.string.setup_state_unknown);
         }
-        return getString(R.string.setup_readiness_attention);
+        if (!report.isTermuxInstalled()) {
+            return getString(R.string.setup_state_missing);
+        }
+        return getString(report.canRunCommands()
+                ? R.string.setup_state_ok
+                : R.string.setup_state_attention);
     }
 
     private int readinessColor(TermuxPreflight.Report report) {
@@ -1662,6 +1789,8 @@ public abstract class SetupActivity extends Activity {
                 return getString(R.string.setup_preflight_title);
             case STATUS_DETAILS:
                 return getString(R.string.setup_agent_status);
+            case HOST_CHECK:
+                return hostCheckTitle == null ? "" : hostCheckTitle;
             case TOOLS:
                 return getString(R.string.setup_page_tools);
             case HELP:
@@ -2203,22 +2332,47 @@ public abstract class SetupActivity extends Activity {
      * the command with a way into Termux.
      */
     private void addCheckActions(LinearLayout tile, TermuxPreflight.Result result) {
-        if (result.state() == TermuxPreflight.State.OK) {
+        if (result.state() != TermuxPreflight.State.OK) {
+            switch (result.check()) {
+                case TERMUX_INSTALLED:
+                    addAction(tile, actionButton(R.id.setup_install_termux,
+                            getString(R.string.setup_install_termux), true,
+                            this::openTermuxPage));
+                    break;
+                case RUN_COMMAND_PERMISSION:
+                    addPermissionActions(tile);
+                    break;
+                case ALLOW_EXTERNAL_APPS:
+                    addAllowExternalActions(tile);
+                    break;
+                default:
+                    break;
+            }
+        }
+        addExtraCheckActions(tile, result);
+    }
+
+    /** The host's own actions for one Termux check, in the check's tile. */
+    private void addExtraCheckActions(LinearLayout tile, TermuxPreflight.Result result) {
+        List<SetupHostAction> declared = checkActions(result);
+        if (declared == null || declared.isEmpty()) {
             return;
         }
-        switch (result.check()) {
-            case TERMUX_INSTALLED:
-                addAction(tile, actionButton(R.id.setup_install_termux,
-                        getString(R.string.setup_install_termux), true, this::openTermuxPage));
-                break;
-            case RUN_COMMAND_PERMISSION:
-                addPermissionActions(tile);
-                break;
-            case ALLOW_EXTERNAL_APPS:
-                addAllowExternalActions(tile);
-                break;
-            default:
-                break;
+        SetupStatus status = flow == null ? null : flow.snapshot().status();
+        Set<String> ids = new HashSet<>();
+        for (SetupHostAction action : declared) {
+            if (action == null || !ids.add(action.id())) {
+                continue;
+            }
+            Button button = actionButton(0, action.label(), false, () -> {
+                SetupStatus current = flow == null ? null : flow.snapshot().status();
+                if (action.isEnabled(current)) {
+                    action.action().run();
+                }
+            });
+            button.setContentDescription(hostActionContentDescription(action));
+            setActionEnabled(button, action.isEnabled(status));
+            addAction(tile, button);
         }
     }
 
@@ -2647,6 +2801,206 @@ public abstract class SetupActivity extends Activity {
         }
     }
 
+    /** Returns the host checks, dropping null entries and duplicate ids. */
+    private List<SetupHostCheck> readHostChecks() {
+        List<SetupHostCheck> declared = hostChecks();
+        if (declared == null || declared.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<SetupHostCheck> unique = new ArrayList<>();
+        Set<String> ids = new HashSet<>();
+        for (SetupHostCheck check : declared) {
+            if (check == null || !ids.add(check.id())) {
+                continue;
+            }
+            unique.add(check);
+        }
+        return unique.isEmpty()
+                ? Collections.emptyList()
+                : Collections.unmodifiableList(unique);
+    }
+
+    /**
+     * Adds the host checks to a readiness card, under the Termux rows.
+     *
+     * @param compact {@code true} on the Overview card, where only the first
+     *     line of a detail is shown; false on Setup and the details page
+     */
+    /**
+     * A card header that carries the verdict itself: a coloured mark, the
+     * all-caps title and the help icon.
+     *
+     * <p>The mark replaces the coloured headline the cards used to print under
+     * their title, which is what made them tall. Its content description names
+     * the state, so the mark is not the only carrier of the verdict.
+     */
+    private void addStateTitle(LinearLayout parent, String title, String mark,
+            int markColor, String stateText, int infoId, SetupHelp topic) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView icon = text(mark, 16, markColor, true);
+        icon.setContentDescription(stateText);
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        iconParams.rightMargin = dp(6);
+        row.addView(icon, iconParams);
+        TextView view = text(title, 14, theme.muted(), true);
+        view.setAllCaps(true);
+        row.addView(view, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (topic != null) {
+            row.addView(infoButton(infoId, topic), new LinearLayout.LayoutParams(
+                    dp(48), dp(48)));
+        }
+        // A fixed height, so a header with a help icon and one without measure
+        // the same and every card keeps the same padding.
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        parent.addView(row, params);
+    }
+
+    /**
+     * A card per host check that asked for one, under the readiness card.
+     *
+     * <p>The card is a gateway, not a panel: the mark and the label, and a tap
+     * opens the check's own page with the full detail and the actions. The
+     * readiness card's rows are text, so this is also where a host check gets a
+     * tappable surface of its own.
+     */
+    private void addHostCheckCards(LinearLayout column) {
+        for (final SetupHostCheck check : hostChecksForRender) {
+            if (!check.showsTile()) {
+                continue;
+            }
+            LinearLayout tile = card();
+            tile.setId(R.id.setup_host_check);
+            addStateTitle(tile, check.label(), hostMark(check.state()),
+                    hostStateColor(check.state()), hostStateLabel(check.state()), 0, null);
+            tile.setOnClickListener(v -> selectHostCheck(check.id(), check.label()));
+            column.addView(tile);
+        }
+    }
+
+    private void addHostCheckRows(LinearLayout parent, boolean compact) {
+        if (hostChecksForRender.isEmpty()) {
+            return;
+        }
+        LinearLayout group = new LinearLayout(this);
+        group.setId(R.id.setup_host_checks);
+        group.setOrientation(LinearLayout.VERTICAL);
+        for (SetupHostCheck check : hostChecksForRender) {
+            // A check with its own card follows the compact card on the
+            // Overview, so its row is drawn there instead of twice.
+            if (compact && check.showsTile()) {
+                continue;
+            }
+            addHostCheckRow(group, check, compact);
+        }
+        if (group.getChildCount() > 0) {
+            parent.addView(group);
+        }
+    }
+
+    /**
+     * One host check row, in the same shape as a Termux readiness row.
+     *
+     * <p>The row is one accessibility node, so TalkBack reads "ADB: Ready"
+     * instead of two unrelated texts, and the detail stays a separate line.
+     */
+    private void addHostCheckRow(LinearLayout parent, SetupHostCheck check,
+            boolean compact) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.TOP);
+        row.setFocusable(true);
+        row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        String stateText = hostStateLabel(check.state());
+        row.setContentDescription(getString(
+                R.string.setup_readiness_row_description, check.label(), stateText));
+        TextView name = text(check.label(), 14, theme.text(), false);
+        name.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(name, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView state = text(stateText, 13, hostStateColor(check.state()), true);
+        state.setGravity(Gravity.END);
+        state.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(state);
+        parent.addView(row);
+        String detail = compact ? firstLine(check.detail()) : check.detail();
+        if (!isBlank(detail)) {
+            addMuted(parent, detail);
+        }
+    }
+
+    /** The first non-empty line of a host check's detail. */
+    private static String firstLine(String value) {
+        if (value == null) {
+            return null;
+        }
+        int newline = value.indexOf('\n');
+        return newline < 0 ? value : value.substring(0, newline).trim();
+    }
+
+    /** The host check's actions, as buttons in its own readiness tile. */
+    private void addHostCheckActions(LinearLayout tile, SetupHostCheck check) {
+        if (check.actions().isEmpty()) {
+            return;
+        }
+        SetupStatus status = flow == null ? null : flow.snapshot().status();
+        boolean primary = true;
+        for (SetupHostAction action : check.actions()) {
+            Button button = actionButton(0, action.label(), primary, () -> {
+                SetupStatus current = flow == null ? null : flow.snapshot().status();
+                if (action.isEnabled(current)) {
+                    action.action().run();
+                }
+            });
+            button.setContentDescription(hostActionContentDescription(action));
+            setActionEnabled(button, action.isEnabled(status));
+            addAction(tile, button);
+            primary = false;
+        }
+    }
+
+    /** The verdict mark in front of a host check's label. */
+    private String hostMark(SetupHostCheck.State state) {
+        switch (state) {
+            case OK:
+                return "\u2713";
+            case ATTENTION:
+                return "\u2717";
+            case UNKNOWN:
+            default:
+                return "?";
+        }
+    }
+
+    private String hostStateLabel(SetupHostCheck.State state) {
+        switch (state) {
+            case OK:
+                return getString(R.string.setup_state_ok);
+            case ATTENTION:
+                return getString(R.string.setup_state_attention);
+            case UNKNOWN:
+            default:
+                return getString(R.string.setup_state_unknown);
+        }
+    }
+
+    private int hostStateColor(SetupHostCheck.State state) {
+        switch (state) {
+            case OK:
+                return theme.ok();
+            case ATTENTION:
+                return theme.warning();
+            case UNKNOWN:
+            default:
+                return theme.muted();
+        }
+    }
+
     private int checkRowId(TermuxPreflight.Check check) {
         switch (check) {
             case TERMUX_INSTALLED:
@@ -2718,18 +3072,13 @@ public abstract class SetupActivity extends Activity {
             boolean compact) {
         LinearLayout status = card();
         status.setId(R.id.setup_status);
-        addSectionTitle(status, getString(R.string.setup_agent_status),
-                R.id.setup_info_status, SetupHelp.STATUS);
-        if (compact) {
-            addCompactStatusBody(status, snapshot);
-            status.setOnClickListener(v -> selectDestination(Destination.STATUS_DETAILS));
-            column.addView(status);
-            return;
-        }
-        addStatusBody(status, snapshot.status());
+        addStatusRow(status, snapshot, compact);
         SetupStatus parsed = snapshot.status();
-        if (parsed != null && parsed.checkedAtEpochMillis() > 0L) {
+        if (!compact && parsed != null && parsed.checkedAtEpochMillis() > 0L) {
             addMuted(status, statusCheckedText(parsed));
+        }
+        if (compact) {
+            status.setOnClickListener(v -> selectDestination(Destination.STATUS_DETAILS));
         }
         if (statusNeedsCheck(snapshot.status())) {
             Button checkNow = textActionButton(R.id.setup_check_now,
@@ -2747,58 +3096,41 @@ public abstract class SetupActivity extends Activity {
         column.addView(status);
     }
 
-    private void addCompactStatusBody(LinearLayout parent, SetupFlow.Snapshot snapshot) {
+    /**
+     * The status card's row: the agent's name, its state and the error.
+     *
+     * <p>It uses the same shape as a readiness row so the cards on the Overview
+     * read alike: a label, a coloured state and the detail muted underneath.
+     */
+    private void addStatusRow(LinearLayout parent, SetupFlow.Snapshot snapshot,
+            boolean compact) {
+        String title = getString(R.string.setup_agent_status);
         if (snapshot.checking()) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.addView(new ProgressBar(this, null,
-                    android.R.attr.progressBarStyleSmall),
-                    new LinearLayout.LayoutParams(dp(20), dp(20)));
-            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT);
-            labelParams.leftMargin = dp(8);
-            row.addView(text(getString(R.string.setup_status_checking), 15,
-                    theme.muted(), false), labelParams);
-            parent.addView(row);
+            addStateTitle(parent, title, "?", theme.muted(),
+                    getString(R.string.setup_status_checking),
+                    R.id.setup_info_status, SetupHelp.STATUS);
             return;
         }
         SetupStatus status = snapshot.status();
-        if (statusNeedsCheck(status)) {
-            TextView checkNow = text(getString(R.string.setup_check_now), 15,
-                    theme.accent(), true);
-            checkNow.setId(R.id.setup_check_now);
-            checkNow.setContentDescription(getString(
-                    R.string.setup_check_now_description, agent.displayName()));
-            checkNow.setGravity(Gravity.CENTER_VERTICAL);
-            checkNow.setMinHeight(dp(48));
-            setActionEnabled(checkNow, snapshot.canRunCommands());
-            checkNow.setOnClickListener(v -> startCheck());
-            parent.addView(checkNow);
+        if (status == null) {
+            addStateTitle(parent, title, "?", theme.warning(),
+                    getString(R.string.setup_state_unknown),
+                    R.id.setup_info_status, SetupHelp.STATUS);
+            addMuted(parent, getString(R.string.setup_status_not_checked));
             return;
         }
-        parent.addView(text(getString(status.installed()
-                ? R.string.setup_status_installed : R.string.setup_status_not_installed),
-                15, status.installed() ? theme.ok() : theme.error(), true));
-        if (!status.installed() || status.lastError() != null) {
+        addStateTitle(parent, title, status.installed() ? "\u2713" : "\u2717",
+                status.installed() ? theme.ok() : theme.error(),
+                getString(status.installed()
+                        ? R.string.setup_status_installed : R.string.setup_status_not_installed),
+                R.id.setup_info_status, SetupHelp.STATUS);
+        if (!compact) {
             addStatusDetails(parent, status);
         }
     }
 
     private boolean statusNeedsCheck(SetupStatus status) {
         return status == null || status.isStale(System.currentTimeMillis());
-    }
-
-    private void addStatusBody(LinearLayout parent, SetupStatus status) {
-        if (status == null) {
-            addMuted(parent, getString(R.string.setup_status_not_checked));
-            return;
-        }
-        parent.addView(text(getString(status.installed()
-                ? R.string.setup_status_installed : R.string.setup_status_not_installed),
-                15, status.installed() ? theme.ok() : theme.error(), true));
-        addStatusDetails(parent, status);
     }
 
     private void addStatusDetails(LinearLayout parent, SetupStatus status) {
@@ -3204,7 +3536,7 @@ public abstract class SetupActivity extends Activity {
     private LinearLayout card() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(14), dp(16), dp(16));
+        card.setPadding(dp(16), dp(12), dp(16), dp(12));
         card.setBackground(shape(theme.surface(), theme.border(), dp(14)));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -3815,6 +4147,7 @@ public abstract class SetupActivity extends Activity {
         SETUP,
         READINESS_DETAILS,
         STATUS_DETAILS,
+        HOST_CHECK,
         TOOLS,
         HELP,
         ABOUT

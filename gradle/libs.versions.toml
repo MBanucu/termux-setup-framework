@@ -1,7 +1,7 @@
 # The single source of truth for the Gradle build's versions and SDK levels.
 #
 # Release builds override the library version with -PVERSION_NAME=<tag> or
-# -Pversion=<version>; 0.3.4 is the version a plain checkout builds.
+# -Pversion=<version>; 0.5.0 is the version a plain checkout builds.
 [versions]
 # AGP 9.x is the line that runs on Gradle 9.6+. Keep it in step with the wrapper
 # in gradle/wrapper/gradle-wrapper.properties.
@@ -21,7 +21,7 @@ java = "17"
 
 # The AAR version. Releases override it from the tag; Maven Central refuses to
 # replace a version, so the tag is the source of truth there.
-projectVersion = "0.3.4"
+projectVersion = "0.5.0"
 
 # The pinned Termux libraries consumed by the framework. Apps pin these through
 # the framework; do not let them float.

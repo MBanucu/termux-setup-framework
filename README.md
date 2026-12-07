@@ -71,6 +71,20 @@ leaves the result. It adopts `android-accessible-terminal` `0.3.4`, whose
 read-only pane no longer reserves a prompt row and adds the fit API
 ([#45](https://github.com/MBanucu/termux-setup-framework/issues/45)).
 
+`0.4.0` adds `SetupHostCheck`, so a host can put its own readiness check (for
+example an adb probe) in the same readiness card as the Termux rows,
+`SetupActivity#refreshHostChecks()` to rebuild the page when that check's
+result changes, and `checkActions()` to add a host action, such as an adb
+repair, to the Termux check it settles.
+
+`0.5.0` compacts the Overview. The readiness and agent-status cards show a
+coloured mark (green check, red cross, amber question mark), the all-caps title
+and the info icon, and nothing else: the coloured headline under the title moved
+to that card's own page. Every card uses the same tighter padding. A host check
+gets a gateway card under the readiness card whose tap opens its own page with
+the full detail and its actions, so a connect button has somewhere to live, and
+its tile is no longer drawn on the readiness details page.
+
 The apps consume the framework as a published AAR, not as a source project or a
 Gradle composite build in their own repositories. A framework change is released
 as a new version, and each app pins the version it has tested. Framework CI uses
@@ -111,8 +125,9 @@ public interface SetupAgent {
 | `Supervisor` | Blocking on-demand supervision check: runs the recipe's check command, parses the status and keeps the latest one in memory. The apps call it off the UI thread. |
 | `Command`, `CommandResult` | One command with its purpose, and the exit code, streams, transport error and summary of its run. |
 | `CommandTransport` | The one interface the flow uses to send a command and receive live output. `TermuxCommandTransport` is the Android implementation; tests supply a fake. |
-| `SetupActivity` | The reusable, unbranded screen host. A consuming app subclasses it and returns its recipe; it may also override `hostActions()`, which adds app-specific shortcuts to Overview and the hamburger menu on every HOME render. The activity owns no agent name or command. |
-| `SetupHostAction` | One host-owned shortcut: a stable id, a non-blank label, an optional description used as the accessibility content description, a `Runnable` that runs on the UI thread and an optional `Predicate<SetupStatus>` that enables it. No Android type is stored in the value. |
+| `SetupActivity` | The reusable, unbranded screen host. A consuming app subclasses it and returns its recipe; it may also override `hostActions()`, which adds app-specific shortcuts to Overview and the hamburger menu on every HOME render, `hostChecks()`, which adds app-specific readiness checks to the readiness card, and `checkActions()`, which adds an app action to one of the Termux check tiles. The activity owns no agent name or command. |
+| `SetupHostAction` | One host-owned shortcut or readiness-check action: a stable id, a non-blank label, an optional description used as the accessibility content description, a `Runnable` that runs on the UI thread and an optional `Predicate<SetupStatus>` that enables it. No Android type is stored in the value. |
+| `SetupHostCheck` | One readiness check a host owns: a stable id, a label, an `OK`/`ATTENTION`/`UNKNOWN` state, an optional detail and ordered actions. The activity draws it with the Termux rows and on the readiness details page. |
 | `SetupTheme` | The resolved colours the screens draw with. A host overrides one method for an accent or a complete palette. |
 
 The flow is capability-driven and has no agent-specific branches:
