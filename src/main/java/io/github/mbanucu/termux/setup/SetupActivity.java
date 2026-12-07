@@ -39,6 +39,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
@@ -102,6 +103,7 @@ public abstract class SetupActivity extends Activity {
     private TerminalView terminal;
     private Destination destination = Destination.OVERVIEW;
     private Destination checkOrigin = Destination.SETUP;
+    private boolean autoCheckAttempted;
     private FrameLayout menuOverlay;
     private boolean menuOpen;
     private View menuBackgroundView;
@@ -229,6 +231,7 @@ public abstract class SetupActivity extends Activity {
         } else {
             render(flow.snapshot());
         }
+        maybeAutoCheck();
     }
 
     @Override
@@ -699,11 +702,14 @@ public abstract class SetupActivity extends Activity {
         addSectionTitle(readiness, getString(R.string.setup_preflight_title),
                 R.id.setup_info_readiness, SetupHelp.HOW_READINESS_IS_CHECKED);
         readiness.addView(text(readinessLabel(report), 16, readinessColor(report), true));
-        addMuted(readiness, readinessDetail(report));
+        // The hint earns its line only when something needs attention.
+        if (report == null || !report.canRunCommands()) {
+            addMuted(readiness, readinessDetail(report));
+        }
         readiness.setOnClickListener(v -> selectDestination(Destination.SETUP));
         column.addView(readiness);
 
-        addStatusCard(column, snapshot);
+        addStatusCard(column, snapshot, true);
 
         boolean canRun = report != null && report.canRunCommands();
         boolean installed = snapshot.status() != null && snapshot.status().installed();
@@ -805,7 +811,7 @@ public abstract class SetupActivity extends Activity {
         column.addView(preflight);
 
         addFixTermuxGroup(column, report);
-        addStatusCard(column, snapshot);
+        addStatusCard(column, snapshot, false);
 
         if (snapshot.message() != null && !snapshot.message().trim().isEmpty()) {
             column.addView(messageCard(snapshot.message()));
@@ -1977,6 +1983,23 @@ public abstract class SetupActivity extends Activity {
         stopListeningDialog.show();
     }
 
+    /** Fills the status tile once, on the first home screen of this flow. */
+    private void maybeAutoCheck() {
+        if (autoCheckAttempted || flow == null) {
+            return;
+        }
+        SetupFlow.Snapshot snapshot = flow.snapshot();
+        if (snapshot.stage() != SetupFlow.Stage.HOME) {
+            return;
+        }
+        SetupStatus status = snapshot.status();
+        if (status != null && !status.isStale(System.currentTimeMillis())) {
+            return;
+        }
+        autoCheckAttempted = true;
+        flow.checkInBackground();
+    }
+
     /**
      * Starts a check and remembers the HOME page that offered it.
      *
@@ -2370,11 +2393,25 @@ public abstract class SetupActivity extends Activity {
         }
     }
 
-    private void addStatusCard(LinearLayout column, SetupFlow.Snapshot snapshot) {
+    /**
+     * The status card; {@code compact} is the Overview tile.
+     *
+     * <p>The Overview card is one line in the common case: the check action
+     * replaces the "Not checked yet" text, and the version, package, runtime
+     * and timestamp lines are saved for the Setup page or shown only when the
+     * check found a problem.
+     */
+    private void addStatusCard(LinearLayout column, SetupFlow.Snapshot snapshot,
+            boolean compact) {
         LinearLayout status = card();
         status.setId(R.id.setup_status);
         addSectionTitle(status, getString(R.string.setup_agent_status),
                 R.id.setup_info_status, SetupHelp.STATUS);
+        if (compact) {
+            addCompactStatusBody(status, snapshot);
+            column.addView(status);
+            return;
+        }
         addStatusBody(status, snapshot.status());
         SetupStatus parsed = snapshot.status();
         if (parsed != null && parsed.checkedAtEpochMillis() > 0L) {
@@ -2396,6 +2433,45 @@ public abstract class SetupActivity extends Activity {
         column.addView(status);
     }
 
+    private void addCompactStatusBody(LinearLayout parent, SetupFlow.Snapshot snapshot) {
+        if (snapshot.checking()) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(new ProgressBar(this, null,
+                    android.R.attr.progressBarStyleSmall),
+                    new LinearLayout.LayoutParams(dp(20), dp(20)));
+            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            labelParams.leftMargin = dp(8);
+            row.addView(text(getString(R.string.setup_status_checking), 15,
+                    theme.muted(), false), labelParams);
+            parent.addView(row);
+            return;
+        }
+        SetupStatus status = snapshot.status();
+        if (statusNeedsCheck(status)) {
+            TextView checkNow = text(getString(R.string.setup_check_now), 15,
+                    theme.accent(), true);
+            checkNow.setId(R.id.setup_check_now);
+            checkNow.setContentDescription(getString(
+                    R.string.setup_check_now_description, agent.displayName()));
+            checkNow.setGravity(Gravity.CENTER_VERTICAL);
+            checkNow.setMinHeight(dp(48));
+            setActionEnabled(checkNow, snapshot.canRunCommands());
+            checkNow.setOnClickListener(v -> startCheck());
+            parent.addView(checkNow);
+            return;
+        }
+        parent.addView(text(getString(status.installed()
+                ? R.string.setup_status_installed : R.string.setup_status_not_installed),
+                15, status.installed() ? theme.ok() : theme.error(), true));
+        if (!status.installed() || status.lastError() != null) {
+            addStatusDetails(parent, status);
+        }
+    }
+
     private boolean statusNeedsCheck(SetupStatus status) {
         return status == null || status.isStale(System.currentTimeMillis());
     }
@@ -2405,10 +2481,13 @@ public abstract class SetupActivity extends Activity {
             addMuted(parent, getString(R.string.setup_status_not_checked));
             return;
         }
-        TextView state = text(getString(status.installed()
+        parent.addView(text(getString(status.installed()
                 ? R.string.setup_status_installed : R.string.setup_status_not_installed),
-                15, status.installed() ? theme.ok() : theme.error(), true);
-        parent.addView(state);
+                15, status.installed() ? theme.ok() : theme.error(), true));
+        addStatusDetails(parent, status);
+    }
+
+    private void addStatusDetails(LinearLayout parent, SetupStatus status) {
         if (!isBlank(status.version())) {
             addMuted(parent, getString(R.string.setup_status_version, status.version()));
         }

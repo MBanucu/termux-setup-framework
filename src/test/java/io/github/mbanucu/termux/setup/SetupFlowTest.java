@@ -337,6 +337,29 @@ public final class SetupFlowTest {
     }
 
     @Test
+    public void backgroundCheckUpdatesStatusWithoutLeavingHome() {
+        FakeTransport transport = new FakeTransport();
+        SetupFlow flow = flow(new TestAgent(), new FakeProbes(), transport);
+        flow.start();
+
+        assertTrue(flow.checkInBackground());
+        assertEquals(SetupFlow.Stage.HOME, flow.snapshot().stage());
+        assertTrue(flow.snapshot().checking());
+        assertFalse(flow.checkInBackground());
+        assertEquals(1, transport.sent.size());
+        assertEquals(Command.Purpose.CHECK, transport.sent.get(0).purpose());
+
+        transport.finish(new CommandResult(0,
+                "SETUP_INSTALLED=true\nSETUP_VERSION=1.2.3\n", "", null, false, NOW));
+
+        assertEquals(SetupFlow.Stage.HOME, flow.snapshot().stage());
+        assertFalse(flow.snapshot().checking());
+        assertTrue(flow.snapshot().status().installed());
+        assertEquals("1.2.3", flow.snapshot().status().version());
+        assertNull(flow.snapshot().message());
+    }
+
+    @Test
     public void closeReleasesTheTransportAndIsIdempotent() {
         FakeTransport transport = new FakeTransport();
         SetupFlow flow = flow(new TestAgent(), new FakeProbes(), transport);
