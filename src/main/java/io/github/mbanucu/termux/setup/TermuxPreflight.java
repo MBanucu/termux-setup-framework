@@ -212,9 +212,23 @@ public final class TermuxPreflight {
          * @return {@code true} when a command may be attempted
          */
         public boolean canRunCommands() {
-            return isTermuxInstalled()
-                    && hasRunCommandPermission()
-                    && !isAllowExternalAppsMissing();
+            return hasTermuxAccess() && !isAllowExternalAppsMissing();
+        }
+
+        /**
+         * Whether Termux can be asked to run a command, whatever
+         * allow-external-apps is known to say.
+         *
+         * <p>A refused setting is the one thing a command can disprove, so the
+         * check that settles a repair is allowed to run while the setting is
+         * known to be off; without that the app could never find out that the
+         * repair worked.
+         *
+         * @return whether Termux is installed and the RUN_COMMAND permission is
+         *     held
+         */
+        public boolean hasTermuxAccess() {
+            return isTermuxInstalled() && hasRunCommandPermission();
         }
 
         /**

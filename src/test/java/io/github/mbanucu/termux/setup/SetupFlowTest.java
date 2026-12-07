@@ -400,6 +400,35 @@ public final class SetupFlowTest {
     }
 
     @Test
+    public void theCheckStillRunsAfterARefusalSoARepairCanSettle() {
+        FakeProbes probes = new FakeProbes();
+        probes.allowExternalApps = TermuxPreflight.AllowExternalApps.UNKNOWN;
+        FakeTransport transport = new FakeTransport();
+        SetupFlow flow = flow(new TestAgent(), probes, transport);
+        flow.start();
+        assertTrue(flow.checkInBackground());
+        transport.finish(new CommandResult(-1, "", "",
+                "RunCommandService requires `allow-external-apps` property to be set to `true`",
+                false, NOW));
+        assertFalse(flow.snapshot().preflight().canRunCommands());
+
+        assertTrue(flow.checkInBackground());
+        assertEquals(2, transport.sent.size());
+    }
+
+    @Test
+    public void aMissingPermissionStillBlocksTheCheck() {
+        FakeProbes probes = new FakeProbes();
+        probes.permission = false;
+        FakeTransport transport = new FakeTransport();
+        SetupFlow flow = flow(new TestAgent(), probes, transport);
+        flow.start();
+
+        assertFalse(flow.checkInBackground());
+        assertTrue(transport.sent.isEmpty());
+    }
+
+    @Test
     public void aFailureWithoutTheSettingNameLeavesItUnknown() {
         FakeProbes probes = new FakeProbes();
         probes.allowExternalApps = TermuxPreflight.AllowExternalApps.UNKNOWN;
