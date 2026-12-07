@@ -255,6 +255,45 @@ public abstract class SetupActivity extends Activity {
         });
     }
 
+    /**
+     * Whether Termux is currently known to accept a command.
+     *
+     * <p>It is false while a check is unknown or refused, so a host that has just
+     * repaired something can tell whether the check has settled yet.
+     *
+     * @return whether the readiness card says commands can run
+     */
+    protected final boolean termuxReady() {
+        if (flow == null) {
+            return false;
+        }
+        SetupFlow.Snapshot snapshot = flow.snapshot();
+        return snapshot != null && snapshot.preflight() != null
+                && snapshot.preflight().canRunCommands();
+    }
+
+    /**
+     * Runs the status check now, the same one the readiness tile fills itself from.
+     *
+     * <p>A host repair can change what Termux accepts, so the check that settles
+     * the readiness card should run as soon as the repair reports success instead
+     * of waiting for the next launch. Nothing happens while the activity is
+     * finishing, before the flow has started, or while a full-screen stage is
+     * showing.
+     *
+     * @return whether a check was started
+     */
+    protected final boolean checkTermuxNow() {
+        if (flow == null || isFinishing() || isDestroyed()) {
+            return false;
+        }
+        SetupFlow.Snapshot snapshot = flow.snapshot();
+        if (snapshot == null || snapshot.stage() != SetupFlow.Stage.HOME) {
+            return false;
+        }
+        return flow.checkInBackground();
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);

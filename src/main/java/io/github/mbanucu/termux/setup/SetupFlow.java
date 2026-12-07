@@ -406,7 +406,11 @@ public final class SetupFlow {
         if (closed || stage != Stage.HOME || checking) {
             return false;
         }
-        if (!canStartCommand()) {
+        // A refused allow-external-apps is the one reason to run a check anyway:
+        // the check is what proves the setting was repaired, so blocking it would
+        // leave the readiness card wrong until the app restarts.
+        if (!canStartCommand()
+                && (preflightReport == null || !preflightReport.hasTermuxAccess())) {
             return false;
         }
         Command command = Command.check(agent.checkCommand(),

@@ -108,6 +108,7 @@ public final class TermuxPreflightTest {
         assertFalse(report.isAllowExternalAppsUnknown());
         assertTrue(report.isAllowExternalAppsMissing());
         assertFalse(report.canRunCommands());
+        assertTrue(report.hasTermuxAccess());
         assertTrue(report.result(TermuxPreflight.Check.ALLOW_EXTERNAL_APPS)
                 .detail().contains("refused"));
     }
@@ -142,6 +143,7 @@ public final class TermuxPreflightTest {
 
         assertEquals(TermuxPreflight.State.MISSING,
                 report.result(TermuxPreflight.Check.TERMUX_INSTALLED).state());
+        assertFalse(report.hasTermuxAccess());
         assertEquals(TermuxPreflight.State.UNKNOWN,
                 report.result(TermuxPreflight.Check.RUN_COMMAND_PERMISSION).state());
         assertEquals(TermuxPreflight.State.UNKNOWN,
