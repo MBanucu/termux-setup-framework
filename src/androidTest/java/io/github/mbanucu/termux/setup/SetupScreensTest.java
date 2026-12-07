@@ -138,35 +138,22 @@ public final class SetupScreensTest {
     }
 
     @Test
-    public void overviewStatusUnknownOffersCheckNowAndBecomesInstalled() {
+    public void overviewChecksTheAgentInTheBackground() {
         launch(SetupTestAgent.MINIMAL);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
 
-        onView(withText(R.string.setup_status_not_checked)).perform(scrollTo())
-                .check(matches(isDisplayed()));
-        onView(withId(R.id.setup_check_now)).perform(scrollTo())
-                .check(matches(allOf(isDisplayed(), isEnabled())));
-        onView(withId(R.id.setup_install)).check(matches(
-                withText("Install Synthetic Minimal")));
-
-        onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
-        waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
-        pressBack();
-        waitForPresent(R.id.setup_nav_setup, READY_TIMEOUT_MS);
+        // The check starts with the page: the tile fills itself in and no
+        // result screen takes over.
+        waitForText("Installed", COMMAND_TIMEOUT_MS);
         onView(withId(R.id.setup_page_title))
                 .check(matches(withText(R.string.setup_page_overview)));
-        onView(withId(R.id.setup_preflight)).check(doesNotExist());
-
-        waitForPresent(R.id.setup_status, READY_TIMEOUT_MS);
-        onView(withText(R.string.setup_status_installed)).perform(scrollTo())
-                .check(matches(isDisplayed()));
-        onView(withText(containsString("1.2.3"))).perform(scrollTo())
-                .check(matches(isDisplayed()));
-        onView(withText(containsString("Checked"))).perform(scrollTo())
+        onView(withId(R.id.setup_status)).perform(scrollTo())
                 .check(matches(isDisplayed()));
         onView(withId(R.id.setup_check_now)).check(doesNotExist());
         onView(withId(R.id.setup_install)).perform(scrollTo()).check(matches(
                 allOf(isDisplayed(), withText("Reinstall Synthetic Minimal"))));
+        // The compact tile keeps the version off the page while all is well.
+        onView(withText(containsString("1.2.3"))).check(doesNotExist());
     }
 
     @Test
@@ -174,16 +161,13 @@ public final class SetupScreensTest {
         launch(SetupTestAgent.LF_ONLY);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
 
-        onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
-        waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
-        pressBack();
-        waitForPresent(R.id.setup_nav_setup, READY_TIMEOUT_MS);
+        waitForText("Not installed", COMMAND_TIMEOUT_MS);
         onView(withId(R.id.setup_page_title))
                 .check(matches(withText(R.string.setup_page_overview)));
-        onView(withId(R.id.setup_preflight)).check(doesNotExist());
-
-        waitForPresent(R.id.setup_status, READY_TIMEOUT_MS);
         onView(withText(R.string.setup_status_not_installed)).perform(scrollTo())
+                .check(matches(isDisplayed()));
+        // A problem keeps its details on the tile for the setup hint.
+        onView(withText(containsString("Package:"))).perform(scrollTo())
                 .check(matches(isDisplayed()));
         onView(withId(R.id.setup_install)).perform(scrollTo()).check(matches(
                 allOf(isDisplayed(), withText("Install Synthetic LF Only"))));
@@ -196,10 +180,7 @@ public final class SetupScreensTest {
         launch(SetupTestAgent.FULL);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
 
-        onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
-        waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
-        pressBack();
-        waitForPresent(R.id.setup_nav_setup, READY_TIMEOUT_MS);
+        waitForText("Installed", COMMAND_TIMEOUT_MS);
         onView(withId(R.id.setup_page_title))
                 .check(matches(withText(R.string.setup_page_overview)));
         onView(withId(R.id.setup_preflight)).check(doesNotExist());
@@ -1038,16 +1019,9 @@ public final class SetupScreensTest {
         launch(SetupTestAgent.FULL, null, SetupTestActivity.HOST_ACTIONS_GATED);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
 
-        onView(withText(SetupTestActivity.HOST_ACTION_GATED_LABEL))
-                .perform(scrollTo())
-                .check(matches(allOf(isDisplayed(), not(isEnabled()))));
-
-        onView(withId(R.id.setup_check_now)).perform(scrollTo(), click());
-        waitForPresent(R.id.setup_status, COMMAND_TIMEOUT_MS);
-        pressBack();
-        waitForPresent(R.id.setup_nav_setup, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_preflight)).check(doesNotExist());
-
+        // The startup check installs the synthetic agent; the gated host action
+        // follows the status without a manual check.
+        waitForText("Installed", COMMAND_TIMEOUT_MS);
         onView(withText(SetupTestActivity.HOST_ACTION_GATED_LABEL))
                 .perform(scrollTo())
                 .check(matches(allOf(isDisplayed(), isEnabled())));
@@ -1247,7 +1221,8 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_page_title))
                 .check(matches(withText(R.string.setup_page_overview)));
         onView(withId(R.id.setup_consent_command)).check(doesNotExist());
-        assertSentCommands(0);
+        // The startup status check is the only command sent.
+        assertSentCommands(1);
 
         navigateTo(R.id.setup_menu_setup);
         waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
@@ -1260,7 +1235,7 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_page_title))
                 .check(matches(withText(R.string.setup_page_setup)));
         onView(withId(R.id.setup_consent_command)).check(doesNotExist());
-        assertSentCommands(0);
+        assertSentCommands(1);
     }
 
     @Test
@@ -1278,7 +1253,7 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_page_title))
                 .check(matches(withText(R.string.setup_page_setup)));
         onView(withId(R.id.setup_uninstall_options)).check(doesNotExist());
-        assertSentCommands(0);
+        assertSentCommands(1);
     }
 
     @Test
@@ -1299,7 +1274,8 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_secondary)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_terminal)).check(matches(isDisplayed()));
         onView(withId(R.id.setup_copy)).check(doesNotExist());
-        assertClosedHandles(0);
+        // The startup check's handle was closed when the slow check took over.
+        assertClosedHandles(1);
 
         onView(withId(R.id.setup_secondary)).perform(click());
         onView(withText(R.string.setup_stop_listening_title)).inRoot(isDialog())
@@ -1307,7 +1283,7 @@ public final class SetupScreensTest {
         onView(withText(R.string.setup_stop_listening_stay)).inRoot(isDialog())
                 .perform(click());
         onView(withId(R.id.setup_terminal)).check(matches(isDisplayed()));
-        assertClosedHandles(0);
+        assertClosedHandles(1);
 
         pressBack();
         onView(withText(R.string.setup_stop_listening)).inRoot(isDialog())
@@ -1317,8 +1293,9 @@ public final class SetupScreensTest {
         onView(withText(containsString("may still be running"))).perform(scrollTo())
                 .check(matches(isDisplayed()));
         onView(withId(R.id.setup_terminal)).check(doesNotExist());
-        assertSentCommands(1);
-        assertClosedHandles(1);
+        // The startup check, then the check this test started.
+        assertSentCommands(2);
+        assertClosedHandles(2);
     }
 
     @Test

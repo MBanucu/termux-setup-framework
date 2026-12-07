@@ -82,7 +82,7 @@
     <string name="setup_help_external_description">About the allow-external-apps check</string>
 
     <string name="setup_help_status_title">What the status means</string>
-    <string name="setup_help_status_body">This is what the last check found: whether the agent is installed, its version and any error. It comes from a read-only command, not a guess. Run Check now if it looks out of date.</string>
+    <string name="setup_help_status_body">This is what the last check found: whether the agent is installed, its version and any error. It comes from a read-only command, not a guess. The agent is checked automatically when the app opens; the tile shows its version, package and runtime details only when something is wrong, and the Setup page and Diagnostics always carry the full report.</string>
     <string name="setup_help_status_description">About the agent status</string>
 
     <string name="setup_help_primary_title">What the setup actions do</string>
@@ -151,6 +151,7 @@
     <string name="setup_status_package">Package: %1$s</string>
     <string name="setup_status_runtime">Runtime: %1$s</string>
     <string name="setup_status_error">Error: %1$s</string>
+    <string name="setup_status_checking">Checking\u2026</string>
     <string name="setup_status_checked_just_now">Checked just now.</string>
     <string name="setup_status_checked">Checked %1$s.</string>
 

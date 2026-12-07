@@ -297,6 +297,10 @@ IDLE -> HOME -> CONSENT -> RUNNING -> RESULT
 - `requestInstall()` shows the consent; `confirmInstall()` sends the install
   command only after the preview matched the exact command. `cancelConsent()`
   sends nothing.
+- `checkInBackground()` sends the same command without changing the stage:
+  the home tile fills itself in, `Snapshot.checking()` drives a spinner, and a
+  failure stays on the tile instead of opening the result screen. A foreground
+  command cancels it.
 - `check()` sends the read-only status command. Its output is parsed by
   `SetupStatusParser` and stored in the snapshot; a failed command also becomes
   the status error and the result message.
@@ -405,7 +409,7 @@ the footer.
 
 | HOME page | what it shows | visibility |
 |---|---|---|
-| Overview | Header and tagline, a compact Termux readiness summary, the `setup_status` card with the last check time and a `setup_check_now` action when the status is missing or stale, a **Setup actions** group with one `setup_info_actions` control for the install/reinstall and open actions (`setup_install` reads Install when the agent is not installed and Reinstall when it is; `setup_open` is the primary action when it is installed and the recipe declares OPEN_AGENT), any `hostActions()` shortcuts inside `setup_host_actions`, and a `setup_nav_setup` "Setup details" button. | always |
+| Overview | Tagline, a compact Termux readiness summary whose hint appears only when something needs attention, a one-line `setup_status` tile that checks the agent in the background when the page opens (a small spinner while it runs, the `setup_check_now` action as the line itself when the status is missing or stale, and version/package/runtime details only when the check found a problem), a **Setup actions** group with one `setup_info_actions` control for the install/reinstall and open actions (`setup_install` reads Install when the agent is not installed and Reinstall when it is; `setup_open` is the primary action when it is installed and the recipe declares OPEN_AGENT), any `hostActions()` shortcuts inside `setup_host_actions`, and a `setup_nav_setup` "Setup details" button. | always |
 | Setup | The full `setup_preflight` card with all three checks and one `setup_info_readiness` control on the card title, a **Fix Termux** group with one `setup_info_fix_termux` control when Termux or its permission needs attention, the `setup_status` card with `setup_check_now` when the status is missing or stale, the message card, and a **Setup actions** group with one `setup_info_actions` control for install/reinstall, check, uninstall and refresh. `setup_open` stays on Overview. | always |
 | Tools | A one-line explanation and the `setup_diagnostics` entry point: an App, Framework, Readiness, Status and Last command report with **Copy diagnostics** and **Share** actions, plus the check and last-command output in a bounded, read-only AAT `TerminalView`. The dialog sizes to its content up to 82% / 640dp. | only when the recipe declares `Capability.DIAGNOSTICS` |
 | Help | Short explanations grouped as **Before you start**, **Setup actions**, **If something fails** and **About this app**; each group is one card and every row has a disclosure chevron. Tapping a row expands its explanation inline, one row at a time, from the same registry as the inline `ⓘ` controls. | always |

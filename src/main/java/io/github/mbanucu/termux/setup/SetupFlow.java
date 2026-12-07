@@ -72,12 +72,13 @@ public final class SetupFlow {
         private final Consent consent;
         private final boolean openAvailable;
         private final boolean purgeAvailable;
+        private final boolean checking;
 
         private Snapshot(Stage stage, TermuxPreflight.Report preflight, SetupStatus status,
                 Command runningCommand, Command lastCommand, CommandResult lastResult,
                 String message, String selectedUninstallId,
                 List<UninstallOption> uninstallOptions, Consent consent,
-                boolean openAvailable, boolean purgeAvailable) {
+                boolean openAvailable, boolean purgeAvailable, boolean checking) {
             this.stage = stage;
             this.preflight = preflight;
             this.status = status;
@@ -90,6 +91,7 @@ public final class SetupFlow {
             this.consent = consent;
             this.openAvailable = openAvailable;
             this.purgeAvailable = purgeAvailable;
+            this.checking = checking;
         }
 
         /** @return the screen to show */
@@ -171,6 +173,11 @@ public final class SetupFlow {
         public boolean canRunCommands() {
             return preflight != null && preflight.canRunCommands();
         }
+
+        /** @return whether a background check is running */
+        public boolean checking() {
+            return checking;
+        }
     }
 
     /** Receives state changes and live output. */
@@ -220,6 +227,8 @@ public final class SetupFlow {
     private String selectedUninstallId;
     private CommandTransport.Handle activeHandle;
     private boolean closed;
+    private boolean checking;
+    private Command backgroundCheck;
 
     /**
      * Creates a flow with the system clock.
@@ -378,6 +387,63 @@ public final class SetupFlow {
         dispatch(Command.check(agent.checkCommand(),
                 "Check " + agent.displayName(),
                 "Report the state of " + agent.displayName()));
+        return true;
+    }
+
+    /**
+     * Runs the recipe's check command without leaving {@link Stage#HOME}.
+     *
+     * <p>The Overview status card uses this at startup so it fills itself in.
+     * Unlike {@link #check()}, the result does not open the result screen: it
+     * updates the status the home page renders and reports no message, so a
+     * failing background check cannot take over the screen. A command that is
+     * already running is left alone.
+     *
+     * @return {@code true} when a background check was sent
+     */
+    public synchronized boolean checkInBackground() {
+        if (closed || stage != Stage.HOME || checking) {
+            return false;
+        }
+        if (!canStartCommand()) {
+            return false;
+        }
+        Command command = Command.check(agent.checkCommand(),
+                "Check " + agent.displayName(),
+                "Report the state of " + agent.displayName());
+        checking = true;
+        backgroundCheck = command;
+        emit();
+
+        CommandTransport.Callback callback = new CommandTransport.Callback() {
+            @Override
+            public void onStarted(Command started) {
+                // The home screen shows the parsed status, not live output.
+            }
+
+            @Override
+            public void onOutput(Command running, String chunk) {
+                // A background check keeps its output out of the result pane.
+            }
+
+            @Override
+            public void onFinished(Command finished, CommandResult result) {
+                handleBackgroundFinished(finished, result);
+            }
+        };
+
+        CommandTransport.Handle handle = null;
+        try {
+            handle = transport.send(command, callback);
+        } catch (RuntimeException failed) {
+            handleBackgroundFinished(command, CommandResult.failed(describe(failed), now()));
+            return true;
+        }
+        if (checking && backgroundCheck == command) {
+            activeHandle = handle;
+        } else if (handle != null) {
+            handle.close();
+        }
         return true;
     }
 
@@ -629,6 +695,8 @@ public final class SetupFlow {
             return;
         }
         closeHandle();
+        checking = false;
+        backgroundCheck = null;
         stage = Stage.CLOSED;
         closed = true;
         transport.close();
@@ -637,6 +705,12 @@ public final class SetupFlow {
     }
 
     private void dispatch(Command command) {
+        if (checking) {
+            // A foreground command owns the transport from here on.
+            closeHandle();
+            checking = false;
+            backgroundCheck = null;
+        }
         runningCommand = command;
         lastCommand = command;
         lastResult = null;
@@ -690,6 +764,21 @@ public final class SetupFlow {
         for (Listener listener : copy) {
             listener.onCommandOutput(command, chunk);
         }
+    }
+
+    private synchronized void handleBackgroundFinished(Command command, CommandResult result) {
+        if (closed || !checking || backgroundCheck != command) {
+            return;
+        }
+        closeHandle();
+        checking = false;
+        backgroundCheck = null;
+        lastResult = result == null
+                ? CommandResult.failed("The transport returned no result.", now())
+                : result;
+        status = parseStatus(lastResult);
+        message = null;
+        emit();
     }
 
     private synchronized void handleFinished(Command command, CommandResult result) {
@@ -776,7 +865,7 @@ public final class SetupFlow {
     private Snapshot snapshotLocked() {
         return new Snapshot(stage, preflightReport, status, runningCommand, lastCommand,
                 lastResult, message, selectedUninstallId, uninstallOptions, consent,
-                openAvailable, purgeAvailable);
+                openAvailable, purgeAvailable, checking);
     }
 
     private void emit() {
