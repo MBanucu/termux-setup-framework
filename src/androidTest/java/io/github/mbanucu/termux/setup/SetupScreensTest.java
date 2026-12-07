@@ -232,8 +232,15 @@ public final class SetupScreensTest {
                 .check(matches(withText(R.string.setup_preflight_title)));
         onView(withText(R.string.setup_details_probes_body))
                 .perform(scrollTo()).check(matches(isDisplayed()));
-        onView(withText(R.string.setup_details_nothing_to_fix))
+        // allow-external-apps is unknowable before a command runs, so its fix
+        // card hands over the command instead of claiming nothing to fix.
+        onView(withId(R.id.setup_details_allow_external_command))
                 .perform(scrollTo()).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_details_copy_allow_external))
+                .perform(scrollTo()).check(matches(allOf(isDisplayed(), isEnabled())));
+        onView(withId(R.id.setup_open_termux))
+                .perform(scrollTo()).check(matches(isDisplayed()));
+        onView(withText(R.string.setup_details_nothing_to_fix)).check(doesNotExist());
     }
 
     @Test

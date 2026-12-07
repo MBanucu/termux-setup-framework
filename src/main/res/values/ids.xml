@@ -78,6 +78,9 @@
     <item name="setup_details_command" type="id" />
     <item name="setup_details_copy" type="id" />
     <item name="setup_details_copy_output" type="id" />
+    <item name="setup_details_copy_allow_external" type="id" />
+    <item name="setup_details_allow_external_command" type="id" />
+    <item name="setup_open_termux" type="id" />
     <item name="setup_details_output" type="id" />
     <item name="setup_uninstall" type="id" />
     <item name="setup_open" type="id" />

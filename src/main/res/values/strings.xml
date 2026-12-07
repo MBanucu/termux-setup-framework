@@ -157,6 +157,9 @@
     <string name="setup_details_check_command">Check command</string>
     <string name="setup_details_copy_command">Copy command</string>
     <string name="setup_details_copy_output">Copy output</string>
+    <string name="setup_details_allow_external_title">Fix allow-external-apps</string>
+    <string name="setup_details_allow_external_body">Termux does not run a command from this app until allow-external-apps is enabled. Open Termux, paste this command and run it. The check confirms the setting the next time it runs.</string>
+    <string name="setup_details_open_termux">Open Termux</string>
     <string name="setup_details_output">Output</string>
     <string name="setup_details_no_output">No output yet. The check runs when the app opens.</string>
     <string name="setup_details_fix">Fix</string>
