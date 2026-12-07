@@ -194,6 +194,45 @@ public final class SetupScreensTest {
     }
 
     @Test
+    public void statusTileOpensTheCheckCommandAndOutput() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        waitForText("Installed", COMMAND_TIMEOUT_MS);
+
+        onView(withId(R.id.setup_status)).perform(scrollTo(), click());
+
+        waitForPresent(R.id.setup_details_command, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_agent_status)));
+        onView(withId(R.id.setup_details_command))
+                .check(matches(hasTerminalText("SETUP_INSTALLED=true")));
+        onView(withId(R.id.setup_details_output)).check(matches(isDisplayed()));
+        onView(withText(R.string.setup_details_nothing_to_fix))
+                .perform(scrollTo()).check(matches(isDisplayed()));
+
+        pressBack();
+        waitForPresent(R.id.setup_status, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_page_overview)));
+    }
+
+    @Test
+    public void readinessTileOpensItsChecksAndProbeExplanation() {
+        launch(SetupTestAgent.MINIMAL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+
+        onView(withId(R.id.setup_readiness)).perform(scrollTo(), click());
+
+        waitForPresent(R.id.setup_page_title, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_page_title))
+                .check(matches(withText(R.string.setup_preflight_title)));
+        onView(withText(R.string.setup_details_probes_body))
+                .perform(scrollTo()).check(matches(isDisplayed()));
+        onView(withText(R.string.setup_details_nothing_to_fix))
+                .perform(scrollTo()).check(matches(isDisplayed()));
+    }
+
+    @Test
     public void successfulCheckShowsOneSummaryAndRevealsRawOutputOnDemand() {
         launch(SetupTestAgent.DETAILS);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);

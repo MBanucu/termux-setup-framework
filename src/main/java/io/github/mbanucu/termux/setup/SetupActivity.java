@@ -566,6 +566,12 @@ public abstract class SetupActivity extends Activity {
             case SETUP:
                 buildSetupPage(column, snapshot);
                 break;
+            case READINESS_DETAILS:
+                buildReadinessDetails(column, snapshot);
+                break;
+            case STATUS_DETAILS:
+                buildStatusDetails(column, snapshot);
+                break;
             case TOOLS:
                 buildToolsPage(column, snapshot);
                 break;
@@ -706,7 +712,7 @@ public abstract class SetupActivity extends Activity {
         if (report == null || !report.canRunCommands()) {
             addMuted(readiness, readinessDetail(report));
         }
-        readiness.setOnClickListener(v -> selectDestination(Destination.SETUP));
+        readiness.setOnClickListener(v -> selectDestination(Destination.READINESS_DETAILS));
         column.addView(readiness);
 
         addStatusCard(column, snapshot, true);
@@ -1652,6 +1658,10 @@ public abstract class SetupActivity extends Activity {
         switch (target) {
             case SETUP:
                 return getString(R.string.setup_page_setup);
+            case READINESS_DETAILS:
+                return getString(R.string.setup_preflight_title);
+            case STATUS_DETAILS:
+                return getString(R.string.setup_agent_status);
             case TOOLS:
                 return getString(R.string.setup_page_tools);
             case HELP:
@@ -2155,6 +2165,99 @@ public abstract class SetupActivity extends Activity {
     }
 
     /**
+     * The readiness tile's page: the checks behind it, how they are read and
+     * the actions that fix a problem.
+     */
+    private void buildReadinessDetails(LinearLayout column, SetupFlow.Snapshot snapshot) {
+        TermuxPreflight.Report report = snapshot.preflight();
+        addBody(column, getString(R.string.setup_details_readiness_intro));
+
+        LinearLayout checks = card();
+        addSectionTitle(checks, getString(R.string.setup_preflight_title));
+        if (report == null) {
+            addMuted(checks, getString(R.string.setup_status_not_checked));
+        } else {
+            for (TermuxPreflight.Result result : report.results()) {
+                addCheckRow(checks, result);
+            }
+        }
+        column.addView(checks);
+
+        LinearLayout source = card();
+        addSectionTitle(source, getString(R.string.setup_details_check_command));
+        addBody(source, getString(R.string.setup_details_probes_body));
+        column.addView(source);
+
+        if (report != null && !report.canRunCommands()) {
+            addFixTermuxGroup(column, report);
+            return;
+        }
+        LinearLayout fix = card();
+        addSectionTitle(fix, getString(R.string.setup_details_fix));
+        addMuted(fix, getString(R.string.setup_details_nothing_to_fix));
+        column.addView(fix);
+    }
+
+    /**
+     * The status tile's page: the check command, its output and, when the agent
+     * is missing, the install command behind the consent screen.
+     */
+    private void buildStatusDetails(LinearLayout column, SetupFlow.Snapshot snapshot) {
+        SetupStatus status = snapshot.status();
+        addBody(column, status == null
+                ? getString(R.string.setup_status_not_checked)
+                : getString(status.installed()
+                        ? R.string.setup_status_installed
+                        : R.string.setup_status_not_installed));
+
+        LinearLayout command = card();
+        addSectionTitle(command, getString(R.string.setup_details_check_command));
+        // The check command can be a whole script; keep it in a bounded pane so
+        // the page stays a summary rather than a wall of shell.
+        TerminalView commandView = new TerminalView(this);
+        commandView.setId(R.id.setup_details_command);
+        commandView.setReadOnly(true);
+        commandView.feed(TerminalText.forTerminal(agent.checkCommand()));
+        command.addView(commandView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(120)));
+        column.addView(command);
+
+        LinearLayout output = card();
+        addSectionTitle(output, getString(R.string.setup_details_output));
+        String raw = status == null ? "" : status.rawOutput();
+        if (isBlank(raw)) {
+            addMuted(output, getString(R.string.setup_details_no_output));
+        } else {
+            TerminalView view = new TerminalView(this);
+            view.setId(R.id.setup_details_output);
+            view.setReadOnly(true);
+            view.feed(TerminalText.forTerminal(raw));
+            output.addView(view, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(160)));
+        }
+        column.addView(output);
+
+        LinearLayout fix = card();
+        addSectionTitle(fix, getString(R.string.setup_details_fix));
+        if (status != null && status.installed()) {
+            addMuted(fix, getString(R.string.setup_details_nothing_to_fix));
+            column.addView(fix);
+            return;
+        }
+        addMuted(fix, getString(R.string.setup_details_install_command));
+        TextView installCommand = text(agent.installCommand(), 13, theme.text(), false);
+        installCommand.setTypeface(Typeface.MONOSPACE);
+        installCommand.setTextIsSelectable(true);
+        fix.addView(installCommand);
+        Button install = actionButton(R.id.setup_install,
+                getString(R.string.setup_install, agent.displayName()),
+                true, flow::requestInstall);
+        install.setEnabled(snapshot.canRunCommands());
+        addAction(fix, install);
+        column.addView(fix);
+    }
+
+    /**
      * The app/agent header of a screen that has no top bar of its own.
      *
      * <p>The home pages get one header, the top bar, which carries the icon,
@@ -2409,6 +2512,7 @@ public abstract class SetupActivity extends Activity {
                 R.id.setup_info_status, SetupHelp.STATUS);
         if (compact) {
             addCompactStatusBody(status, snapshot);
+            status.setOnClickListener(v -> selectDestination(Destination.STATUS_DETAILS));
             column.addView(status);
             return;
         }
@@ -3499,6 +3603,8 @@ public abstract class SetupActivity extends Activity {
     private enum Destination {
         OVERVIEW,
         SETUP,
+        READINESS_DETAILS,
+        STATUS_DETAILS,
         TOOLS,
         HELP,
         ABOUT
