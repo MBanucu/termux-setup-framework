@@ -566,6 +566,12 @@ public abstract class SetupActivity extends Activity {
             case SETUP:
                 buildSetupPage(column, snapshot);
                 break;
+            case READINESS_DETAILS:
+                buildReadinessDetails(column, snapshot);
+                break;
+            case STATUS_DETAILS:
+                buildStatusDetails(column, snapshot);
+                break;
             case TOOLS:
                 buildToolsPage(column, snapshot);
                 break;
@@ -706,7 +712,7 @@ public abstract class SetupActivity extends Activity {
         if (report == null || !report.canRunCommands()) {
             addMuted(readiness, readinessDetail(report));
         }
-        readiness.setOnClickListener(v -> selectDestination(Destination.SETUP));
+        readiness.setOnClickListener(v -> selectDestination(Destination.READINESS_DETAILS));
         column.addView(readiness);
 
         addStatusCard(column, snapshot, true);
@@ -1652,6 +1658,10 @@ public abstract class SetupActivity extends Activity {
         switch (target) {
             case SETUP:
                 return getString(R.string.setup_page_setup);
+            case READINESS_DETAILS:
+                return getString(R.string.setup_preflight_title);
+            case STATUS_DETAILS:
+                return getString(R.string.setup_agent_status);
             case TOOLS:
                 return getString(R.string.setup_page_tools);
             case HELP:
@@ -2155,6 +2165,231 @@ public abstract class SetupActivity extends Activity {
     }
 
     /**
+     * The readiness tile's page: the checks behind it, how they are read and
+     * the actions that fix a problem.
+     */
+    private void buildReadinessDetails(LinearLayout column, SetupFlow.Snapshot snapshot) {
+        TermuxPreflight.Report report = snapshot.preflight();
+        addBody(column, getString(R.string.setup_details_readiness_intro));
+
+        LinearLayout checks = card();
+        addSectionTitle(checks, getString(R.string.setup_preflight_title));
+        if (report == null) {
+            addMuted(checks, getString(R.string.setup_status_not_checked));
+        } else {
+            for (TermuxPreflight.Result result : report.results()) {
+                addCheckRow(checks, result);
+            }
+        }
+        column.addView(checks);
+
+        LinearLayout source = card();
+        addSectionTitle(source, getString(R.string.setup_details_check_command));
+        addBody(source, getString(R.string.setup_details_probes_body));
+        column.addView(source);
+
+        if (report != null && !report.canRunCommands()) {
+            addFixTermuxGroup(column, report);
+            return;
+        }
+        LinearLayout fix = card();
+        addSectionTitle(fix, getString(R.string.setup_details_fix));
+        addMuted(fix, getString(R.string.setup_details_nothing_to_fix));
+        column.addView(fix);
+    }
+
+    /**
+     * The status tile's page: the check command, its output and, when the agent
+     * is missing, the install command behind the consent screen.
+     */
+    private void buildStatusDetails(LinearLayout column, SetupFlow.Snapshot snapshot) {
+        // Landscape leaves little vertical room; keep the page scrollable
+        // rather than squeezing the two panes away.
+        column.setMinimumHeight(dp(360));
+        SetupStatus status = snapshot.status();
+        addBody(column, status == null
+                ? getString(R.string.setup_status_not_checked)
+                : getString(status.installed()
+                        ? R.string.setup_status_installed
+                        : R.string.setup_status_not_installed));
+
+        LinearLayout command = card();
+        command.addView(detailsHeading(getString(R.string.setup_details_check_command),
+                copyGlyph(R.id.setup_details_copy,
+                        getString(R.string.setup_details_copy_command),
+                        agent.checkCommand())));
+        // Both panes are fitted to their content and to the page once the
+        // whole column is laid out, so the output and fix cards stay visible.
+        String scriptText = CommandText.script(agent.checkCommand());
+        TerminalView script = detailsTerminal(R.id.setup_details_command, scriptText);
+        command.addView(script, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(200)));
+        column.addView(command);
+
+        LinearLayout output = card();
+        TerminalView outputTerminal = null;
+        String raw = status == null ? "" : status.rawOutput();
+        ImageButton copyOutput = isBlank(raw) ? null
+                : copyGlyph(R.id.setup_details_copy_output,
+                        getString(R.string.setup_details_copy_output), raw);
+        output.addView(detailsHeading(getString(R.string.setup_details_output),
+                copyOutput));
+        if (isBlank(raw)) {
+            addMuted(output, getString(R.string.setup_details_no_output));
+        } else {
+            outputTerminal = detailsTerminal(R.id.setup_details_output, raw);
+            output.addView(outputTerminal, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+        }
+        column.addView(output);
+        TerminalView outputPane = outputTerminal;
+        column.post(() -> fitDetailPanes(column, script, scriptText, outputPane, raw));
+
+        LinearLayout fix = card();
+        addSectionTitle(fix, getString(R.string.setup_details_fix));
+        if (status != null && status.installed()) {
+            addMuted(fix, getString(R.string.setup_details_nothing_to_fix));
+            column.addView(fix);
+            return;
+        }
+        addMuted(fix, getString(R.string.setup_details_install_command));
+        TextView installCommand = text(agent.installCommand(), 13, theme.text(), false);
+        installCommand.setTypeface(Typeface.MONOSPACE);
+        installCommand.setTextIsSelectable(true);
+        fix.addView(installCommand);
+        Button install = actionButton(R.id.setup_install,
+                getString(R.string.setup_install, agent.displayName()),
+                true, flow::requestInstall);
+        install.setEnabled(snapshot.canRunCommands());
+        addAction(fix, install);
+        column.addView(fix);
+    }
+
+    /**
+     * Fits the two detail terminals into the page.
+     *
+     * <p>{@code TerminalView} does not measure its content, so a wrap_content
+     * height takes all the space. Each pane instead gets its content height,
+     * capped so the remaining page stays on screen: the output keeps its few
+     * rows and the command takes what is left of the viewport. In landscape
+     * the panes fall back to a minimum height and the page scrolls.
+     *
+     * @param column the page column
+     * @param script the check command pane
+     * @param scriptText the formatted script
+     * @param output the output pane, or {@code null} when there is no output
+     * @param outputText the raw check output
+     */
+    private void fitDetailPanes(LinearLayout column, TerminalView script, String scriptText,
+            TerminalView output, String outputText) {
+        int[] location = new int[2];
+        column.getLocationInWindow(location);
+        int available = getWindow().getDecorView().getHeight() - location[1] - dp(8);
+        int minPane = dp(120);
+        int other = column.getHeight() - script.getHeight()
+                - (output == null ? 0 : output.getHeight());
+
+        int outputHeight = 0;
+        if (output != null) {
+            outputHeight = Math.min(terminalContentHeight(outputText, output.getWidth()),
+                    Math.max(minPane, available - other - minPane));
+            setHeight(output, outputHeight);
+        }
+        setHeight(script, Math.min(terminalContentHeight(scriptText, script.getWidth()),
+                Math.max(minPane, available - other - outputHeight)));
+    }
+
+    /**
+     * The height a read-only terminal needs to show {@code text}.
+     *
+     * <p>The terminal draws at the framework's 9sp monospace metrics; this
+     * mirrors them, allows one spare row and a one-column margin.
+     *
+     * @param text the terminal text
+     * @param widthPx the width available to the terminal, in pixels
+     * @return the content height in pixels, at least one row
+     */
+    private int terminalContentHeight(String text, int widthPx) {
+        Paint paint = new Paint();
+        paint.setTypeface(Typeface.MONOSPACE);
+        paint.setTextSize(9f * getResources().getDisplayMetrics().scaledDensity);
+        float charWidth = Math.max(1f, paint.measureText("M"));
+        int columns = Math.max(1, (int) ((widthPx - charWidth) / charWidth));
+        int rows = 0;
+        for (String line : text.split("\n", -1)) {
+            rows += Math.max(1, (int) Math.ceil(line.length() / (float) columns));
+        }
+        return (rows + 1) * (int) Math.ceil(paint.getFontSpacing());
+    }
+
+    /** Sets a view's height, keeping its other layout parameters. */
+    private static void setHeight(View view, int height) {
+        ViewGroup.LayoutParams params = view.getLayoutParams();
+        if (params.height != height) {
+            params.height = height;
+            view.setLayoutParams(params);
+        }
+    }
+
+    /**
+     * A card title with an optional trailing action, such as a copy glyph.
+     *
+     * @param title the section title
+     * @param action the trailing 48dp control, or {@code null} for none
+     * @return the title row, not yet added to a card
+     */
+    private LinearLayout detailsHeading(String title, View action) {
+        LinearLayout heading = new LinearLayout(this);
+        heading.setOrientation(LinearLayout.HORIZONTAL);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView titleView = text(title, 14, theme.muted(), true);
+        titleView.setAllCaps(true);
+        heading.addView(titleView, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (action != null) {
+            heading.addView(action, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        }
+        return heading;
+    }
+
+    /**
+     * A tinted copy glyph with a TalkBack label that copies {@code text}.
+     *
+     * @param id the view id used by tests
+     * @param label the TalkBack description
+     * @param text the exact text to copy
+     * @return the 48dp glyph button rendered by the caller
+     */
+    private ImageButton copyGlyph(int id, CharSequence label, String text) {
+        ImageButton copy = new ImageButton(this);
+        copy.setId(id);
+        copy.setImageResource(R.drawable.ic_copy);
+        copy.setColorFilter(theme.accent());
+        copy.setContentDescription(label);
+        copy.setBackgroundColor(Color.TRANSPARENT);
+        copy.setScaleType(ImageView.ScaleType.CENTER);
+        copy.setPadding(dp(12), dp(12), dp(12), dp(12));
+        copy.setOnClickListener(v -> copyToClipboard(label, text, R.string.setup_copied));
+        return copy;
+    }
+
+    /**
+     * A read-only terminal that shows its text from the first line.
+     *
+     * @param id the view id used by tests
+     * @param text the text to show, already formatted
+     * @return the terminal view, sized by the caller
+     */
+    private TerminalView detailsTerminal(int id, String text) {
+        TerminalView view = new TerminalView(this);
+        view.setId(id);
+        view.setReadOnly(true);
+        view.setFollowOutput(false);
+        view.feed(TerminalText.forTerminal(text));
+        return view;
+    }
+
+    /**
      * The app/agent header of a screen that has no top bar of its own.
      *
      * <p>The home pages get one header, the top bar, which carries the icon,
@@ -2409,6 +2644,7 @@ public abstract class SetupActivity extends Activity {
                 R.id.setup_info_status, SetupHelp.STATUS);
         if (compact) {
             addCompactStatusBody(status, snapshot);
+            status.setOnClickListener(v -> selectDestination(Destination.STATUS_DETAILS));
             column.addView(status);
             return;
         }
@@ -3499,6 +3735,8 @@ public abstract class SetupActivity extends Activity {
     private enum Destination {
         OVERVIEW,
         SETUP,
+        READINESS_DETAILS,
+        STATUS_DETAILS,
         TOOLS,
         HELP,
         ABOUT

@@ -24,6 +24,45 @@ public final class CommandTextTest {
             + "&& bash ~/install.sh";
 
     @Test
+    public void formatsAScriptOneStatementPerLineAndKeepsQuotedSemicolons() {
+        assertEquals("a=1;\nb=2;\nprintf 'x; y';\n",
+                CommandText.script("a=1; b=2; printf 'x; y'; "));
+        assertEquals("", CommandText.script(null));
+        assertEquals("", CommandText.script(""));
+        assertEquals("echo \"a;b\";\n", CommandText.script("echo \"a;b\""));
+    }
+
+    @Test
+    public void wrapsLongStatementsWithBackslashContinuations() {
+        String formatted = CommandText.script(
+                "if command -v it-is-a-really-long-command-name-here >/dev/null 2>&1; "
+                        + "then true; fi;");
+        assertTrue(formatted.contains(" \\\n"));
+        assertTrue(formatted.startsWith(
+                "if command -v it-is-a-really-long-command-name-here"));
+        for (String line : formatted.split("\\n")) {
+            assertTrue("line too long: " + line, line.length() <= 60);
+        }
+    }
+
+    @Test
+    public void keepsMultiLineScriptsAndJoinsContinuations() {
+        assertEquals("if a;\nthen\n  b;\nfi\n",
+                CommandText.script("if a; then\n  b\nfi\n"));
+        assertEquals("echo a b;\n", CommandText.script("echo a \\\n b\n"));
+    }
+
+    @Test
+    public void indentsBlocksAndKeepsTheFormattedTextRunnable() {
+        assertEquals("if a;\nthen\n  b;\nelse\n  c;\nfi\n",
+                CommandText.script("if a; then b; else c; fi;"));
+        assertEquals("if a;\nthen\n  if b;\n  then\n    c;\n  fi\nfi\n",
+                CommandText.script("if a; then if b; then c; fi; fi;"));
+        assertEquals("if a;\nthen\n  b;\nelif c;\nthen\n  d;\nfi\n",
+                CommandText.script("if a; then b; elif c; then d; fi;"));
+    }
+
+    @Test
     public void findsTheStandaloneSha256InTheExactCommand() {
         assertEquals(SHA, CommandText.sha256(COMMAND));
         assertNull(CommandText.sha256("printf 'no checksum here\\n'"));
