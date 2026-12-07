@@ -7,6 +7,7 @@ package io.github.mbanucu.termux.setup;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
@@ -776,21 +777,43 @@ public final class SetupFlow {
         lastResult = result == null
                 ? CommandResult.failed("The transport returned no result.", now())
                 : result;
-        confirmExternalApps(lastResult);
+        settleExternalApps(lastResult);
         status = parseStatus(lastResult);
         message = null;
         emit();
     }
 
     /**
-     * A command that Termux ran proves allow-external-apps, which no file read
-     * can settle; refresh the preflight so the readiness card stops guessing.
+     * A command that Termux ran proves allow-external-apps, and one it refused
+     * for want of the setting proves the opposite; either way no file read can
+     * settle it, so refresh the preflight and stop the readiness card guessing.
      */
-    private void confirmExternalApps(CommandResult result) {
+    private void settleExternalApps(CommandResult result) {
         if (result.success()) {
             preflight.confirmAllowExternalApps();
-            preflightReport = preflight.check();
+        } else if (refusedExternalApps(result)) {
+            preflight.refuseAllowExternalApps();
+        } else {
+            return;
         }
+        preflightReport = preflight.check();
+    }
+
+    /**
+     * Whether Termux refused the command because allow-external-apps is off.
+     *
+     * <p>Termux answers RUN_COMMAND with an error that names the setting, so a
+     * failure that mentions it is the refusal itself, not a command that ran and
+     * exited non-zero. Only the transport error and stderr are read: a command's
+     * own output may quote the setting for other reasons.
+     */
+    private static boolean refusedExternalApps(CommandResult result) {
+        return mentionsAllowExternalApps(result.error())
+                || mentionsAllowExternalApps(result.stderr());
+    }
+
+    private static boolean mentionsAllowExternalApps(String text) {
+        return text != null && text.toLowerCase(Locale.ROOT).contains("allow-external-apps");
     }
 
     private synchronized void handleFinished(Command command, CommandResult result) {
@@ -802,7 +825,7 @@ public final class SetupFlow {
         lastResult = result == null
                 ? CommandResult.failed("The transport returned no result.", now())
                 : result;
-        confirmExternalApps(lastResult);
+        settleExternalApps(lastResult);
         if (command.purpose() == Command.Purpose.CHECK) {
             status = parseStatus(lastResult);
         }
