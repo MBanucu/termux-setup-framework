@@ -687,7 +687,7 @@ public abstract class SetupActivity extends Activity {
     }
 
     private void buildOverviewPage(LinearLayout column, SetupFlow.Snapshot snapshot) {
-        addAppHeader(column, true);
+        addPageHeader(column, true);
         addBody(column, getString(R.string.setup_tagline, agent.displayName()));
 
         TermuxPreflight.Report report = snapshot.preflight();
@@ -939,7 +939,7 @@ public abstract class SetupActivity extends Activity {
     }
 
     private void buildAboutPage(LinearLayout column) {
-        addAppHeader(column, true);
+        addPageHeader(column, true);
         addBody(column, getString(R.string.setup_about_intro, agent.displayName()));
 
         PackageInfo info = packageInfo();
@@ -2129,8 +2129,24 @@ public abstract class SetupActivity extends Activity {
         return section;
     }
 
+    /**
+     * The header on a screen that has no top bar of its own.
+     *
+     * <p>Here the header is the only place the package label appears, so it
+     * keeps the label above the agent's name.
+     */
     private void addAppHeader(LinearLayout column, boolean markTitle) {
-        addAppHeader(column, markTitle, false);
+        addHeaderRow(column, markTitle, false, true);
+    }
+
+    /**
+     * The header under the home top bar.
+     *
+     * <p>The top bar already prints the package label above the page title, so
+     * the header starts with the agent's name instead of repeating that line.
+     */
+    private void addPageHeader(LinearLayout column, boolean markTitle) {
+        addHeaderRow(column, markTitle, false, false);
     }
 
     /**
@@ -2140,6 +2156,11 @@ public abstract class SetupActivity extends Activity {
      * row instead of adding a second, mostly empty bar above it.
      */
     private void addAppHeader(LinearLayout column, boolean markTitle, boolean withMenu) {
+        addHeaderRow(column, markTitle, withMenu, true);
+    }
+
+    private void addHeaderRow(LinearLayout column, boolean markTitle,
+            boolean withMenu, boolean withAppLabel) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -2165,8 +2186,9 @@ public abstract class SetupActivity extends Activity {
 
         LinearLayout names = new LinearLayout(this);
         names.setOrientation(LinearLayout.VERTICAL);
-        TextView app = text(appLabel(), 12, theme.muted(), false);
-        names.addView(app);
+        if (withAppLabel) {
+            names.addView(text(appLabel(), 12, theme.muted(), false));
+        }
         TextView name = text(agent.displayName(), 24, theme.text(), true);
         if (markTitle) {
             name.setId(R.id.setup_title);
