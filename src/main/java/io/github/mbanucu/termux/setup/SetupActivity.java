@@ -2172,16 +2172,19 @@ public abstract class SetupActivity extends Activity {
         TermuxPreflight.Report report = snapshot.preflight();
         addBody(column, getString(R.string.setup_details_readiness_intro));
 
-        LinearLayout checks = card();
-        addSectionTitle(checks, getString(R.string.setup_preflight_title));
         if (report == null) {
+            LinearLayout checks = card();
+            addSectionTitle(checks, getString(R.string.setup_preflight_title));
             addMuted(checks, getString(R.string.setup_status_not_checked));
+            column.addView(checks);
         } else {
+            // One tile per check, so a failing check and its fix stand alone.
             for (TermuxPreflight.Result result : report.results()) {
-                addCheckRow(checks, result);
+                LinearLayout tile = card();
+                addCheckRow(tile, result);
+                column.addView(tile);
             }
         }
-        column.addView(checks);
 
         LinearLayout source = card();
         addSectionTitle(source, getString(R.string.setup_details_check_command));
