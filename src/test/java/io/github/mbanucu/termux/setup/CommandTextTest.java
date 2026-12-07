@@ -33,6 +33,26 @@ public final class CommandTextTest {
     }
 
     @Test
+    public void wrapsLongStatementsWithBackslashContinuations() {
+        String formatted = CommandText.script(
+                "if command -v it-is-a-really-long-command-name-here >/dev/null 2>&1; "
+                        + "then true; fi;");
+        assertTrue(formatted.contains(" \\\n"));
+        assertTrue(formatted.startsWith(
+                "if command -v it-is-a-really-long-command-name-here"));
+        for (String line : formatted.split("\\n")) {
+            assertTrue("line too long: " + line, line.length() <= 60);
+        }
+    }
+
+    @Test
+    public void keepsMultiLineScriptsAndJoinsContinuations() {
+        assertEquals("if a;\nthen\n  b;\nfi\n",
+                CommandText.script("if a; then\n  b\nfi\n"));
+        assertEquals("echo a b;\n", CommandText.script("echo a \\\n b\n"));
+    }
+
+    @Test
     public void indentsBlocksAndKeepsTheFormattedTextRunnable() {
         assertEquals("if a;\nthen\n  b;\nelse\n  c;\nfi\n",
                 CommandText.script("if a; then b; else c; fi;"));

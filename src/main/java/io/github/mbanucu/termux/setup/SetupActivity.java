@@ -2211,53 +2211,48 @@ public abstract class SetupActivity extends Activity {
                         : R.string.setup_status_not_installed));
 
         LinearLayout command = card();
-        LinearLayout heading = new LinearLayout(this);
-        heading.setOrientation(LinearLayout.HORIZONTAL);
-        heading.setGravity(Gravity.CENTER_VERTICAL);
-        TextView commandTitle = text(getString(R.string.setup_details_check_command),
-                14, theme.muted(), true);
-        commandTitle.setAllCaps(true);
-        heading.addView(commandTitle, new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-        ImageButton copy = new ImageButton(this);
-        copy.setId(R.id.setup_details_copy);
-        copy.setImageResource(R.drawable.ic_copy);
-        copy.setColorFilter(theme.accent());
-        copy.setContentDescription(getString(R.string.setup_details_copy_command));
-        copy.setBackgroundColor(Color.TRANSPARENT);
-        copy.setScaleType(ImageView.ScaleType.CENTER);
-        copy.setPadding(dp(12), dp(12), dp(12), dp(12));
-        copy.setOnClickListener(v -> copyToClipboard(
-                getString(R.string.setup_details_check_command),
-                agent.checkCommand(), R.string.setup_copied));
-        heading.addView(copy, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        command.addView(heading);
-
-        // The check command can be a whole script; one statement per line in a
-        // bounded read-only pane keeps the page readable and selectable.
-        TerminalView script = new TerminalView(this);
-        script.setId(R.id.setup_details_command);
-        script.setReadOnly(true);
-        // Read the script from its first line, not its last.
-        script.setFollowOutput(false);
-        script.feed(TerminalText.forTerminal(CommandText.script(agent.checkCommand())));
+        command.addView(detailsHeading(getString(R.string.setup_details_check_command),
+                copyGlyph(R.id.setup_details_copy,
+                        getString(R.string.setup_details_copy_command),
+                        agent.checkCommand())));
+        // The check command can be a whole script, so its pane takes the rest
+        // of the screen; the output below it sizes to its own content.
+        TerminalView script = detailsTerminal(R.id.setup_details_command,
+                CommandText.script(agent.checkCommand()));
         command.addView(script, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(200)));
         column.addView(command);
+        column.post(() -> {
+            int[] location = new int[2];
+            script.getLocationInWindow(location);
+            int available = getWindow().getDecorView().getHeight()
+                    - location[1] - dp(16);
+            LinearLayout.LayoutParams params =
+                    (LinearLayout.LayoutParams) script.getLayoutParams();
+            params.height = Math.max(dp(200), Math.min(dp(560), available));
+            script.setLayoutParams(params);
+        });
 
         LinearLayout output = card();
-        addSectionTitle(output, getString(R.string.setup_details_output));
         String raw = status == null ? "" : status.rawOutput();
+        ImageButton copyOutput = isBlank(raw) ? null
+                : copyGlyph(R.id.setup_details_copy_output,
+                        getString(R.string.setup_details_copy_output), raw);
+        output.addView(detailsHeading(getString(R.string.setup_details_output),
+                copyOutput));
         if (isBlank(raw)) {
             addMuted(output, getString(R.string.setup_details_no_output));
         } else {
-            TerminalView view = new TerminalView(this);
-            view.setId(R.id.setup_details_output);
-            view.setReadOnly(true);
-            view.feed(TerminalText.forTerminal(raw));
-            output.addView(view, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(160)));
+            TerminalView terminal = detailsTerminal(R.id.setup_details_output, raw);
+            output.addView(terminal, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+            output.post(() -> {
+                LinearLayout.LayoutParams params =
+                        (LinearLayout.LayoutParams) terminal.getLayoutParams();
+                params.height = terminalHeight(raw, output.getWidth()
+                        - output.getPaddingLeft() - output.getPaddingRight());
+                terminal.setLayoutParams(params);
+            });
         }
         column.addView(output);
 
@@ -2279,6 +2274,91 @@ public abstract class SetupActivity extends Activity {
         install.setEnabled(snapshot.canRunCommands());
         addAction(fix, install);
         column.addView(fix);
+    }
+
+    /**
+     * The height a read-only terminal needs to show {@code text} without
+     * filling the page.
+     *
+     * <p>{@code TerminalView} does not measure its content, so a wrap_content
+     * height takes the whole remaining space. It draws at the framework's 9sp
+     * monospace metrics; this mirrors them, allows one spare row and caps the
+     * pane.
+     *
+     * @param text the terminal text
+     * @param widthPx the width available to the terminal, in pixels
+     * @return the height in pixels, between one row and 200dp
+     */
+    private int terminalHeight(String text, int widthPx) {
+        Paint paint = new Paint();
+        paint.setTypeface(Typeface.MONOSPACE);
+        paint.setTextSize(9f * getResources().getDisplayMetrics().scaledDensity);
+        float charWidth = Math.max(1f, paint.measureText("M"));
+        int columns = Math.max(1, (int) (widthPx / charWidth));
+        int rows = 0;
+        for (String line : text.split("\n", -1)) {
+            rows += Math.max(1, (int) Math.ceil(line.length() / (float) columns));
+        }
+        int rowHeight = (int) Math.ceil(paint.getFontSpacing());
+        return Math.min(dp(200), (rows + 1) * rowHeight);
+    }
+
+    /**
+     * A card title with an optional trailing action, such as a copy glyph.
+     *
+     * @param title the section title
+     * @param action the trailing 48dp control, or {@code null} for none
+     * @return the title row, not yet added to a card
+     */
+    private LinearLayout detailsHeading(String title, View action) {
+        LinearLayout heading = new LinearLayout(this);
+        heading.setOrientation(LinearLayout.HORIZONTAL);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView titleView = text(title, 14, theme.muted(), true);
+        titleView.setAllCaps(true);
+        heading.addView(titleView, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (action != null) {
+            heading.addView(action, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        }
+        return heading;
+    }
+
+    /**
+     * A tinted copy glyph with a TalkBack label that copies {@code text}.
+     *
+     * @param id the view id used by tests
+     * @param label the TalkBack description
+     * @param text the exact text to copy
+     * @return the 48dp glyph button rendered by the caller
+     */
+    private ImageButton copyGlyph(int id, CharSequence label, String text) {
+        ImageButton copy = new ImageButton(this);
+        copy.setId(id);
+        copy.setImageResource(R.drawable.ic_copy);
+        copy.setColorFilter(theme.accent());
+        copy.setContentDescription(label);
+        copy.setBackgroundColor(Color.TRANSPARENT);
+        copy.setScaleType(ImageView.ScaleType.CENTER);
+        copy.setPadding(dp(12), dp(12), dp(12), dp(12));
+        copy.setOnClickListener(v -> copyToClipboard(label, text, R.string.setup_copied));
+        return copy;
+    }
+
+    /**
+     * A read-only terminal that shows its text from the first line.
+     *
+     * @param id the view id used by tests
+     * @param text the text to show, already formatted
+     * @return the terminal view, sized by the caller
+     */
+    private TerminalView detailsTerminal(int id, String text) {
+        TerminalView view = new TerminalView(this);
+        view.setId(id);
+        view.setReadOnly(true);
+        view.setFollowOutput(false);
+        view.feed(TerminalText.forTerminal(text));
+        return view;
     }
 
     /**

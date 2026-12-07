@@ -52,15 +52,22 @@ final class CommandText {
         return matcher.find() ? matcher.group() : null;
     }
 
+    /** Longest line, indent included, before wrapping with a backslash. */
+    private static final int LINE_WIDTH = 60;
+
+    /** Extra indent for the continuation of a wrapped line. */
+    private static final int CONTINUATION = 4;
+
     /**
      * Formats a one-line recipe command as a human-readable shell script.
      *
      * <p>Each unquoted {@code ;} ends a line, {@code then}, {@code else} and
      * {@code do} open an indented block and {@code fi} and {@code done} close
-     * one. A trailing {@code ;} stays on the line it ends, so the formatted
-     * text is still a valid script; quotes are never split. This is a display
-     * value only: the clipboard and the executed command keep the exact
-     * original text.
+     * one. Statements wider than {@link #LINE_WIDTH} wrap between words with a
+     * trailing backslash, so no line runs off the pane. A trailing {@code ;}
+     * stays on the line it ends, so the formatted text is still a valid script;
+     * quotes are never split. This is a display value only: the clipboard and
+     * the executed command keep the exact original text.
      *
      * @param command the exact recipe command, may be {@code null}
      * @return the command split into one statement per line, never {@code null}
@@ -69,50 +76,65 @@ final class CommandText {
         if (command == null || command.isEmpty()) {
             return "";
         }
-        StringBuilder formatted = new StringBuilder(command.length() + 64);
+        StringBuilder formatted = new StringBuilder(command.length() + 128);
         StringBuilder line = new StringBuilder();
         int depth = 0;
+        int indent = 0;
         for (String token : tokens(command)) {
             if (token.equals(";")) {
-                flush(formatted, line, depth);
+                flush(formatted, line, indent);
+                indent = depth * 2;
                 continue;
             }
             switch (token) {
                 case "then":
-                    flush(formatted, line, depth);
+                    flush(formatted, line, indent);
                     emit(formatted, token, depth);
                     depth++;
+                    indent = depth * 2;
                     break;
                 case "else":
-                    flush(formatted, line, depth);
+                    flush(formatted, line, indent);
                     depth = Math.max(0, depth - 1);
                     emit(formatted, token, depth);
                     depth++;
+                    indent = depth * 2;
                     break;
                 case "elif":
-                    flush(formatted, line, depth);
+                    flush(formatted, line, indent);
                     depth = Math.max(0, depth - 1);
+                    indent = depth * 2;
                     line.append(token);
                     break;
                 case "fi":
                 case "done":
-                    flush(formatted, line, depth);
+                    flush(formatted, line, indent);
                     depth = Math.max(0, depth - 1);
                     emit(formatted, token, depth);
+                    indent = depth * 2;
                     break;
                 case "do":
-                    flush(formatted, line, depth);
+                    flush(formatted, line, indent);
                     emit(formatted, token, depth);
                     depth++;
+                    indent = depth * 2;
                     break;
                 default:
+                    int width = line.length() == 0
+                            ? indent + token.length()
+                            : indent + line.length() + 1 + token.length();
+                    if (line.length() > 0 && width > LINE_WIDTH) {
+                        formatted.append(spaces(indent)).append(line).append(" \\\n");
+                        line.setLength(0);
+                        indent += CONTINUATION;
+                    }
                     if (line.length() > 0) {
                         line.append(' ');
                     }
                     line.append(token);
             }
         }
-        flush(formatted, line, depth);
+        flush(formatted, line, indent);
         return formatted.toString();
     }
 
@@ -136,7 +158,11 @@ final class CommandText {
             } else if (value == '\'' || value == '"') {
                 quote = value;
                 word.append(value);
-            } else if (value == ';') {
+            } else if (value == '\\' && i + 1 < command.length()
+                    && command.charAt(i + 1) == '\n') {
+                // Join an explicit continuation into the same statement.
+                i++;
+            } else if (value == ';' || value == '\n') {
                 if (word.length() > 0) {
                     tokens.add(word.toString());
                     word.setLength(0);
@@ -157,24 +183,20 @@ final class CommandText {
         return tokens;
     }
 
-    private static void flush(StringBuilder formatted, StringBuilder line, int depth) {
+    private static void flush(StringBuilder formatted, StringBuilder line, int indent) {
         if (line.length() == 0) {
             return;
         }
-        indent(formatted, depth);
-        formatted.append(line).append(";\n");
+        formatted.append(spaces(indent)).append(line).append(";\n");
         line.setLength(0);
     }
 
     private static void emit(StringBuilder formatted, String token, int depth) {
-        indent(formatted, depth);
-        formatted.append(token).append('\n');
+        formatted.append(spaces(depth * 2)).append(token).append('\n');
     }
 
-    private static void indent(StringBuilder formatted, int depth) {
-        for (int i = 0; i < depth; i++) {
-            formatted.append("  ");
-        }
+    private static String spaces(int count) {
+        return " ".repeat(Math.max(0, count));
     }
 
     /**

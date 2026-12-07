@@ -156,6 +156,7 @@
     <string name="setup_details_readiness_intro">These are the answers the readiness tile is built from.</string>
     <string name="setup_details_check_command">Check command</string>
     <string name="setup_details_copy_command">Copy command</string>
+    <string name="setup_details_copy_output">Copy output</string>
     <string name="setup_details_output">Output</string>
     <string name="setup_details_no_output">No output yet. The check runs when the app opens.</string>
     <string name="setup_details_fix">Fix</string>

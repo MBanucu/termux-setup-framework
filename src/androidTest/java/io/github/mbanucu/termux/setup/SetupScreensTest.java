@@ -209,6 +209,8 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_details_copy))
                 .check(matches(allOf(isDisplayed(), isEnabled())));
         onView(withId(R.id.setup_details_output)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_details_copy_output))
+                .check(matches(allOf(isDisplayed(), isEnabled())));
         onView(withText(R.string.setup_details_nothing_to_fix))
                 .perform(scrollTo()).check(matches(isDisplayed()));
 
