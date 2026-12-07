@@ -2178,10 +2178,12 @@ public abstract class SetupActivity extends Activity {
             addMuted(checks, getString(R.string.setup_status_not_checked));
             column.addView(checks);
         } else {
-            // One tile per check, so a failing check and its fix stand alone.
+            // One tile per check, and the fix for a failing check lives in the
+            // same tile instead of a separate group.
             for (TermuxPreflight.Result result : report.results()) {
                 LinearLayout tile = card();
                 addCheckRow(tile, result);
+                addCheckActions(tile, result);
                 column.addView(tile);
             }
         }
@@ -2191,23 +2193,33 @@ public abstract class SetupActivity extends Activity {
         addBody(source, getString(R.string.setup_details_probes_body));
         column.addView(source);
 
-        boolean externalNeedsFix = report != null && report.isTermuxInstalled()
-                && report.hasRunCommandPermission() && externalState(report) != TermuxPreflight.State.OK;
-        if (report != null && !report.canRunCommands()) {
-            addFixTermuxGroup(column, report);
-            if (externalNeedsFix) {
-                column.addView(allowExternalAppsCard());
-            }
+    }
+
+    /**
+     * The action that fixes one failing check, inside that check's tile.
+     *
+     * <p>Termux missing offers the install page, a missing permission offers the
+     * grant and settings actions, and a missing allow-external-apps hands over
+     * the command with a way into Termux.
+     */
+    private void addCheckActions(LinearLayout tile, TermuxPreflight.Result result) {
+        if (result.state() == TermuxPreflight.State.OK) {
             return;
         }
-        if (externalNeedsFix) {
-            column.addView(allowExternalAppsCard());
-            return;
+        switch (result.check()) {
+            case TERMUX_INSTALLED:
+                addAction(tile, actionButton(R.id.setup_install_termux,
+                        getString(R.string.setup_install_termux), true, this::openTermuxPage));
+                break;
+            case RUN_COMMAND_PERMISSION:
+                addPermissionActions(tile);
+                break;
+            case ALLOW_EXTERNAL_APPS:
+                addAllowExternalActions(tile);
+                break;
+            default:
+                break;
         }
-        LinearLayout fix = card();
-        addSectionTitle(fix, getString(R.string.setup_details_fix));
-        addMuted(fix, getString(R.string.setup_details_nothing_to_fix));
-        column.addView(fix);
     }
 
     /**
@@ -2217,23 +2229,21 @@ public abstract class SetupActivity extends Activity {
      * <p>No app can write Termux's private properties file; the user has to run
      * the command inside Termux, so the card hands it over rather than trying.
      */
-    private LinearLayout allowExternalAppsCard() {
-        LinearLayout card = card();
-        card.addView(detailsHeading(getString(R.string.setup_details_allow_external_title),
+    private void addAllowExternalActions(LinearLayout tile) {
+        addMuted(tile, getString(R.string.setup_details_allow_external_body));
+        tile.addView(detailsHeading(getString(R.string.setup_details_run_in_termux),
                 copyGlyph(R.id.setup_details_copy_allow_external,
                         getString(R.string.setup_details_copy_command),
                         TermuxContract.ALLOW_EXTERNAL_APPS_COMMAND)));
-        addBody(card, getString(R.string.setup_details_allow_external_body));
         String commandText = CommandText.script(TermuxContract.ALLOW_EXTERNAL_APPS_COMMAND);
         TerminalView command = detailsTerminal(R.id.setup_details_allow_external_command,
                 commandText);
-        card.addView(command, new LinearLayout.LayoutParams(
+        tile.addView(command, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
-        card.post(() -> setHeight(command,
+        tile.post(() -> setHeight(command,
                 Math.min(dp(120), terminalContentHeight(commandText, command.getWidth()))));
-        addAction(card, actionButton(R.id.setup_open_termux,
+        addAction(tile, actionButton(R.id.setup_open_termux,
                 getString(R.string.setup_details_open_termux), true, this::openTermuxApp));
-        return card;
     }
 
     /** @return the state of the allow-external-apps check, or UNKNOWN */
