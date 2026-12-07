@@ -39,6 +39,8 @@
     <item name="setup_readiness_row_termux" type="id" />
     <item name="setup_readiness_row_permission" type="id" />
     <item name="setup_readiness_row_external" type="id" />
+    <item name="setup_host_checks" type="id" />
+    <item name="setup_host_check" type="id" />
     <item name="setup_help_group_before" type="id" />
     <item name="setup_help_group_setup" type="id" />
     <item name="setup_help_group_failures" type="id" />

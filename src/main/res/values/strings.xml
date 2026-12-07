@@ -141,6 +141,7 @@
     <string name="setup_check_external">allow-external-apps</string>
     <string name="setup_state_ok">Ready</string>
     <string name="setup_state_missing">Missing</string>
+    <string name="setup_state_attention">Needs attention</string>
     <string name="setup_state_unknown">Unknown</string>
 
     <string name="setup_agent_status">Agent status</string>
