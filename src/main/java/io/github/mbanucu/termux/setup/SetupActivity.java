@@ -2211,22 +2211,39 @@ public abstract class SetupActivity extends Activity {
                         : R.string.setup_status_not_installed));
 
         LinearLayout command = card();
-        addSectionTitle(command, getString(R.string.setup_details_check_command));
-        Button copy = textActionButton(R.id.setup_details_copy,
-                getString(R.string.setup_details_copy_command),
-                () -> copyToClipboard(getString(R.string.setup_details_check_command),
-                        agent.checkCommand(), R.string.setup_copied));
-        LinearLayout.LayoutParams copyParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        copyParams.gravity = Gravity.END;
-        command.addView(copy, copyParams);
-        TextView script = text(CommandText.script(agent.checkCommand()), 12,
-                theme.text(), false);
+        LinearLayout heading = new LinearLayout(this);
+        heading.setOrientation(LinearLayout.HORIZONTAL);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView commandTitle = text(getString(R.string.setup_details_check_command),
+                14, theme.muted(), true);
+        commandTitle.setAllCaps(true);
+        heading.addView(commandTitle, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        ImageButton copy = new ImageButton(this);
+        copy.setId(R.id.setup_details_copy);
+        copy.setImageResource(R.drawable.ic_copy);
+        copy.setColorFilter(theme.accent());
+        copy.setContentDescription(getString(R.string.setup_details_copy_command));
+        copy.setBackgroundColor(Color.TRANSPARENT);
+        copy.setScaleType(ImageView.ScaleType.CENTER);
+        copy.setPadding(dp(12), dp(12), dp(12), dp(12));
+        copy.setOnClickListener(v -> copyToClipboard(
+                getString(R.string.setup_details_check_command),
+                agent.checkCommand(), R.string.setup_copied));
+        heading.addView(copy, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        command.addView(heading);
+
+        // The check command can be a whole script; one statement per line in a
+        // bounded read-only pane keeps the page readable and selectable.
+        TerminalView script = new TerminalView(this);
         script.setId(R.id.setup_details_command);
-        script.setTypeface(Typeface.MONOSPACE);
-        script.setTextIsSelectable(true);
-        command.addView(script);
+        script.setReadOnly(true);
+        // Read the script from its first line, not its last.
+        script.setFollowOutput(false);
+        script.feed(TerminalText.forTerminal(CommandText.script(agent.checkCommand())));
+        command.addView(script, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(200)));
         column.addView(command);
 
         LinearLayout output = card();

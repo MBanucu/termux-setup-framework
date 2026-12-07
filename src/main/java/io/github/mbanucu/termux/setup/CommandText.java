@@ -53,40 +53,128 @@ final class CommandText {
     }
 
     /**
-     * Formats a one-line recipe command one statement per line for display.
+     * Formats a one-line recipe command as a human-readable shell script.
      *
-     * <p>Semicolons inside single or double quotes stay put, so a quoted error
-     * message is not cut in half. This is a display value: the clipboard and
-     * the executed command keep the original single line.
+     * <p>Each unquoted {@code ;} ends a line, {@code then}, {@code else} and
+     * {@code do} open an indented block and {@code fi} and {@code done} close
+     * one. A trailing {@code ;} stays on the line it ends, so the formatted
+     * text is still a valid script; quotes are never split. This is a display
+     * value only: the clipboard and the executed command keep the exact
+     * original text.
      *
      * @param command the exact recipe command, may be {@code null}
-     * @return the command with a line break after each unquoted {@code ;}
+     * @return the command split into one statement per line, never {@code null}
      */
     static String script(String command) {
         if (command == null || command.isEmpty()) {
             return "";
         }
-        StringBuilder formatted = new StringBuilder(command.length() + 32);
+        StringBuilder formatted = new StringBuilder(command.length() + 64);
+        StringBuilder line = new StringBuilder();
+        int depth = 0;
+        for (String token : tokens(command)) {
+            if (token.equals(";")) {
+                flush(formatted, line, depth);
+                continue;
+            }
+            switch (token) {
+                case "then":
+                    flush(formatted, line, depth);
+                    emit(formatted, token, depth);
+                    depth++;
+                    break;
+                case "else":
+                    flush(formatted, line, depth);
+                    depth = Math.max(0, depth - 1);
+                    emit(formatted, token, depth);
+                    depth++;
+                    break;
+                case "elif":
+                    flush(formatted, line, depth);
+                    depth = Math.max(0, depth - 1);
+                    line.append(token);
+                    break;
+                case "fi":
+                case "done":
+                    flush(formatted, line, depth);
+                    depth = Math.max(0, depth - 1);
+                    emit(formatted, token, depth);
+                    break;
+                case "do":
+                    flush(formatted, line, depth);
+                    emit(formatted, token, depth);
+                    depth++;
+                    break;
+                default:
+                    if (line.length() > 0) {
+                        line.append(' ');
+                    }
+                    line.append(token);
+            }
+        }
+        flush(formatted, line, depth);
+        return formatted.toString();
+    }
+
+    /**
+     * Splits a command into words and statement separators.
+     *
+     * <p>Quoted runs, including their spaces and semicolons, stay inside one
+     * word; a semicolon outside quotes becomes its own token.
+     */
+    private static List<String> tokens(String command) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder word = new StringBuilder();
         char quote = 0;
         for (int i = 0; i < command.length(); i++) {
             char value = command.charAt(i);
-            formatted.append(value);
             if (quote != 0) {
+                word.append(value);
                 if (value == quote) {
                     quote = 0;
                 }
-                continue;
-            }
-            if (value == '\'' || value == '"') {
+            } else if (value == '\'' || value == '"') {
                 quote = value;
+                word.append(value);
             } else if (value == ';') {
-                formatted.append('\n');
-                if (i + 1 < command.length() && command.charAt(i + 1) == ' ') {
-                    i++;
+                if (word.length() > 0) {
+                    tokens.add(word.toString());
+                    word.setLength(0);
                 }
+                tokens.add(";");
+            } else if (Character.isWhitespace(value)) {
+                if (word.length() > 0) {
+                    tokens.add(word.toString());
+                    word.setLength(0);
+                }
+            } else {
+                word.append(value);
             }
         }
-        return formatted.toString();
+        if (word.length() > 0) {
+            tokens.add(word.toString());
+        }
+        return tokens;
+    }
+
+    private static void flush(StringBuilder formatted, StringBuilder line, int depth) {
+        if (line.length() == 0) {
+            return;
+        }
+        indent(formatted, depth);
+        formatted.append(line).append(";\n");
+        line.setLength(0);
+    }
+
+    private static void emit(StringBuilder formatted, String token, int depth) {
+        indent(formatted, depth);
+        formatted.append(token).append('\n');
+    }
+
+    private static void indent(StringBuilder formatted, int depth) {
+        for (int i = 0; i < depth; i++) {
+            formatted.append("  ");
+        }
     }
 
     /**

@@ -29,7 +29,17 @@ public final class CommandTextTest {
                 CommandText.script("a=1; b=2; printf 'x; y'; "));
         assertEquals("", CommandText.script(null));
         assertEquals("", CommandText.script(""));
-        assertEquals("echo \"a;b\"", CommandText.script("echo \"a;b\""));
+        assertEquals("echo \"a;b\";\n", CommandText.script("echo \"a;b\""));
+    }
+
+    @Test
+    public void indentsBlocksAndKeepsTheFormattedTextRunnable() {
+        assertEquals("if a;\nthen\n  b;\nelse\n  c;\nfi\n",
+                CommandText.script("if a; then b; else c; fi;"));
+        assertEquals("if a;\nthen\n  if b;\n  then\n    c;\n  fi\nfi\n",
+                CommandText.script("if a; then if b; then c; fi; fi;"));
+        assertEquals("if a;\nthen\n  b;\nelif c;\nthen\n  d;\nfi\n",
+                CommandText.script("if a; then b; elif c; then d; fi;"));
     }
 
     @Test
