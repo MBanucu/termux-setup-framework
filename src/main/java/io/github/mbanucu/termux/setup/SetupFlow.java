@@ -776,9 +776,21 @@ public final class SetupFlow {
         lastResult = result == null
                 ? CommandResult.failed("The transport returned no result.", now())
                 : result;
+        confirmExternalApps(lastResult);
         status = parseStatus(lastResult);
         message = null;
         emit();
+    }
+
+    /**
+     * A command that Termux ran proves allow-external-apps, which no file read
+     * can settle; refresh the preflight so the readiness card stops guessing.
+     */
+    private void confirmExternalApps(CommandResult result) {
+        if (result.success()) {
+            preflight.confirmAllowExternalApps();
+            preflightReport = preflight.check();
+        }
     }
 
     private synchronized void handleFinished(Command command, CommandResult result) {
@@ -790,6 +802,7 @@ public final class SetupFlow {
         lastResult = result == null
                 ? CommandResult.failed("The transport returned no result.", now())
                 : result;
+        confirmExternalApps(lastResult);
         if (command.purpose() == Command.Purpose.CHECK) {
             status = parseStatus(lastResult);
         }

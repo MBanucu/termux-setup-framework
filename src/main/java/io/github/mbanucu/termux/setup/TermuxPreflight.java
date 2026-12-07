@@ -274,6 +274,21 @@ public final class TermuxPreflight {
      *
      * @return the report, never {@code null}
      */
+    /** Confirmed by a command that Termux actually ran. */
+    private volatile boolean allowExternalAppsConfirmed;
+
+    /**
+     * Records that Termux ran a command for this app.
+     *
+     * <p>Termux refuses RUN_COMMAND unless allow-external-apps is enabled, so a
+     * command that ran is proof of the setting even though its file cannot be
+     * read. This settles only an UNKNOWN probe; a host that reports the setting
+     * as disabled stays authoritative.
+     */
+    public void confirmAllowExternalApps() {
+        allowExternalAppsConfirmed = true;
+    }
+
     public Report check() {
         List<Result> results = new ArrayList<>(3);
 
@@ -337,11 +352,18 @@ public final class TermuxPreflight {
         } catch (RuntimeException failed) {
             allowExternalApps = AllowExternalApps.UNKNOWN;
         }
+        boolean confirmed = allowExternalAppsConfirmed
+                && allowExternalApps == AllowExternalApps.UNKNOWN;
+        if (confirmed) {
+            allowExternalApps = AllowExternalApps.ALLOWED;
+        }
         State externalState;
         switch (allowExternalApps) {
             case ALLOWED:
                 externalState = State.OK;
-                externalDetail = "allow-external-apps is reported as enabled.";
+                externalDetail = confirmed
+                        ? "allow-external-apps is enabled: Termux ran a command."
+                        : "allow-external-apps is reported as enabled.";
                 break;
             case NOT_ALLOWED:
                 externalState = State.MISSING;

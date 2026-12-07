@@ -157,11 +157,14 @@
     <string name="setup_details_check_command">Check command</string>
     <string name="setup_details_copy_command">Copy command</string>
     <string name="setup_details_copy_output">Copy output</string>
+    <string name="setup_details_allow_external_title">Fix allow-external-apps</string>
+    <string name="setup_details_allow_external_body">Termux does not run a command from this app until allow-external-apps is enabled. Open Termux, paste this command and run it. The check confirms the setting the next time it runs.</string>
+    <string name="setup_details_open_termux">Open Termux</string>
     <string name="setup_details_output">Output</string>
     <string name="setup_details_no_output">No output yet. The check runs when the app opens.</string>
     <string name="setup_details_fix">Fix</string>
     <string name="setup_details_nothing_to_fix">Nothing to fix.</string>
-    <string name="setup_details_probes_body">Readiness comes from Android itself: whether Termux is installed, whether this app holds its RUN_COMMAND permission, and Termux\'s allow-external-apps setting. No shell command runs for this card; the Setup page lists the same three checks with the same fix actions.</string>
+    <string name="setup_details_probes_body">Readiness comes from Android itself: whether Termux is installed, whether this app holds its RUN_COMMAND permission, and Termux\'s allow-external-apps setting. That last one lives in Termux\'s private files, so no app can read it; the background check settles it instead. Termux only runs a command when allow-external-apps is enabled, so a check that ran proves it.</string>
     <string name="setup_details_install_command">The install command, run in Termux after consent:</string>
     <string name="setup_status_checked_just_now">Checked just now.</string>
     <string name="setup_status_checked">Checked %1$s.</string>

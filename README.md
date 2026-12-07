@@ -256,8 +256,10 @@ TermuxPreflight.Report report =
 first command**. Termux stores the setting in its private home, which no other
 app can read. A host may report `ALLOWED` or `NOT_ALLOWED` only when it has a
 trustworthy source; `AndroidTermuxProbes` deliberately reports neither. The first
-command is the honest test, and a refusal is explained with the exact line to
-run inside Termux:
+command is the honest test: `SetupFlow` calls
+`TermuxPreflight.confirmAllowExternalApps()` after any command that Termux ran
+successfully, and the readiness card stops showing `UNKNOWN` from then on. A
+refusal is explained with the exact line to run inside Termux:
 
 ```text
 echo 'allow-external-apps=true' >> ~/.termux/termux.properties && termux-reload-settings
@@ -410,7 +412,7 @@ the footer.
 | HOME page | what it shows | visibility |
 |---|---|---|
 | Overview | Tagline, a compact Termux readiness summary whose hint appears only when something needs attention, a one-line `setup_status` tile that checks the agent in the background when the page opens (a small spinner while it runs, the `setup_check_now` action as the line itself when the status is missing or stale, and version/package/runtime details only when the check found a problem), a **Setup actions** group with one `setup_info_actions` control for the install/reinstall and open actions (`setup_install` reads Install when the agent is not installed and Reinstall when it is; `setup_open` is the primary action when it is installed and the recipe declares OPEN_AGENT), any `hostActions()` shortcuts inside `setup_host_actions`, and a `setup_nav_setup` "Setup details" button. Both status tiles open their own detail page. | always |
-| Readiness details | Tapping the readiness tile shows the three checks with their states and remediations, explains that Android probes answer them without a shell command, and offers the **Fix Termux** actions when something needs attention. | only from the readiness tile |
+| Readiness details | Tapping the readiness tile shows the three checks with their states and remediations, explains how readiness is read, and offers the **Fix Termux** actions when something needs attention. When `allow-external-apps` is missing or unknown, a **Fix allow-external-apps** card shows the `termux.properties` command in a content-sized read-only `TerminalView` with a `setup_details_copy_allow_external` copy glyph and a `setup_open_termux` "Open Termux" button (Termux offers no third-party session creation, so it resumes Termux and falls back to the install page). | only from the readiness tile |
 | Agent status details | Tapping the status tile shows the check command as a formatted script (one statement per line, `then`/`else`/`fi` blocks indented, statements over 60 columns wrapped with backslash continuations, quoted text untouched) in a read-only `TerminalView` that starts at the first line, with a `setup_details_copy` copy glyph for the exact command. Both panes are sized after layout to their content, capped so the output and fix cards stay on screen, and keep a 120dp minimum in landscape with a 360dp page minimum so the page scrolls instead of collapsing. The check output gets its own `TerminalView` and `setup_details_copy_output` copy glyph, followed by the install command with a consent-gated Install action when the agent is missing. | only from the status tile |
 | Setup | The full `setup_preflight` card with all three checks and one `setup_info_readiness` control on the card title, a **Fix Termux** group with one `setup_info_fix_termux` control when Termux or its permission needs attention, the `setup_status` card with `setup_check_now` when the status is missing or stale, the message card, and a **Setup actions** group with one `setup_info_actions` control for install/reinstall, check, uninstall and refresh. `setup_open` stays on Overview. | always |
 | Tools | A one-line explanation and the `setup_diagnostics` entry point: an App, Framework, Readiness, Status and Last command report with **Copy diagnostics** and **Share** actions, plus the check and last-command output in a bounded, read-only AAT `TerminalView`. The dialog sizes to its content up to 82% / 640dp. | only when the recipe declares `Capability.DIAGNOSTICS` |

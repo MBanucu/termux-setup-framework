@@ -32,6 +32,60 @@ public final class TermuxPreflightTest {
     }
 
     @Test
+    public void aCommandThatRanConfirmsAllowExternalApps() {
+        TermuxPreflight preflight = new TermuxPreflight(new TermuxPreflight.Probes() {
+            @Override
+            public boolean isTermuxInstalled() {
+                return true;
+            }
+
+            @Override
+            public boolean isRunCommandPermissionGranted() {
+                return true;
+            }
+
+            @Override
+            public TermuxPreflight.AllowExternalApps allowExternalApps() {
+                return TermuxPreflight.AllowExternalApps.UNKNOWN;
+            }
+        });
+        assertEquals(TermuxPreflight.State.UNKNOWN, preflight.check()
+                .result(TermuxPreflight.Check.ALLOW_EXTERNAL_APPS).state());
+
+        preflight.confirmAllowExternalApps();
+        TermuxPreflight.Report report = preflight.check();
+
+        assertEquals(TermuxPreflight.State.OK,
+                report.result(TermuxPreflight.Check.ALLOW_EXTERNAL_APPS).state());
+        assertFalse(report.isAllowExternalAppsUnknown());
+        assertTrue(report.problems().isEmpty());
+    }
+
+    @Test
+    public void anExplicitlyDisabledSettingOutranksAConfirmation() {
+        TermuxPreflight preflight = new TermuxPreflight(new TermuxPreflight.Probes() {
+            @Override
+            public boolean isTermuxInstalled() {
+                return true;
+            }
+
+            @Override
+            public boolean isRunCommandPermissionGranted() {
+                return true;
+            }
+
+            @Override
+            public TermuxPreflight.AllowExternalApps allowExternalApps() {
+                return TermuxPreflight.AllowExternalApps.NOT_ALLOWED;
+            }
+        });
+        preflight.confirmAllowExternalApps();
+
+        assertEquals(TermuxPreflight.State.MISSING, preflight.check()
+                .result(TermuxPreflight.Check.ALLOW_EXTERNAL_APPS).state());
+    }
+
+    @Test
     public void missingTermuxIsAHardStop() {
         TermuxPreflight.Report report = preflight(false, false,
                 TermuxPreflight.AllowExternalApps.UNKNOWN);
