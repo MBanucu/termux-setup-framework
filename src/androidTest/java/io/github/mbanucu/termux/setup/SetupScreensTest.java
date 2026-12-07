@@ -205,7 +205,9 @@ public final class SetupScreensTest {
         onView(withId(R.id.setup_page_title))
                 .check(matches(withText(R.string.setup_agent_status)));
         onView(withId(R.id.setup_details_command))
-                .check(matches(hasTerminalText("SETUP_INSTALLED=true")));
+                .check(matches(withText(containsString("SETUP_INSTALLED=true"))));
+        onView(withId(R.id.setup_details_copy))
+                .check(matches(allOf(isDisplayed(), isEnabled())));
         onView(withId(R.id.setup_details_output)).check(matches(isDisplayed()));
         onView(withText(R.string.setup_details_nothing_to_fix))
                 .perform(scrollTo()).check(matches(isDisplayed()));

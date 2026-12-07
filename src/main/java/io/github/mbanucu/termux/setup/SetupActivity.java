@@ -2212,14 +2212,21 @@ public abstract class SetupActivity extends Activity {
 
         LinearLayout command = card();
         addSectionTitle(command, getString(R.string.setup_details_check_command));
-        // The check command can be a whole script; keep it in a bounded pane so
-        // the page stays a summary rather than a wall of shell.
-        TerminalView commandView = new TerminalView(this);
-        commandView.setId(R.id.setup_details_command);
-        commandView.setReadOnly(true);
-        commandView.feed(TerminalText.forTerminal(agent.checkCommand()));
-        command.addView(commandView, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(120)));
+        Button copy = textActionButton(R.id.setup_details_copy,
+                getString(R.string.setup_details_copy_command),
+                () -> copyToClipboard(getString(R.string.setup_details_check_command),
+                        agent.checkCommand(), R.string.setup_copied));
+        LinearLayout.LayoutParams copyParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        copyParams.gravity = Gravity.END;
+        command.addView(copy, copyParams);
+        TextView script = text(CommandText.script(agent.checkCommand()), 12,
+                theme.text(), false);
+        script.setId(R.id.setup_details_command);
+        script.setTypeface(Typeface.MONOSPACE);
+        script.setTextIsSelectable(true);
+        command.addView(script);
         column.addView(command);
 
         LinearLayout output = card();

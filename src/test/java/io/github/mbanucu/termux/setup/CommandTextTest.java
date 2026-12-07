@@ -24,6 +24,15 @@ public final class CommandTextTest {
             + "&& bash ~/install.sh";
 
     @Test
+    public void formatsAScriptOneStatementPerLineAndKeepsQuotedSemicolons() {
+        assertEquals("a=1;\nb=2;\nprintf 'x; y';\n",
+                CommandText.script("a=1; b=2; printf 'x; y'; "));
+        assertEquals("", CommandText.script(null));
+        assertEquals("", CommandText.script(""));
+        assertEquals("echo \"a;b\"", CommandText.script("echo \"a;b\""));
+    }
+
+    @Test
     public void findsTheStandaloneSha256InTheExactCommand() {
         assertEquals(SHA, CommandText.sha256(COMMAND));
         assertNull(CommandText.sha256("printf 'no checksum here\\n'"));

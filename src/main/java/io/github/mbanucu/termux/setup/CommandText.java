@@ -16,9 +16,10 @@ import java.util.regex.Pattern;
  * Reads the checksum and the source link out of the text a recipe supplies.
  *
  * <p>The consent and uninstall screens keep the exact command on the clipboard
- * and in the preview; this class only derives display values from it. It never
- * rewrites the command. The source parser accepts the existing source strings,
- * where a URL may be followed by a sentence describing the source.
+ * and in the preview; this class only derives display values from it. The only
+ * rewrite is {@link #script(String)}, a display-only line break after each
+ * unquoted statement separator. The source parser accepts the existing source
+ * strings, where a URL may be followed by a sentence describing the source.
  */
 final class CommandText {
 
@@ -49,6 +50,43 @@ final class CommandText {
         }
         Matcher matcher = SHA256.matcher(command);
         return matcher.find() ? matcher.group() : null;
+    }
+
+    /**
+     * Formats a one-line recipe command one statement per line for display.
+     *
+     * <p>Semicolons inside single or double quotes stay put, so a quoted error
+     * message is not cut in half. This is a display value: the clipboard and
+     * the executed command keep the original single line.
+     *
+     * @param command the exact recipe command, may be {@code null}
+     * @return the command with a line break after each unquoted {@code ;}
+     */
+    static String script(String command) {
+        if (command == null || command.isEmpty()) {
+            return "";
+        }
+        StringBuilder formatted = new StringBuilder(command.length() + 32);
+        char quote = 0;
+        for (int i = 0; i < command.length(); i++) {
+            char value = command.charAt(i);
+            formatted.append(value);
+            if (quote != 0) {
+                if (value == quote) {
+                    quote = 0;
+                }
+                continue;
+            }
+            if (value == '\'' || value == '"') {
+                quote = value;
+            } else if (value == ';') {
+                formatted.append('\n');
+                if (i + 1 < command.length() && command.charAt(i + 1) == ' ') {
+                    i++;
+                }
+            }
+        }
+        return formatted.toString();
     }
 
     /**
