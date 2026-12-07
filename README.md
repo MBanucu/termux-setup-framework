@@ -256,8 +256,10 @@ TermuxPreflight.Report report =
 first command**. Termux stores the setting in its private home, which no other
 app can read. A host may report `ALLOWED` or `NOT_ALLOWED` only when it has a
 trustworthy source; `AndroidTermuxProbes` deliberately reports neither. The first
-command is the honest test, and a refusal is explained with the exact line to
-run inside Termux:
+command is the honest test: `SetupFlow` calls
+`TermuxPreflight.confirmAllowExternalApps()` after any command that Termux ran
+successfully, and the readiness card stops showing `UNKNOWN` from then on. A
+refusal is explained with the exact line to run inside Termux:
 
 ```text
 echo 'allow-external-apps=true' >> ~/.termux/termux.properties && termux-reload-settings

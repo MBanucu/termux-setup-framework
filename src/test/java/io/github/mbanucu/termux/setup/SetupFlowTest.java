@@ -360,6 +360,24 @@ public final class SetupFlowTest {
     }
 
     @Test
+    public void aFinishedCommandConfirmsAllowExternalApps() {
+        FakeProbes probes = new FakeProbes();
+        probes.allowExternalApps = TermuxPreflight.AllowExternalApps.UNKNOWN;
+        FakeTransport transport = new FakeTransport();
+        SetupFlow flow = flow(new TestAgent(), probes, transport);
+        flow.start();
+        assertTrue(flow.snapshot().preflight().isAllowExternalAppsUnknown());
+
+        assertTrue(flow.checkInBackground());
+        transport.finish(new CommandResult(0, "SETUP_INSTALLED=true\n", "", null, false, NOW));
+
+        assertFalse(flow.snapshot().preflight().isAllowExternalAppsUnknown());
+        assertEquals(TermuxPreflight.State.OK,
+                flow.snapshot().preflight()
+                        .result(TermuxPreflight.Check.ALLOW_EXTERNAL_APPS).state());
+    }
+
+    @Test
     public void closeReleasesTheTransportAndIsIdempotent() {
         FakeTransport transport = new FakeTransport();
         SetupFlow flow = flow(new TestAgent(), new FakeProbes(), transport);
