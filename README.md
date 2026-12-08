@@ -35,7 +35,7 @@ width and its existing 20dp page inset.
 |---|---|
 | group | `io.github.mbanucu` |
 | artifact | `termux-setup-framework` |
-| version | `0.3.4` |
+| version | `0.5.2` |
 | packaging | Android AAR, Java 17 |
 | minSdk / targetSdk | 24 / 35 |
 | license | GPL-3.0-or-later |
@@ -44,7 +44,7 @@ The apps depend on a **published** version:
 
 ```kotlin
 dependencies {
-    implementation("io.github.mbanucu:termux-setup-framework:0.3.4")
+    implementation("io.github.mbanucu:termux-setup-framework:0.5.2")
 }
 ```
 
@@ -84,6 +84,11 @@ to that card's own page. Every card uses the same tighter padding. A host check
 gets a gateway card under the readiness card whose tap opens its own page with
 the full detail and its actions, so a connect button has somewhere to live, and
 its tile is no longer drawn on the readiness details page.
+
+`0.5.2` draws a host check's gateway card on Setup as well as the Overview. A
+check with a tile is no longer repeated as a row inside the Termux readiness
+card, so a check such as adb no longer reads as a Termux readiness item;
+`withoutTile()` remains the way to keep a check as a readiness row.
 
 The apps consume the framework as a published AAR, not as a source project or a
 Gradle composite build in their own repositories. A framework change is released
