@@ -154,12 +154,12 @@ public final class SetupHostCheck {
     }
 
     /**
-     * Whether the Overview draws its own card for this check.
+     * Whether the pages draw their own card for this check.
      *
-     * <p>The row is always shown in the readiness cards; this only controls the
-     * extra card on the main screen that carries the check's full detail and
-     * its actions. A check with nothing to run can stay a row and skip the
-     * card.
+     * <p>A check with a card is not repeated as a row in the Termux readiness
+     * cards, on the Overview and Setup pages alike. The card is a gateway to
+     * the check's own page, where its full detail and its actions live. A
+     * check with nothing to run can stay a readiness row and skip the card.
      *
      * @return {@code true} unless {@link #withoutTile()} made a copy
      */
@@ -168,12 +168,12 @@ public final class SetupHostCheck {
     }
 
     /**
-     * Returns a copy the Overview draws no card for.
+     * Returns a copy the pages draw no card for.
      *
      * <p>The copy keeps the label, state, detail and actions, so a host can
      * keep one value and still choose where it appears.
      *
-     * @return a copy that is drawn only in the readiness cards
+     * @return a copy that is drawn only as a row in the readiness cards
      */
     public SetupHostCheck withoutTile() {
         return new SetupHostCheck(id, label, state, detail, actions, false);
