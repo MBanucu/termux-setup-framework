@@ -466,15 +466,14 @@ protected List<SetupHostCheck> hostChecks() {
 
 A `SetupHostCheck` is a stable id, a label, a `State` (`OK`, `ATTENTION` or
 `UNKNOWN`), an optional one-line detail and an ordered list of
-`SetupHostAction`s. Its row is drawn exactly like a Termux readiness row, under
-the three Termux rows, in the full Setup card; the detail is shown as a muted
-line under the row. On the Overview each check is a gateway card under the
-readiness card: the state mark and the label only, and a tap opens the check's
-own page with the full detail and its actions as buttons, the first primary. The
-Overview card therefore stays as short as the readiness and agent-status cards,
-and an action such as a connect button has a page to live on.
-`withoutTile()` keeps a check that has nothing to run as a row in the cards
-only. The framework normalizes the list the same way
+`SetupHostAction`s. Each check is a gateway card under the readiness card, on
+the Overview and on Setup alike: the state mark and the label only, and a tap
+opens the check's own page with the full detail and its actions as buttons, the
+first primary. The card therefore stays as short as the readiness and
+agent-status cards, an action such as a connect button has a page to live on,
+and a host check is never mixed into the Termux readiness card.
+`withoutTile()` keeps a check that has nothing to run as a row in the readiness
+cards only. The framework normalizes the list the same way
 it does for host actions: `null` is empty, `null` entries are skipped and the
 first check with an id wins.
 

@@ -94,6 +94,7 @@ public abstract class SetupActivity extends Activity {
     private static final String STATE_DESTINATION = "setup_destination";
     private static final String STATE_CHECK_ORIGIN = "setup_check_origin";
     private static final String STATE_HELP_RETURN = "setup_help_return";
+    private static final String STATE_HOST_CHECK_RETURN = "setup_host_check_return";
 
     private SetupFlow flow;
     private SetupAgent agent;
@@ -134,6 +135,9 @@ public abstract class SetupActivity extends Activity {
     // page that opened the dialog.
     private SetupHelp pendingHelpTopic;
     private Destination helpReturnDestination;
+    // The page a host check's card was opened from, so Back returns there
+    // instead of always going to the Overview.
+    private Destination hostCheckReturnDestination;
 
     /**
      * The recipe this activity drives.
@@ -358,6 +362,9 @@ public abstract class SetupActivity extends Activity {
         if (helpReturnDestination != null) {
             outState.putString(STATE_HELP_RETURN, helpReturnDestination.name());
         }
+        if (hostCheckReturnDestination != null) {
+            outState.putString(STATE_HOST_CHECK_RETURN, hostCheckReturnDestination.name());
+        }
     }
 
     @Override
@@ -391,6 +398,13 @@ public abstract class SetupActivity extends Activity {
                             && helpReturnDestination != null) {
                         Destination origin = helpReturnDestination;
                         helpReturnDestination = null;
+                        selectDestination(origin);
+                        return;
+                    }
+                    if (destination == Destination.HOST_CHECK
+                            && hostCheckReturnDestination != null) {
+                        Destination origin = hostCheckReturnDestination;
+                        hostCheckReturnDestination = null;
                         selectDestination(origin);
                         return;
                     }
@@ -924,6 +938,7 @@ public abstract class SetupActivity extends Activity {
         addHostCheckRows(preflight, false);
         column.addView(preflight);
 
+        addHostCheckCards(column);
         addFixTermuxGroup(column, report);
         addStatusCard(column, snapshot, false);
 
@@ -1196,6 +1211,7 @@ public abstract class SetupActivity extends Activity {
     private void selectHostCheck(String id, String label) {
         hostCheckId = id;
         hostCheckTitle = label;
+        hostCheckReturnDestination = destination;
         destinationScroll.put(Destination.HOST_CHECK, 0);
         selectDestination(Destination.HOST_CHECK);
     }
@@ -1250,6 +1266,11 @@ public abstract class SetupActivity extends Activity {
             // then selects HELP, so this does not clear that request.
             helpReturnDestination = null;
             pendingHelpTopic = null;
+        }
+        if (target != Destination.HOST_CHECK) {
+            // A host check sets its return destination just before selecting
+            // its page; leaving that page by any other route ends the link.
+            hostCheckReturnDestination = null;
         }
         if (flow != null && homeContent != null
                 && flow.snapshot().stage() == SetupFlow.Stage.HOME) {
@@ -1853,6 +1874,10 @@ public abstract class SetupActivity extends Activity {
         String helpReturn = savedInstanceState.getString(STATE_HELP_RETURN);
         if (helpReturn != null) {
             helpReturnDestination = parseDestination(helpReturn, null);
+        }
+        String hostCheckReturn = savedInstanceState.getString(STATE_HOST_CHECK_RETURN);
+        if (hostCheckReturn != null) {
+            hostCheckReturnDestination = parseDestination(hostCheckReturn, null);
         }
     }
 
@@ -2906,7 +2931,8 @@ public abstract class SetupActivity extends Activity {
      * <p>The card is a gateway, not a panel: the mark and the label, and a tap
      * opens the check's own page with the full detail and the actions. The
      * readiness card's rows are text, so this is also where a host check gets a
-     * tappable surface of its own.
+     * tappable surface of its own. Both the Overview and Setup draw the cards,
+     * so a host check is never mixed into the Termux readiness card.
      */
     private void addHostCheckCards(LinearLayout column) {
         for (final SetupHostCheck check : hostChecksForRender) {
@@ -2930,9 +2956,9 @@ public abstract class SetupActivity extends Activity {
         group.setId(R.id.setup_host_checks);
         group.setOrientation(LinearLayout.VERTICAL);
         for (SetupHostCheck check : hostChecksForRender) {
-            // A check with its own card follows the compact card on the
-            // Overview, so its row is drawn there instead of twice.
-            if (compact && check.showsTile()) {
+            // A check with its own card is drawn there instead of twice, on
+            // every page the readiness card appears.
+            if (check.showsTile()) {
                 continue;
             }
             addHostCheckRow(group, check, compact);
