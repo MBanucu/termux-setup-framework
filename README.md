@@ -760,7 +760,7 @@ page; Back returns to Setup and a menu destination leaves the result. It adopts
 and can be fitted to its content
 ([#45](https://github.com/MBanucu/termux-setup-framework/issues/45)).
 
-`0.3.4` is the current release. It completes the visual and usability pass over
+`0.3.4` completed the visual and usability pass over
 the shared setup screens: a day/night palette with AA contrast, a bounded and
 copyable exact command, safe Back on every stage, check results that return to
 the page that started them, an actionable Overview, preserved scroll positions,
@@ -771,6 +771,10 @@ drawer menu and theme-aware platform dialogs. Grouping replaces the per-row
 the Help row ids and the other `setup_*` ids stay unchanged. It keeps
 `android-accessible-terminal` 0.3.4
 ([#47](https://github.com/MBanucu/termux-setup-framework/issues/47)).
+
+Later versions are not described here; their notes are on the
+[releases page](https://github.com/MBanucu/termux-setup-framework/releases).
+`0.6.0` is the current release.
 
 ## License
 
