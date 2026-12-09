@@ -409,9 +409,7 @@ public final class SetupScreensCaptureTest {
     @Test
     public void capturesNightConsent() {
         launchNight(SetupTestAgent.MINIMAL);
-        waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_install)).perform(scrollTo(), click());
-        waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
+        openConsent();
 
         capture("night-consent");
     }
@@ -419,9 +417,7 @@ public final class SetupScreensCaptureTest {
     @Test
     public void capturesNightResult() {
         launchNight(SetupTestAgent.MINIMAL);
-        waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_install)).perform(scrollTo(), click());
-        waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
+        openConsent();
         onView(withId(R.id.setup_primary)).perform(click());
         waitForEnabled(R.id.setup_check, COMMAND_TIMEOUT_MS);
 
