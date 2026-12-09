@@ -35,7 +35,7 @@ width and its existing 20dp page inset.
 |---|---|
 | group | `io.github.mbanucu` |
 | artifact | `termux-setup-framework` |
-| version | `0.5.2` |
+| version | `0.7.0` |
 | packaging | Android AAR, Java 17 |
 | minSdk / targetSdk | 24 / 35 |
 | license | GPL-3.0-or-later |
@@ -44,7 +44,7 @@ The apps depend on a **published** version:
 
 ```kotlin
 dependencies {
-    implementation("io.github.mbanucu:termux-setup-framework:0.5.2")
+    implementation("io.github.mbanucu:termux-setup-framework:0.7.0")
 }
 ```
 
@@ -528,7 +528,7 @@ nothing about the device, user, accounts or command output:
 
 ```text
 App: Setup test 1.2.3 (42)
-Framework: 0.3.4
+Framework: 0.7.0
 Recipe: synthetic-minimal
 Android API: 35
 ```
@@ -777,7 +777,7 @@ the Help row ids and the other `setup_*` ids stay unchanged. It keeps
 
 Later versions are not described here; their notes are on the
 [releases page](https://github.com/MBanucu/termux-setup-framework/releases).
-`0.6.0` is the current release.
+`0.7.0` is the current release.
 
 ## License
 

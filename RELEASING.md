@@ -2,7 +2,7 @@
 
 Releases go to [Maven Central](https://central.sonatype.com) through the Central
 Portal API, published by [`.github/workflows/release.yml`](.github/workflows/release.yml).
-`0.6.0` is the current release. The authoritative list of published versions is
+`0.7.0` is the current release. The authoritative list of published versions is
 [maven-metadata.xml](https://repo1.maven.org/maven2/io/github/mbanucu/termux-setup-framework/maven-metadata.xml);
 do not rely on a list copied into this file. A version appears on Maven Central
 only after its tag's release run succeeds.
