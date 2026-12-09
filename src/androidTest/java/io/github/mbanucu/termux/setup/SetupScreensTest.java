@@ -758,7 +758,6 @@ public final class SetupScreensTest {
 
         // The startup check installs the synthetic agent, so Overview offers
         // Open and Reinstall; the other pages keep their own actions.
-        settleAutoCheck();
         onView(withId(R.id.setup_open)).perform(scrollTo())
                 .check(matches(allOf(isDisplayed(), isEnabled())));
         onView(withId(R.id.setup_uninstall)).check(doesNotExist());
@@ -1342,7 +1341,7 @@ public final class SetupScreensTest {
 
     @Test
     public void backWhileRunningStaysThenStopsListening() {
-        launch(SetupTestAgent.SLOW);
+        launchDuringCheck(SetupTestAgent.SLOW);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
         navigateTo(R.id.setup_menu_setup);
         waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
@@ -2318,15 +2317,15 @@ public final class SetupScreensTest {
     }
 
     private void launch(String recipe) {
-        launch(recipe, null, null, true);
+        launch(recipe, null, null, true, true);
     }
 
     private void launch(String recipe, String probes) {
-        launch(recipe, probes, null, true);
+        launch(recipe, probes, null, true, true);
     }
 
     private void launch(String recipe, String probes, String hostActions) {
-        launch(recipe, probes, hostActions, true);
+        launch(recipe, probes, hostActions, true, true);
     }
 
     /**
@@ -2336,11 +2335,21 @@ public final class SetupScreensTest {
      * the allow-external-apps fix or a diagnostics report without output.
      */
     private void launchWithoutAutoCheck(String recipe) {
-        launch(recipe, null, null, false);
+        launch(recipe, null, null, false, false);
+    }
+
+    /**
+     * Launches and returns while the startup check is still in flight.
+     *
+     * <p>For a test that watches the check itself; every other test settles it
+     * first, because its page rebuild swallows a tap that races it.
+     */
+    private void launchDuringCheck(String recipe) {
+        launch(recipe, null, null, true, false);
     }
 
     private void launch(String recipe, String probes, String hostActions,
-            boolean autoCheck) {
+            boolean autoCheck, boolean settle) {
         this.recipe = recipe;
         Context context = InstrumentationRegistry.getInstrumentation().getContext();
         Intent intent = new Intent(context, SetupTestActivity.class);
@@ -2357,6 +2366,9 @@ public final class SetupScreensTest {
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         scenario = ActivityScenario.launch(intent);
+        if (settle) {
+            settleAutoCheck();
+        }
     }
 
     private void openConsent() {
@@ -2369,8 +2381,17 @@ public final class SetupScreensTest {
         waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
     }
 
-    /** Waits for the startup check to land and the page to be rebuilt. */
+    /**
+     * Waits for the startup check to land and the page to be rebuilt.
+     *
+     * <p>Returns without waiting when Termux is not ready for a command, since
+     * no startup check will run in that state.
+     */
     private void settleAutoCheck() {
+        waitForPresent(R.id.setup_install, READY_TIMEOUT_MS);
+        if (!waitForEnabledOrGiveUp(R.id.setup_install, 5_000L)) {
+            return;
+        }
         long deadline = SystemClock.uptimeMillis() + COMMAND_TIMEOUT_MS;
         while (SystemClock.uptimeMillis() < deadline) {
             if (isShowing(withContentDescription(R.string.setup_status_installed))
@@ -2391,6 +2412,17 @@ public final class SetupScreensTest {
         } catch (AssertionError | RuntimeException notShowing) {
             return false;
         }
+    }
+
+    private static boolean waitForEnabledOrGiveUp(int id, long timeoutMillis) {
+        long deadline = SystemClock.uptimeMillis() + timeoutMillis;
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (isShowing(allOf(withId(id), isEnabled()))) {
+                return true;
+            }
+            SystemClock.sleep(100L);
+        }
+        return false;
     }
 
     private void assertCommandBlockBounded() {
