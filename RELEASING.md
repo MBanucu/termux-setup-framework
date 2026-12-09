@@ -2,9 +2,10 @@
 
 Releases go to [Maven Central](https://central.sonatype.com) through the Central
 Portal API, published by [`.github/workflows/release.yml`](.github/workflows/release.yml).
-The workflow has published `0.1.0`, `0.2.0`, `0.2.1`, `0.3.0`, `0.3.1`,
-`0.3.2` and `0.3.3`; `0.3.4` is the current release. A version appears on Maven
-Central only after its tag's release run succeeds.
+`0.6.0` is the current release. The authoritative list of published versions is
+[maven-metadata.xml](https://repo1.maven.org/maven2/io/github/mbanucu/termux-setup-framework/maven-metadata.xml);
+do not rely on a list copied into this file. A version appears on Maven Central
+only after its tag's release run succeeds.
 
 The one-time setup is already done for this repository. It is documented below
 for reference: it needs an account setup and four repository secrets, none of
@@ -83,16 +84,17 @@ Central never allows a version to be replaced, so the version is taken from the
 tag. Once the secrets exist and the release commit has passed CI:
 
 ```bash
-git tag 0.3.4
-git push origin 0.3.4
-gh release create 0.3.4 --title "0.3.4" --notes "Dark mode, safer Back, a bounded exact command and a calmer wide-window layout."
+version=0.7.0                       # the version being released
+git tag "$version"
+git push origin "$version"
+gh release create "$version" --title "$version" --notes "One sentence about what changed."
 ```
 
 Publishing the GitHub release starts the workflow. To retry a failed run without
 creating another tag:
 
 ```bash
-gh workflow run release.yml --ref 0.3.4 -f version=0.3.4
+gh workflow run release.yml --ref "$version" -f version="$version"
 ```
 
 Run it from the tag, not from `main`: the workflow checks out that ref. A
@@ -110,11 +112,12 @@ free: drop the deployment, fix the problem, and re-run or tag forward.
 The same task works locally with the secrets in the environment:
 
 ```bash
+version=0.7.0                       # the version being published
 export MAVEN_CENTRAL_USERNAME=…
 export MAVEN_CENTRAL_PASSWORD=…
 export SIGNING_KEY="$(cat private-key.asc)"
 export SIGNING_PASSWORD=…          # omit for a key without a passphrase
-./gradlew publishAggregationToCentralPortal -PVERSION_NAME=0.3.4
+./gradlew publishAggregationToCentralPortal -PVERSION_NAME="$version"
 ```
 
 `nmcpZipAggregation` builds the bundle without uploading it — useful for checking
