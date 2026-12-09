@@ -4,10 +4,6 @@
  */
 package io.github.mbanucu.termux.setup;
 
-import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.action.ViewActions.scrollTo;
-import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -158,7 +154,11 @@ public final class SetupContentWidthTest {
         launch();
         waitForView(R.id.setup_install);
         waitForEnabled(R.id.setup_install);
-        onView(withId(R.id.setup_install)).perform(scrollTo(), click());
+        // This test measures the laid-out flow page, not touch dispatch: click
+        // the view itself, so a rebuild after the display resize cannot swallow
+        // an injected tap and leave the consent page closed.
+        scenario.onActivity(activity -> activity.findViewById(R.id.setup_install)
+                .performClick());
         waitForView(R.id.setup_actions);
         waitForView(R.id.setup_command_card);
 
@@ -284,6 +284,9 @@ public final class SetupContentWidthTest {
         Context context = InstrumentationRegistry.getInstrumentation().getContext();
         Intent intent = new Intent(context, SetupTestActivity.class);
         intent.putExtra(SetupTestActivity.EXTRA_RECIPE, SetupTestAgent.MINIMAL);
+        // These tests measure a laid-out page, not the status check, and the
+        // check's rebuild can swallow the install tap that opens the flow page.
+        intent.putExtra(SetupTestActivity.EXTRA_AUTO_CHECK, SetupTestActivity.AUTO_CHECK_OFF);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         scenario = ActivityScenario.launch(intent);
     }

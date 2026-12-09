@@ -2413,9 +2413,20 @@ public abstract class SetupActivity extends Activity {
         stopListeningDialog.show();
     }
 
+    /**
+     * Whether this screen fills the status tile when it first opens.
+     *
+     * <p>The check is what makes Overview useful without a manual tap, but a
+     * host that wants to hand the screen its own status can turn it off and
+     * start one itself. The default is on.
+     */
+    protected boolean autoCheckEnabled() {
+        return true;
+    }
+
     /** Fills the status tile once, on the first home screen of this flow. */
     private void maybeAutoCheck() {
-        if (autoCheckAttempted || flow == null) {
+        if (autoCheckAttempted || flow == null || !autoCheckEnabled()) {
             return;
         }
         SetupFlow.Snapshot snapshot = flow.snapshot();
@@ -3416,7 +3427,9 @@ public abstract class SetupActivity extends Activity {
                 getString(status.installed()
                         ? R.string.setup_status_installed : R.string.setup_status_not_installed),
                 R.id.setup_info_status, SetupHelp.STATUS);
-        if (!compact) {
+        // The compact tile keeps a problem's detail, because that detail is the
+        // hint the Setup page and the readiness card point at.
+        if (!compact || !status.installed()) {
             addStatusDetails(parent, status);
         }
     }

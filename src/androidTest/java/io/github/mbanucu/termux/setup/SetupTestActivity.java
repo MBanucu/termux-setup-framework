@@ -35,6 +35,8 @@ public final class SetupTestActivity extends SetupActivity {
     static final String EXTRA_RECIPE = "setup_test_recipe";
     static final String EXTRA_PROBES = "setup_test_probes";
     static final String EXTRA_HOST_ACTIONS = "setup_test_host_actions";
+    static final String EXTRA_AUTO_CHECK = "setup_test_auto_check";
+    static final String AUTO_CHECK_OFF = "off";
     static final String PROBES_MISSING_PERMISSION = "missing-permission";
     static final String PROBES_NO_TERMUX = "no-termux";
     static final String HOST_ACTIONS_SINGLE = "single";
@@ -147,6 +149,13 @@ public final class SetupTestActivity extends SetupActivity {
             applyOverrideConfiguration(override);
         }
         super.attachBaseContext(newBase);
+    }
+
+    @Override
+    protected boolean autoCheckEnabled() {
+        Intent intent = getIntent();
+        return intent == null
+                || !AUTO_CHECK_OFF.equals(intent.getStringExtra(EXTRA_AUTO_CHECK));
     }
 
     @Override

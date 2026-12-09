@@ -144,7 +144,7 @@ public final class SetupScreensTest {
 
         // The check starts with the page: the tile fills itself in and no
         // result screen takes over.
-        waitForText("Installed", COMMAND_TIMEOUT_MS);
+        waitForContentDescription(R.string.setup_status_installed, COMMAND_TIMEOUT_MS);
         onView(withId(R.id.setup_page_title))
                 .check(matches(withText(R.string.setup_page_overview)));
         onView(withId(R.id.setup_status)).perform(scrollTo())
@@ -161,10 +161,11 @@ public final class SetupScreensTest {
         launch(SetupTestAgent.LF_ONLY);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
 
-        waitForText("Not installed", COMMAND_TIMEOUT_MS);
+        waitForContentDescription(R.string.setup_status_not_installed, COMMAND_TIMEOUT_MS);
         onView(withId(R.id.setup_page_title))
                 .check(matches(withText(R.string.setup_page_overview)));
-        onView(withText(R.string.setup_status_not_installed)).perform(scrollTo())
+        onView(withContentDescription(R.string.setup_status_not_installed))
+                .perform(scrollTo())
                 .check(matches(isDisplayed()));
         // A problem keeps its details on the tile for the setup hint.
         onView(withText(containsString("Package:"))).perform(scrollTo())
@@ -180,7 +181,7 @@ public final class SetupScreensTest {
         launch(SetupTestAgent.FULL);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
 
-        waitForText("Installed", COMMAND_TIMEOUT_MS);
+        waitForContentDescription(R.string.setup_status_installed, COMMAND_TIMEOUT_MS);
         onView(withId(R.id.setup_page_title))
                 .check(matches(withText(R.string.setup_page_overview)));
         onView(withId(R.id.setup_preflight)).check(doesNotExist());
@@ -197,7 +198,7 @@ public final class SetupScreensTest {
     public void statusTileOpensTheCheckCommandAndOutput() {
         launch(SetupTestAgent.MINIMAL);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
-        waitForText("Installed", COMMAND_TIMEOUT_MS);
+        waitForContentDescription(R.string.setup_status_installed, COMMAND_TIMEOUT_MS);
 
         onView(withId(R.id.setup_status)).perform(scrollTo(), click());
 
@@ -222,7 +223,9 @@ public final class SetupScreensTest {
 
     @Test
     public void readinessTileOpensItsChecksAndProbeExplanation() {
-        launch(SetupTestAgent.MINIMAL);
+        // No command has run, so allow-external-apps is still unknown and the
+        // page has to hand over the command that settles it.
+        launchWithoutAutoCheck(SetupTestAgent.MINIMAL);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
 
         onView(withId(R.id.setup_readiness)).perform(scrollTo(), click());
@@ -588,7 +591,8 @@ public final class SetupScreensTest {
 
     @Test
     public void diagnosticsDialogSizesToContentAndBoundsTheLongReport() {
-        launch(SetupTestAgent.FULL);
+        // Before a command runs there is no output, so the report is short.
+        launchWithoutAutoCheck(SetupTestAgent.FULL);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
         navigateTo(R.id.setup_menu_tools);
         waitForEnabled(R.id.setup_diagnostics, READY_TIMEOUT_MS);
@@ -752,8 +756,10 @@ public final class SetupScreensTest {
     public void fullRecipeExposesOpenUninstallAndDiagnosticsOnTheirPages() {
         launch(SetupTestAgent.FULL);
 
-        waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
-        onView(withId(R.id.setup_open)).check(doesNotExist());
+        // The startup check installs the synthetic agent, so Overview offers
+        // Open and Reinstall; the other pages keep their own actions.
+        onView(withId(R.id.setup_open)).perform(scrollTo())
+                .check(matches(allOf(isDisplayed(), isEnabled())));
         onView(withId(R.id.setup_uninstall)).check(doesNotExist());
         onView(withId(R.id.setup_diagnostics)).check(doesNotExist());
 
@@ -869,7 +875,8 @@ public final class SetupScreensTest {
         launch(SetupTestAgent.MINIMAL, SetupTestActivity.PROBES_MISSING_PERMISSION);
 
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
-        onView(withText(R.string.setup_readiness_attention)).check(matches(isDisplayed()));
+        onView(withContentDescription(R.string.setup_state_attention))
+                .check(matches(isDisplayed()));
         onView(withId(R.id.setup_install)).check(matches(not(isEnabled())));
         onView(withId(R.id.setup_check_now)).check(matches(not(isEnabled())));
         navigateTo(R.id.setup_menu_setup);
@@ -1097,7 +1104,7 @@ public final class SetupScreensTest {
 
         // The startup check installs the synthetic agent; the gated host action
         // follows the status without a manual check.
-        waitForText("Installed", COMMAND_TIMEOUT_MS);
+        waitForContentDescription(R.string.setup_status_installed, COMMAND_TIMEOUT_MS);
         onView(withText(SetupTestActivity.HOST_ACTION_GATED_LABEL))
                 .perform(scrollTo())
                 .check(matches(allOf(isDisplayed(), isEnabled())));
@@ -1334,7 +1341,7 @@ public final class SetupScreensTest {
 
     @Test
     public void backWhileRunningStaysThenStopsListening() {
-        launch(SetupTestAgent.SLOW);
+        launchDuringCheck(SetupTestAgent.SLOW);
         waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
         navigateTo(R.id.setup_menu_setup);
         waitForEnabled(R.id.setup_check, READY_TIMEOUT_MS);
@@ -1691,7 +1698,8 @@ public final class SetupScreensTest {
                 .check(matches(withText(R.string.setup_page_setup)));
         onView(withId(R.id.setup_nav_setup)).check(doesNotExist());
         onView(withId(R.id.setup_status)).check(matches(isDisplayed()));
-        onView(withText(R.string.setup_status_installed)).perform(scrollTo())
+        onView(withContentDescription(R.string.setup_status_installed))
+                .perform(scrollTo())
                 .check(matches(isDisplayed()));
         onView(withText(containsString("1.2.3"))).perform(scrollTo())
                 .check(matches(isDisplayed()));
@@ -2309,14 +2317,39 @@ public final class SetupScreensTest {
     }
 
     private void launch(String recipe) {
-        launch(recipe, null, null);
+        launch(recipe, null, null, true, true);
     }
 
     private void launch(String recipe, String probes) {
-        launch(recipe, probes, null);
+        launch(recipe, probes, null, true, true);
     }
 
     private void launch(String recipe, String probes, String hostActions) {
+        launch(recipe, probes, hostActions, true, true);
+    }
+
+    /**
+     * Launches with the startup check off.
+     *
+     * <p>For a screen that must show what no command has settled yet, such as
+     * the allow-external-apps fix or a diagnostics report without output.
+     */
+    private void launchWithoutAutoCheck(String recipe) {
+        launch(recipe, null, null, false, false);
+    }
+
+    /**
+     * Launches and returns while the startup check is still in flight.
+     *
+     * <p>For a test that watches the check itself; every other test settles it
+     * first, because its page rebuild swallows a tap that races it.
+     */
+    private void launchDuringCheck(String recipe) {
+        launch(recipe, null, null, true, false);
+    }
+
+    private void launch(String recipe, String probes, String hostActions,
+            boolean autoCheck, boolean settle) {
         this.recipe = recipe;
         Context context = InstrumentationRegistry.getInstrumentation().getContext();
         Intent intent = new Intent(context, SetupTestActivity.class);
@@ -2327,14 +2360,69 @@ public final class SetupScreensTest {
         if (hostActions != null) {
             intent.putExtra(SetupTestActivity.EXTRA_HOST_ACTIONS, hostActions);
         }
+        if (!autoCheck) {
+            intent.putExtra(SetupTestActivity.EXTRA_AUTO_CHECK,
+                    SetupTestActivity.AUTO_CHECK_OFF);
+        }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         scenario = ActivityScenario.launch(intent);
+        if (settle) {
+            settleAutoCheck();
+        }
     }
 
     private void openConsent() {
         waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
+        // The startup check rebuilds the page when it lands, and a tap that
+        // races that rebuild is dropped. Let it settle before touching the
+        // page, so the install tap always reaches the action.
+        settleAutoCheck();
         onView(withId(R.id.setup_install)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
+    }
+
+    /**
+     * Waits for the startup check to land and the page to be rebuilt.
+     *
+     * <p>Returns without waiting when Termux is not ready for a command, since
+     * no startup check will run in that state.
+     */
+    private void settleAutoCheck() {
+        waitForPresent(R.id.setup_install, READY_TIMEOUT_MS);
+        if (!waitForEnabledOrGiveUp(R.id.setup_install, 5_000L)) {
+            return;
+        }
+        long deadline = SystemClock.uptimeMillis() + COMMAND_TIMEOUT_MS;
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (isShowing(withContentDescription(R.string.setup_status_installed))
+                    || isShowing(withContentDescription(R.string.setup_status_not_installed))) {
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                SystemClock.sleep(200L);
+                return;
+            }
+            SystemClock.sleep(100L);
+        }
+        throw new AssertionError("the startup check never settled a status");
+    }
+
+    private static boolean isShowing(Matcher<View> matcher) {
+        try {
+            onView(matcher).check(matches(anything()));
+            return true;
+        } catch (AssertionError | RuntimeException notShowing) {
+            return false;
+        }
+    }
+
+    private static boolean waitForEnabledOrGiveUp(int id, long timeoutMillis) {
+        long deadline = SystemClock.uptimeMillis() + timeoutMillis;
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (isShowing(allOf(withId(id), isEnabled()))) {
+                return true;
+            }
+            SystemClock.sleep(100L);
+        }
+        return false;
     }
 
     private void assertCommandBlockBounded() {
@@ -2564,6 +2652,29 @@ public final class SetupScreensTest {
         }
         throw last == null
                 ? new AssertionError("text '" + expected + "' never appeared") : last;
+    }
+
+    /**
+     * Waits for a view whose content description is the string resource.
+     *
+     * <p>The status and readiness verdicts are carried by the coloured mark's
+     * content description, not by visible text, so they are found this way.
+     */
+    private static void waitForContentDescription(int textRes, long timeoutMillis) {
+        long deadline = SystemClock.uptimeMillis() + timeoutMillis;
+        AssertionError last = null;
+        while (SystemClock.uptimeMillis() < deadline) {
+            try {
+                onView(withContentDescription(textRes)).check(matches(anything()));
+                return;
+            } catch (AssertionError | RuntimeException notYet) {
+                last = notYet instanceof AssertionError
+                        ? (AssertionError) notYet : new AssertionError(notYet);
+                SystemClock.sleep(200L);
+            }
+        }
+        throw last == null
+                ? new AssertionError("description " + textRes + " never appeared") : last;
     }
 
     private static void waitForTerminal(String expected, long timeoutMillis) {
