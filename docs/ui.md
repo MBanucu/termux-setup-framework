@@ -146,7 +146,9 @@ Termux**. The capture below is the deterministic missing-permission state from
 The Overview cards share one shape: a coloured mark (green check, red cross or
 amber question mark), the all-caps title and an `ⓘ`, and nothing else; the
 verdict used to sit under the title as a coloured headline, which made every
-card tall. Tapping **Termux readiness** or **Agent status** opens that card's
+card tall. The mark's content description carries that verdict, so TalkBack still
+announces it, and a problem keeps one muted detail line on the tile as the hint
+Setup offers. Tapping **Termux readiness** or **Agent status** opens that card's
 page with the detail.
 
 Below the readiness card and the optional **Fix Termux** group are the **Agent
