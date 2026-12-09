@@ -152,6 +152,7 @@ jobs:
           set -o pipefail
           cd "$RUNNER_TEMP/consumers/opencode/android"
           log="$RUNNER_TEMP/consumer-opencode.log"
+          delays=(15 45 120)
           for attempt in 1 2 3 4; do
             if ./gradlew --no-daemon --include-build "$GITHUB_WORKSPACE" \
                 assembleDebug assembleDebugAndroidTest assembleRelease \
@@ -162,9 +163,14 @@ jobs:
             grep -E 'error:|429|Could not (resolve|find)|FAILURE|What went wrong' \
               "$log" | head -15 || true
             [ "$attempt" -lt 4 ] || break
-            sleep $((attempt * 25))
+            # A 429 is a rate limit, so retrying after a second lands in the
+            # same window. Back off 15s, 45s, 120s, with jitter so this job's
+            # retries do not line up with the other app's.
+            backoff=$(( delays[attempt - 1] + RANDOM % 10 ))
+            echo "::warning::retrying in ${backoff}s"
+            sleep "$backoff"
           done
-          echo "::error::opencode consumer build failed after 4 attempts"
+          echo "::error::opencode consumer build failed after 4 attempts; if the log shows a 429 or 5xx from a Maven repository, retry just the failed jobs: gh run rerun --failed '$GITHUB_RUN_ID'"
           exit 1
 
       - name: Prove opencode used the framework checkout
@@ -186,6 +192,7 @@ jobs:
           set -o pipefail
           cd "$RUNNER_TEMP/consumers/freebuff/android"
           log="$RUNNER_TEMP/consumer-freebuff.log"
+          delays=(15 45 120)
           for attempt in 1 2 3 4; do
             if ./gradlew --no-daemon --include-build "$GITHUB_WORKSPACE" \
                 assembleDebug assembleDebugAndroidTest assembleRelease \
@@ -196,9 +203,13 @@ jobs:
             grep -E 'error:|429|Could not (resolve|find)|FAILURE|What went wrong' \
               "$log" | head -15 || true
             [ "$attempt" -lt 4 ] || break
-            sleep $((attempt * 25))
+            # See the opencode step: a 429 needs a widening gap, not a retry in
+            # the same window.
+            backoff=$(( delays[attempt - 1] + RANDOM % 10 ))
+            echo "::warning::retrying in ${backoff}s"
+            sleep "$backoff"
           done
-          echo "::error::freebuff consumer build failed after 4 attempts"
+          echo "::error::freebuff consumer build failed after 4 attempts; if the log shows a 429 or 5xx from a Maven repository, retry just the failed jobs: gh run rerun --failed '$GITHUB_RUN_ID'"
           exit 1
 
       - name: Prove freebuff used the framework checkout
