@@ -65,8 +65,8 @@ import java.util.Set;
  * agent command and no product colour.
  *
  * <p>The HOME stage is a navigation shell with a top bar and one content page at
- * a time. The hamburger menu switches between Overview, Setup, the optional
- * Tools page, Help and About; consent, running, result and uninstall stay
+ * a time. The hamburger menu switches between Overview, Setup, Setup status,
+ * the optional Tools page, Help and About; consent, running, result and uninstall stay
  * full-screen without navigation chrome. The menu footer shows the host app
  * version and the framework version and opens About.
  *
@@ -687,6 +687,9 @@ public abstract class SetupActivity extends Activity {
             case STATUS_DETAILS:
                 buildStatusDetails(column, snapshot);
                 break;
+            case PIPELINE:
+                buildPipelinePage(column, snapshot);
+                break;
             case HOST_CHECK:
                 buildHostCheckPage(column);
                 break;
@@ -836,6 +839,7 @@ public abstract class SetupActivity extends Activity {
 
         addHostCheckCards(column);
         addStatusCard(column, snapshot, true);
+        addPipelineCard(column, snapshot);
 
         boolean canRun = report != null && report.canRunCommands();
         boolean installed = snapshot.status() != null && snapshot.status().installed();
@@ -973,6 +977,226 @@ public abstract class SetupActivity extends Activity {
         Button refresh = actionButton(R.id.setup_refresh, getString(R.string.setup_refresh),
                 false, flow::refreshPreflight);
         addAction(column, refresh);
+    }
+
+    /**
+     * The compact pipeline gateway on Overview: the overall state, and a tap
+     * that opens the step list. The details live on the page, in the same shape
+     * as the readiness and agent-status cards.
+     */
+    private void addPipelineCard(LinearLayout column, SetupFlow.Snapshot snapshot) {
+        SetupPipeline pipeline = SetupPipeline.from(snapshot.preflight(),
+                snapshot.status(), snapshot.commandRuns());
+        SetupPipeline.State overall = pipeline.overall();
+        LinearLayout tile = card();
+        tile.setId(R.id.setup_pipeline);
+        addStateTitle(tile, getString(R.string.setup_page_status),
+                pipelineMark(overall), pipelineColor(overall),
+                pipelineStateLabel(overall), 0, null);
+        tile.setFocusable(true);
+        tile.setContentDescription(getString(
+                R.string.setup_pipeline_card_description, pipelineStateLabel(overall)));
+        tile.setOnClickListener(v -> selectDestination(Destination.PIPELINE));
+        column.addView(tile);
+    }
+
+    /**
+     * The setup status page: the overall run and one row per step, in the order
+     * a CI run lists its jobs.
+     *
+     * <p>The rows are read-only facts from the preflight report, the parsed
+     * status and this flow's command attempts. A step that ran shows its
+     * duration; a step that has not run stays pending instead of guessing.
+     */
+    private void buildPipelinePage(LinearLayout column, SetupFlow.Snapshot snapshot) {
+        addBody(column, getString(R.string.setup_pipeline_intro));
+        SetupPipeline pipeline = SetupPipeline.from(snapshot.preflight(),
+                snapshot.status(), snapshot.commandRuns());
+
+        SetupPipeline.State overall = pipeline.overall();
+        LinearLayout summary = card();
+        summary.setId(R.id.setup_pipeline_summary);
+        addStateTitle(summary, getString(R.string.setup_pipeline_summary_title),
+                pipelineMark(overall), pipelineColor(overall),
+                pipelineStateLabel(overall), 0, null);
+        addMuted(summary, pipelineSummary(overall));
+        if (pipeline.durationMillis() > 0L) {
+            addMuted(summary, getString(R.string.setup_pipeline_total_duration,
+                    pipelineDuration(pipeline.durationMillis())));
+        }
+        column.addView(summary);
+
+        LinearLayout steps = card();
+        steps.setId(R.id.setup_pipeline_steps);
+        addSectionTitle(steps, getString(R.string.setup_pipeline_steps_title));
+        List<SetupPipeline.Step> list = pipeline.steps();
+        for (int i = 0; i < list.size(); i++) {
+            if (i > 0) {
+                View divider = new View(this);
+                divider.setBackgroundColor(theme.border());
+                steps.addView(divider, new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
+            }
+            addPipelineStep(steps, list.get(i));
+        }
+        column.addView(steps);
+    }
+
+    /**
+     * One pipeline row: a state mark, the step label and state, its detail and
+     * the duration of the command that ran it.
+     *
+     * <p>The row is one accessibility node, so TalkBack reads "Install: Failed"
+     * once instead of walking the mark, the label and the state separately.
+     */
+    private void addPipelineStep(LinearLayout parent, SetupPipeline.Step step) {
+        String label = pipelineStepLabel(step.id());
+        String stateText = pipelineStateLabel(step.state());
+        int stateColor = pipelineColor(step.state());
+
+        LinearLayout row = new LinearLayout(this);
+        row.setId(R.id.setup_pipeline_step);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.TOP);
+        row.setFocusable(true);
+        row.setMinimumHeight(dp(48));
+        row.setPadding(0, dp(8), 0, dp(8));
+        row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        row.setContentDescription(getString(
+                R.string.setup_pipeline_step_description, label, stateText));
+
+        TextView mark = text(pipelineMark(step.state()), 16, stateColor, true);
+        mark.setGravity(Gravity.CENTER);
+        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(mark, new LinearLayout.LayoutParams(dp(28), dp(24)));
+
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        TextView title = text(label, 15, theme.text(), true);
+        title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        body.addView(title);
+        TextView state = text(stateText, 12, stateColor, true);
+        state.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        body.addView(state);
+        if (!isBlank(step.detail())) {
+            TextView detail = text(step.detail(), 13, theme.muted(), false);
+            detail.setPadding(0, dp(2), 0, 0);
+            detail.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            body.addView(detail);
+        }
+        row.addView(body, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (step.durationMillis() >= 0L) {
+            TextView duration = text(pipelineDuration(step.durationMillis()), 12,
+                    theme.muted(), false);
+            duration.setGravity(Gravity.END);
+            duration.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.leftMargin = dp(8);
+            row.addView(duration, params);
+        }
+        parent.addView(row, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    private String pipelineStepLabel(String id) {
+        if (SetupPipeline.STEP_INSTALL.equals(id)) {
+            return getString(R.string.setup_pipeline_step_install, agent.displayName());
+        }
+        if (SetupPipeline.STEP_VERIFY.equals(id)) {
+            return getString(R.string.setup_pipeline_step_verify, agent.displayName());
+        }
+        if (SetupPipeline.STEP_PERMISSION.equals(id)) {
+            return getString(R.string.setup_pipeline_step_permission);
+        }
+        if (SetupPipeline.STEP_ALLOW_EXTERNAL_APPS.equals(id)) {
+            return getString(R.string.setup_pipeline_step_external);
+        }
+        return getString(R.string.setup_pipeline_step_termux);
+    }
+
+    private String pipelineMark(SetupPipeline.State state) {
+        switch (state) {
+            case SUCCESS:
+                return "\u2713";
+            case FAILURE:
+                return "\u2717";
+            case RUNNING:
+                return "\u2026";
+            case INTERRUPTED:
+                return "!";
+            case PENDING:
+                return "\u25cb";
+            case UNKNOWN:
+            default:
+                return "?";
+        }
+    }
+
+    private int pipelineColor(SetupPipeline.State state) {
+        switch (state) {
+            case SUCCESS:
+                return theme.ok();
+            case FAILURE:
+                return theme.error();
+            case RUNNING:
+                return theme.accent();
+            case INTERRUPTED:
+            case UNKNOWN:
+                return theme.warning();
+            case PENDING:
+            default:
+                return theme.muted();
+        }
+    }
+
+    private String pipelineStateLabel(SetupPipeline.State state) {
+        switch (state) {
+            case SUCCESS:
+                return getString(R.string.setup_pipeline_state_success);
+            case FAILURE:
+                return getString(R.string.setup_pipeline_state_failure);
+            case RUNNING:
+                return getString(R.string.setup_pipeline_state_running);
+            case INTERRUPTED:
+                return getString(R.string.setup_pipeline_state_interrupted);
+            case PENDING:
+                return getString(R.string.setup_pipeline_state_pending);
+            case UNKNOWN:
+            default:
+                return getString(R.string.setup_pipeline_state_unknown);
+        }
+    }
+
+    private String pipelineSummary(SetupPipeline.State state) {
+        switch (state) {
+            case SUCCESS:
+                return getString(R.string.setup_pipeline_summary_success);
+            case FAILURE:
+                return getString(R.string.setup_pipeline_summary_failure);
+            case RUNNING:
+                return getString(R.string.setup_pipeline_summary_running);
+            case INTERRUPTED:
+                return getString(R.string.setup_pipeline_summary_interrupted);
+            case PENDING:
+                return getString(R.string.setup_pipeline_summary_pending);
+            case UNKNOWN:
+            default:
+                return getString(R.string.setup_pipeline_summary_unknown);
+        }
+    }
+
+    private String pipelineDuration(long millis) {
+        long seconds = Math.max(1L, Math.round(millis / 1000.0));
+        if (seconds < 60L) {
+            return getString(R.string.setup_pipeline_duration_seconds, seconds);
+        }
+        return getString(R.string.setup_pipeline_duration_minutes,
+                seconds / 60L, seconds % 60L);
     }
 
     /**
@@ -1375,6 +1599,7 @@ public abstract class SetupActivity extends Activity {
 
         addMenuRow(content, Destination.OVERVIEW, R.id.setup_menu_overview);
         addMenuRow(content, Destination.SETUP, R.id.setup_menu_setup);
+        addMenuRow(content, Destination.PIPELINE, R.id.setup_menu_status);
         if (diagnosticsAvailable()) {
             addMenuRow(content, Destination.TOOLS, R.id.setup_menu_tools);
         }
@@ -1849,6 +2074,8 @@ public abstract class SetupActivity extends Activity {
                 return getString(R.string.setup_preflight_title);
             case STATUS_DETAILS:
                 return getString(R.string.setup_agent_status);
+            case PIPELINE:
+                return getString(R.string.setup_page_status);
             case HOST_CHECK:
                 return hostCheckTitle == null ? "" : hostCheckTitle;
             case TOOLS:
@@ -4210,6 +4437,7 @@ public abstract class SetupActivity extends Activity {
     private enum Destination {
         OVERVIEW,
         SETUP,
+        PIPELINE,
         READINESS_DETAILS,
         STATUS_DETAILS,
         HOST_CHECK,

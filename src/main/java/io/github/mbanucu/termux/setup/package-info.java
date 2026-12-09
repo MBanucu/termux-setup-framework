@@ -12,8 +12,10 @@
  * the capability flags ({@link io.github.mbanucu.termux.setup.Capability}) and
  * the common check result ({@link io.github.mbanucu.termux.setup.SetupStatus}).
  * It also owns the Termux readiness check ({@link
- * io.github.mbanucu.termux.setup.TermuxPreflight}) and the state machine every
- * screen follows ({@link io.github.mbanucu.termux.setup.SetupFlow}).
+ * io.github.mbanucu.termux.setup.TermuxPreflight}), the state machine every
+ * screen follows ({@link io.github.mbanucu.termux.setup.SetupFlow}) and the
+ * CI-style summary of that state ({@link
+ * io.github.mbanucu.termux.setup.SetupPipeline}).
  *
  * <p>The state machine depends on {@link
  * io.github.mbanucu.termux.setup.CommandTransport}, not on Termux. The AAR

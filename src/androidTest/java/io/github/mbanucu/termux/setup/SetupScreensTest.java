@@ -1017,7 +1017,7 @@ public final class SetupScreensTest {
                         withContentDescription(expected[1]))));
         onView(inMenu(withId(R.id.setup_menu_overview)))
                 .check(matches(withText(R.string.setup_page_overview)));
-        assertEquals("the menu must not gain or lose a row", 7, rowIds[0]);
+        assertEquals("the menu must not gain or lose a row", 8, rowIds[0]);
 
         int[] ids = new int[rowIds[0]];
         scenario.onActivity(activity -> {
@@ -1032,12 +1032,38 @@ public final class SetupScreensTest {
                         R.id.setup_menu_heading,
                         R.id.setup_menu_overview,
                         R.id.setup_menu_setup,
+                        R.id.setup_menu_status,
                         R.id.setup_menu_tools,
                         R.id.setup_menu_help,
                         R.id.setup_menu_about,
                         R.id.setup_menu_footer,
                 },
                 ids);
+    }
+
+    @Test
+    public void setupStatusPageListsThePipelineSteps() {
+        launch(SetupTestAgent.FULL);
+        waitForPresent(R.id.setup_menu, READY_TIMEOUT_MS);
+        navigateTo(R.id.setup_menu_status);
+        waitForPresent(R.id.setup_pipeline_steps, READY_TIMEOUT_MS);
+
+        onView(withId(R.id.setup_pipeline_summary)).check(matches(isDisplayed()));
+        onView(withId(R.id.setup_pipeline_steps)).perform(scrollTo())
+                .check(matches(isDisplayed()));
+
+        int[] rows = new int[1];
+        scenario.onActivity(activity -> {
+            LinearLayout steps = activity.findViewById(R.id.setup_pipeline_steps);
+            int count = 0;
+            for (int i = 0; i < steps.getChildCount(); i++) {
+                if (steps.getChildAt(i).getId() == R.id.setup_pipeline_step) {
+                    count++;
+                }
+            }
+            rows[0] = count;
+        });
+        assertEquals("the pipeline must list all five steps", 5, rows[0]);
     }
 
     @Test

@@ -443,6 +443,43 @@ public final class SetupFlowTest {
     }
 
     @Test
+    public void commandRunsRecordTheAttemptAndItsDuration() {
+        FakeTransport transport = new FakeTransport();
+        SetupFlow flow = flow(new TestAgent(), new FakeProbes(), transport);
+        flow.start();
+        flow.requestInstall();
+        flow.confirmInstall();
+
+        CommandRun started = flow.snapshot().commandRun(Command.Purpose.INSTALL);
+        assertNotNull(started);
+        assertTrue(started.running());
+        assertEquals(-1L, started.durationMillis());
+
+        transport.finish(new CommandResult(0, "", "", null, false, NOW + 3000L));
+        CommandRun finished = flow.snapshot().commandRun(Command.Purpose.INSTALL);
+        assertFalse(finished.running());
+        assertEquals(3000L, finished.durationMillis());
+        assertTrue(finished.result().success());
+    }
+
+    @Test
+    public void abandoningARunMarksItsAttemptInterrupted() {
+        FakeTransport transport = new FakeTransport();
+        SetupFlow flow = flow(new TestAgent(), new FakeProbes(), transport);
+        flow.start();
+        flow.requestInstall();
+        flow.confirmInstall();
+
+        flow.abandonRun();
+
+        CommandRun run = flow.snapshot().commandRun(Command.Purpose.INSTALL);
+        assertNotNull(run);
+        assertTrue(run.isAbandoned());
+        assertFalse(run.running());
+        assertNull(run.result());
+    }
+
+    @Test
     public void closeReleasesTheTransportAndIsIdempotent() {
         FakeTransport transport = new FakeTransport();
         SetupFlow flow = flow(new TestAgent(), new FakeProbes(), transport);

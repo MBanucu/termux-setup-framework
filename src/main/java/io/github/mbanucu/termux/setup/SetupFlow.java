@@ -6,8 +6,10 @@ package io.github.mbanucu.termux.setup;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -74,12 +76,14 @@ public final class SetupFlow {
         private final boolean openAvailable;
         private final boolean purgeAvailable;
         private final boolean checking;
+        private final Map<Command.Purpose, CommandRun> commandRuns;
 
         private Snapshot(Stage stage, TermuxPreflight.Report preflight, SetupStatus status,
                 Command runningCommand, Command lastCommand, CommandResult lastResult,
                 String message, String selectedUninstallId,
                 List<UninstallOption> uninstallOptions, Consent consent,
-                boolean openAvailable, boolean purgeAvailable, boolean checking) {
+                boolean openAvailable, boolean purgeAvailable, boolean checking,
+                Map<Command.Purpose, CommandRun> commandRuns) {
             this.stage = stage;
             this.preflight = preflight;
             this.status = status;
@@ -93,6 +97,8 @@ public final class SetupFlow {
             this.openAvailable = openAvailable;
             this.purgeAvailable = purgeAvailable;
             this.checking = checking;
+            this.commandRuns = Collections.unmodifiableMap(
+                    new EnumMap<>(commandRuns));
         }
 
         /** @return the screen to show */
@@ -179,6 +185,29 @@ public final class SetupFlow {
         public boolean checking() {
             return checking;
         }
+
+        /**
+         * The last attempt of every command purpose this flow sent.
+         *
+         * <p>Keys are purposes; a value is absent until that purpose has run in
+         * this flow. Ordered by the enum's declaration, so an install precedes
+         * its check.
+         *
+         * @return an unmodifiable map, never {@code null}
+         */
+        public Map<Command.Purpose, CommandRun> commandRuns() {
+            return commandRuns;
+        }
+
+        /**
+         * The last attempt of one command purpose.
+         *
+         * @param purpose the purpose
+         * @return the attempt, or {@code null} when that purpose has not run
+         */
+        public CommandRun commandRun(Command.Purpose purpose) {
+            return commandRuns.get(purpose);
+        }
     }
 
     /** Receives state changes and live output. */
@@ -230,6 +259,8 @@ public final class SetupFlow {
     private boolean closed;
     private boolean checking;
     private Command backgroundCheck;
+    private final EnumMap<Command.Purpose, CommandRun> commandRuns =
+            new EnumMap<>(Command.Purpose.class);
 
     /**
      * Creates a flow with the system clock.
@@ -418,6 +449,7 @@ public final class SetupFlow {
                 "Report the state of " + agent.displayName());
         checking = true;
         backgroundCheck = command;
+        commandRuns.put(command.purpose(), CommandRun.started(command, now()));
         emit();
 
         CommandTransport.Callback callback = new CommandTransport.Callback() {
@@ -592,6 +624,12 @@ public final class SetupFlow {
             return false;
         }
         closeHandle();
+        if (runningCommand != null) {
+            CommandRun run = commandRuns.get(runningCommand.purpose());
+            if (run != null) {
+                commandRuns.put(runningCommand.purpose(), run.abandoned());
+            }
+        }
         runningCommand = null;
         lastResult = null;
         stage = Stage.HOME;
@@ -711,8 +749,16 @@ public final class SetupFlow {
 
     private void dispatch(Command command) {
         if (checking) {
-            // A foreground command owns the transport from here on.
+            // A foreground command owns the transport from here on. Its callback
+            // will no longer be accepted, so the background attempt is marked
+            // abandoned instead of looking like a step that never settles.
             closeHandle();
+            if (backgroundCheck != null) {
+                CommandRun background = commandRuns.get(backgroundCheck.purpose());
+                if (background != null && background.running()) {
+                    commandRuns.put(backgroundCheck.purpose(), background.abandoned());
+                }
+            }
             checking = false;
             backgroundCheck = null;
         }
@@ -721,6 +767,7 @@ public final class SetupFlow {
         lastResult = null;
         message = null;
         stage = Stage.RUNNING;
+        commandRuns.put(command.purpose(), CommandRun.started(command, now()));
         emit();
 
         CommandTransport.Callback callback = new CommandTransport.Callback() {
@@ -781,6 +828,7 @@ public final class SetupFlow {
         lastResult = result == null
                 ? CommandResult.failed("The transport returned no result.", now())
                 : result;
+        recordFinished(command, lastResult);
         settleExternalApps(lastResult);
         status = parseStatus(lastResult);
         message = null;
@@ -829,6 +877,7 @@ public final class SetupFlow {
         lastResult = result == null
                 ? CommandResult.failed("The transport returned no result.", now())
                 : result;
+        recordFinished(command, lastResult);
         settleExternalApps(lastResult);
         if (command.purpose() == Command.Purpose.CHECK) {
             status = parseStatus(lastResult);
@@ -846,6 +895,22 @@ public final class SetupFlow {
                     parsed.runtimeState(), result.summary(), parsed.rawOutput(), checkedAt);
         }
         return parsed;
+    }
+
+    /**
+     * Stores a finished attempt next to the one started when it was sent.
+     *
+     * <p>A transport may finish synchronously before {@link #dispatch} has
+     * recorded a start (or the background check path has); in that case the
+     * finish time doubles as the start, giving a zero-length duration instead of
+     * an invented one.
+     */
+    private void recordFinished(Command command, CommandResult result) {
+        CommandRun started = commandRuns.get(command.purpose());
+        long startedAt = started != null && started.command() == command
+                && started.startedAtEpochMillis() > 0L
+                ? started.startedAtEpochMillis() : result.finishedAtEpochMillis();
+        commandRuns.put(command.purpose(), CommandRun.finished(command, startedAt, result));
     }
 
     private void closeHandle() {
@@ -905,7 +970,7 @@ public final class SetupFlow {
     private Snapshot snapshotLocked() {
         return new Snapshot(stage, preflightReport, status, runningCommand, lastCommand,
                 lastResult, message, selectedUninstallId, uninstallOptions, consent,
-                openAvailable, purgeAvailable, checking);
+                openAvailable, purgeAvailable, checking, commandRuns);
     }
 
     private void emit() {

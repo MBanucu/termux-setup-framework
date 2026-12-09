@@ -2,8 +2,8 @@
 
 `SetupActivity` is the shared, unbranded setup UI. It has two kinds of screens:
 
-- the **HOME shell** with a top bar and five destinations: Overview, Setup,
-  Tools, Help and About;
+- the **HOME shell** with a top bar and six destinations: Overview, Setup,
+  Setup status, Tools, Help and About;
 - the **full-screen flow stages**: consent, running, result and uninstall
   choices.
 
@@ -18,6 +18,7 @@ layout, type, spacing and colours are the shipped framework, not a mockup.
 |---|---|
 | [Overview](#overview) | The host header and tagline, a compact readiness summary, the state-aware agent status with a Check now action, install/reinstall and open, host actions and a link to Setup. |
 | [Setup](#setup) | The full Termux readiness report, the agent status, and every install, check, uninstall, refresh and Termux-remediation action. |
+| [Setup status](#setup-status) | The CI-style pipeline: the readiness steps, install and verify, each with a state and a duration. |
 | [Tools](#tools) | Read-only diagnostics; shown only when the recipe declares `Capability.DIAGNOSTICS`. |
 | [Consent](#consent-and-uninstall) | The exact install command before anything is sent, with linked sources and fixed Start/Cancel actions. |
 | [Uninstall](#consent-and-uninstall) | The removal choices and the exact selected command, with fixed Confirm/Cancel actions. |
@@ -168,6 +169,30 @@ In the night palette the same dialog uses the dark platform dialog theme:
 The same page at 1.3x system font scale keeps every 48dp target apart:
 
 ![Setup page at 1.3x font scale](images/ui/setup-large-font.png)
+
+## Setup status
+
+The Setup status page (`Destination.PIPELINE`, menu row `setup_menu_status`) is
+reachable from the menu and from the compact `setup_pipeline` gateway on
+Overview. It reads like a CI run rather than a second readiness list:
+
+- a **Setup run** card with the combined state and the total time of the
+  commands that ran;
+- one `setup_pipeline_step` row per step, in order: Termux, RUN_COMMAND
+  permission, allow-external-apps, install and verify;
+- each row has a coloured mark (green check, red cross, amber question mark,
+  hollow circle for pending and `…` for running), the step label, its state,
+  the failure detail and, when a command ran it, its duration.
+
+The page derives its rows from the same facts the rest of the UI already holds:
+the preflight report for the three readiness steps, the parsed status for the
+install and verify steps, and the flow's last `CommandRun` per purpose for the
+state and duration of a command. An install that ran in this flow reports
+**Succeeded** or **Failed** with its duration; an agent the status already finds
+installed reports **Succeeded** as "Already installed."; a command the user
+stopped watching reports **Interrupted** with the "may still be running in
+Termux" explanation, not a spinner that can never settle. Nothing on this page
+runs a command; the actions stay on Overview and Setup.
 
 ## Consent and uninstall
 
@@ -360,11 +385,12 @@ menu does not delay a user who removed motion. The page behind the scrim is
 hidden from accessibility while the drawer is open; the pane is announced as
 **Go to** and the rows keep the order below.
 
-The menu lists Overview, Setup, Tools (only with `Capability.DIAGNOSTICS`),
-Help and About. The current destination is marked with a check and a bordered
-row, for example `Setup  ✓`; it is also announced as "Setup, current page" to a
-screen reader. Every row is at least 48dp high. The row order — Overview, Setup,
-Tools, Help, About, **App actions**, footer — is the TalkBack order.
+The menu lists Overview, Setup, Setup status, Tools (only with
+`Capability.DIAGNOSTICS`), Help and About. The current destination is marked
+with a check and a bordered row, for example `Setup  ✓`; it is also announced as
+"Setup, current page" to a screen reader. Every row is at least 48dp high. The
+row order — Overview, Setup, Setup status, Tools, Help, About, **App actions**,
+footer — is the TalkBack order.
 
 When the host declares actions, an **App actions** heading and one row per
 action appear before the footer. The footer shows the host label, the app
