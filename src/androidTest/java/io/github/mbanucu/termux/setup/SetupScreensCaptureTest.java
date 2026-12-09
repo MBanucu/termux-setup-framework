@@ -12,7 +12,6 @@ import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
-import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
@@ -536,35 +535,8 @@ public final class SetupScreensCaptureTest {
 
     private void openConsent() {
         waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
-        // The startup check rebuilds Overview when it lands; a tap that races
-        // that rebuild is dropped, so wait for the status first.
-        settleAutoCheck();
         onView(withId(R.id.setup_install)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
-    }
-
-    /** Waits for the startup check to land and the page to be rebuilt. */
-    private void settleAutoCheck() {
-        long deadline = SystemClock.uptimeMillis() + COMMAND_TIMEOUT_MS;
-        while (SystemClock.uptimeMillis() < deadline) {
-            if (hasDescription(R.string.setup_status_installed)
-                    || hasDescription(R.string.setup_status_not_installed)) {
-                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-                SystemClock.sleep(200L);
-                return;
-            }
-            SystemClock.sleep(100L);
-        }
-        throw new AssertionError("the startup check never settled a status");
-    }
-
-    private static boolean hasDescription(int textRes) {
-        try {
-            onView(withContentDescription(textRes)).check(matches(anything()));
-            return true;
-        } catch (AssertionError | RuntimeException notShowing) {
-            return false;
-        }
     }
 
     private static void openUninstall() {

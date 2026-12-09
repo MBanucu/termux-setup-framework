@@ -29,6 +29,7 @@ import android.text.format.DateUtils;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -108,6 +109,11 @@ public abstract class SetupActivity extends Activity {
     private String hostCheckTitle;
     private Destination checkOrigin = Destination.SETUP;
     private boolean autoCheckAttempted;
+    // A rebuild replaces every view on the page, so one that arrives between a
+    // touch's down and up removes the pressed view and the tap is lost. Such a
+    // rebuild is held until the gesture ends.
+    private boolean touchInProgress;
+    private boolean renderPending;
     private FrameLayout menuOverlay;
     private boolean menuOpen;
     private View menuBackgroundView;
@@ -435,6 +441,28 @@ public abstract class SetupActivity extends Activity {
         }
     }
 
+    /**
+     * Holds a page rebuild while a touch is down, then applies it.
+     *
+     * <p>Every state change rebuilds the whole page, and a background check can
+     * land between a tap's down and up. The rebuild would remove the pressed
+     * view, so the up reaches nothing and the user's tap is silently lost. The
+     * flag lets {@link #render} defer such a rebuild until the gesture ends.
+     */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            touchInProgress = true;
+        }
+        boolean handled = super.dispatchTouchEvent(event);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            touchInProgress = false;
+            applyPendingRender();
+        }
+        return handled;
+    }
+
     private void configureWindow() {
         Window window = getWindow();
         window.setStatusBarColor(theme.background());
@@ -494,6 +522,11 @@ public abstract class SetupActivity extends Activity {
         if (snapshot == null) {
             return;
         }
+        if (touchInProgress) {
+            renderPending = true;
+            return;
+        }
+        renderPending = false;
         if (stopListeningDialog != null
                 && snapshot.stage() != SetupFlow.Stage.RUNNING) {
             stopListeningDialog.dismiss();
@@ -533,6 +566,27 @@ public abstract class SetupActivity extends Activity {
                 buildMessage(getString(R.string.setup_idle));
                 break;
         }
+    }
+
+    /**
+     * Renders the newest state after the gesture that deferred it ended.
+     *
+     * <p>Posted rather than run inside the touch dispatch, so the rebuild starts
+     * after the gesture has fully unwound. The snapshot is read at that point,
+     * not the one that was deferred: the tap that just ended may itself have
+     * moved the flow to another stage.
+     */
+    private void applyPendingRender() {
+        if (!renderPending) {
+            return;
+        }
+        getWindow().getDecorView().post(() -> {
+            if (!renderPending || flow == null || isFinishing() || isDestroyed()) {
+                return;
+            }
+            renderPending = false;
+            render(flow.snapshot());
+        });
     }
 
     // --- screens --------------------------------------------------------------

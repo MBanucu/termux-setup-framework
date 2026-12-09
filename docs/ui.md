@@ -114,6 +114,11 @@ Overview is the landing page after the preflight finishes. It contains:
   but disabled until a check succeeds; and
 - a **Setup details** button to the full Setup page.
 
+Overview fills its status card in the background. A check that lands while a
+finger is on the page waits for the finger to lift before the page is rebuilt,
+so the tap it was under still reaches its action instead of being lost with the
+view that was replaced.
+
 Host actions are visible only on Overview and in the menu. The capture uses the
 test host's "Open host app" and "Open host tools" shortcuts.
 
