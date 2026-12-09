@@ -97,10 +97,11 @@ jobs:
 
   # Consumer parity: both apps pin a released framework version, so clone them
   # at main and build them with Gradle composite substitution (--include-build)
-  # against this checkout, not the pinned AAR. The app pins are compared to each
-  # other, not to projectVersion: a framework bump must merge before either app
-  # can bump. Device e2e and the byte-identical release build stay in the app
-  # repositories.
+  # against this checkout, not the pinned AAR. Pin agreement between the two
+  # apps is advisory here: those pins live in other repositories, so a drift
+  # between them must not block an unrelated framework change; the scheduled
+  # consumer-drift workflow fails on it. Device e2e and the byte-identical
+  # release build stay in the app repositories.
   consumer-matrix:
     name: consumer matrix
     needs: build
@@ -138,8 +139,10 @@ jobs:
             echo "$app $(git -C "$RUNNER_TEMP/consumers/$app" rev-parse HEAD)"
           done
 
-      - name: Check pins, entry points and F-Droid recipes
+      - name: Check entry points and F-Droid recipes
         run: |
+          # Without --require-agreement, differing app pins are a warning: they
+          # are set in the apps' repositories (see consumer-drift.yml).
           python3 test/consumer-matrix.py \
             --framework-root "$GITHUB_WORKSPACE" \
             --opencode "$RUNNER_TEMP/consumers/opencode" \

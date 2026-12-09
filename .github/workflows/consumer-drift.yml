@@ -1,0 +1,43 @@
+name: consumer drift
+
+# The required `consumer matrix` check warns when the two apps pin different
+# framework versions: those pins live in the app repositories, so a framework
+# pull request cannot fix the drift and must not be blocked by it. This job is
+# where it fails, on its own schedule, so the drift is still noticed.
+on:
+  schedule:
+    # Daily: the pins can only be bumped in the two app repositories, so there
+    # is no change in this repository that would make an earlier run useful.
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pins:
+    name: consumer pins agree
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Clone consumers at main
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/consumers"
+          git clone --depth 1 --branch main \
+            https://github.com/MBanucu/opencode-termux-setup.git \
+            "$RUNNER_TEMP/consumers/opencode"
+          git clone --depth 1 --branch main \
+            https://github.com/MBanucu/freebuff-native-termux.git \
+            "$RUNNER_TEMP/consumers/freebuff"
+
+      # The static checks without a build: no Android SDK or JDK needed, and
+      # --require-agreement turns a differing pair of pins into an error.
+      - name: Require the two pins to agree
+        run: |
+          python3 test/consumer-matrix.py \
+            --require-agreement \
+            --framework-root "$GITHUB_WORKSPACE" \
+            --opencode "$RUNNER_TEMP/consumers/opencode" \
+            --freebuff "$RUNNER_TEMP/consumers/freebuff"

@@ -6,7 +6,10 @@
 This is the static half of the consumer matrix. It checks the two app checkouts
 for the contract the framework repository relies on:
 
-* both pin the same ``termux-setup-framework`` version;
+* both pin the same ``termux-setup-framework`` version (advisory by default:
+  the pins live in two other repositories, so a drift between them is reported
+  but does not fail this repository's required check; ``--require-agreement``
+  turns it into an error for the scheduled drift run);
 * each main Activity extends the framework's ``SetupActivity``;
 * neither app ships a local copy of the setup screens or flow;
 * each F-Droid recipe exists and describes the app's Android build.
@@ -200,6 +203,11 @@ def emit_summary(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--framework-root", type=Path, default=Path("."))
+    parser.add_argument(
+        "--require-agreement",
+        action="store_true",
+        help="fail when the two app pins differ (for the scheduled drift check)",
+    )
     parser.add_argument("--opencode", type=Path, required=True)
     parser.add_argument("--freebuff", type=Path, required=True)
     args = parser.parse_args()
@@ -232,10 +240,20 @@ def main() -> int:
 
     present_pins = {label: pin for label, pin in pins.items() if pin is not None}
     if len(present_pins) == len(APPS) and len(set(present_pins.values())) != 1:
-        errors.append(
-            "app framework pins differ: "
-            + ", ".join(f"{label}={pin}" for label, pin in present_pins.items())
+        drift = "app framework pins differ: " + ", ".join(
+            f"{label}={pin}" for label, pin in present_pins.items()
         )
+        if args.require_agreement:
+            errors.append(drift)
+        else:
+            # The pins are set in the apps' repositories; a framework pull
+            # request cannot fix them, so this must not block an unrelated
+            # change. The consumer-drift workflow runs this with
+            # --require-agreement instead.
+            print(
+                f"::warning::{drift} (advisory here; the scheduled consumer "
+                "drift workflow fails on this)"
+            )
     elif len(present_pins) == len(APPS):
         print(
             "app pins agree: "
