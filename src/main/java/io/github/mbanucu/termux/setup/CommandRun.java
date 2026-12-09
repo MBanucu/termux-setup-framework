@@ -94,7 +94,7 @@ public final class CommandRun {
     }
 
     /** @return whether the flow stopped listening before the command finished */
-    public boolean abandoned() {
+    public boolean isAbandoned() {
         return abandoned;
     }
 

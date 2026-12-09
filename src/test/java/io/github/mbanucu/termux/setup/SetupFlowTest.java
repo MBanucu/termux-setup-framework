@@ -474,7 +474,7 @@ public final class SetupFlowTest {
 
         CommandRun run = flow.snapshot().commandRun(Command.Purpose.INSTALL);
         assertNotNull(run);
-        assertTrue(run.abandoned());
+        assertTrue(run.isAbandoned());
         assertFalse(run.running());
         assertNull(run.result());
     }

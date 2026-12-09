@@ -185,7 +185,7 @@ public final class SetupPipeline {
 
     private static Step installStep(SetupStatus status, CommandRun run) {
         if (run != null) {
-            if (run.abandoned()) {
+            if (run.isAbandoned()) {
                 return new Step(STEP_INSTALL, State.INTERRUPTED,
                         "Stopped listening. The install may still be running in Termux.", -1L);
             }
@@ -208,7 +208,7 @@ public final class SetupPipeline {
 
     private static Step verifyStep(SetupStatus status, CommandRun run) {
         if (run != null) {
-            if (run.abandoned()) {
+            if (run.isAbandoned()) {
                 return new Step(STEP_VERIFY, State.INTERRUPTED,
                         "Stopped listening. The check may still be running in Termux.", -1L);
             }
