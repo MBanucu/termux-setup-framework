@@ -17,6 +17,7 @@
     <string name="setup_menu_app_actions">App actions</string>
     <string name="setup_page_overview">Overview</string>
     <string name="setup_page_setup">Setup</string>
+    <string name="setup_page_status">Setup status</string>
     <string name="setup_page_tools">Tools</string>
     <string name="setup_page_help">Help</string>
     <string name="setup_page_about">About</string>
@@ -124,6 +125,32 @@
     <string name="setup_help_report_title">What to include in a bug report</string>
     <string name="setup_help_report_body">Include the app and framework versions, the agent name, your Android version and the exact error. Copy support info on About or Copy diagnostics on Tools puts that report on the clipboard.</string>
     <string name="setup_help_report_description">About what to include in a bug report</string>
+
+    <string name="setup_pipeline_intro">The setup pipeline. Steps come from the Termux readiness checks and the last install and check commands.</string>
+    <string name="setup_pipeline_summary_title">Setup run</string>
+    <string name="setup_pipeline_steps_title">Steps</string>
+    <string name="setup_pipeline_step_termux">Termux</string>
+    <string name="setup_pipeline_step_permission">RUN_COMMAND permission</string>
+    <string name="setup_pipeline_step_external">allow-external-apps</string>
+    <string name="setup_pipeline_step_install">Install %1$s</string>
+    <string name="setup_pipeline_step_verify">Verify %1$s</string>
+    <string name="setup_pipeline_state_success">Succeeded</string>
+    <string name="setup_pipeline_state_failure">Failed</string>
+    <string name="setup_pipeline_state_running">Running</string>
+    <string name="setup_pipeline_state_pending">Pending</string>
+    <string name="setup_pipeline_state_unknown">Unknown</string>
+    <string name="setup_pipeline_state_interrupted">Interrupted</string>
+    <string name="setup_pipeline_summary_success">Every step passed.</string>
+    <string name="setup_pipeline_summary_failure">A step failed. Open Setup for the fix.</string>
+    <string name="setup_pipeline_summary_running">A command is running. The step settles when it finishes.</string>
+    <string name="setup_pipeline_summary_pending">Termux is ready. Install the agent to run the remaining steps.</string>
+    <string name="setup_pipeline_summary_unknown">Nothing has been checked yet.</string>
+    <string name="setup_pipeline_summary_interrupted">Watching stopped before the command finished. It may still be running in Termux.</string>
+    <string name="setup_pipeline_total_duration">Total time: %1$s</string>
+    <string name="setup_pipeline_duration_seconds">%1$d s</string>
+    <string name="setup_pipeline_duration_minutes">%1$d min %2$d s</string>
+    <string name="setup_pipeline_step_description">%1$s: %2$s</string>
+    <string name="setup_pipeline_card_description">Setup status: %1$s</string>
 
     <string name="setup_readiness_ready">Termux is ready</string>
     <string name="setup_readiness_attention">Termux needs attention</string>
