@@ -284,6 +284,9 @@ public final class SetupContentWidthTest {
         Context context = InstrumentationRegistry.getInstrumentation().getContext();
         Intent intent = new Intent(context, SetupTestActivity.class);
         intent.putExtra(SetupTestActivity.EXTRA_RECIPE, SetupTestAgent.MINIMAL);
+        // These tests measure a laid-out page, not the status check, and the
+        // check's rebuild can swallow the install tap that opens the flow page.
+        intent.putExtra(SetupTestActivity.EXTRA_AUTO_CHECK, SetupTestActivity.AUTO_CHECK_OFF);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         scenario = ActivityScenario.launch(intent);
     }
