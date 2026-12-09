@@ -691,26 +691,29 @@ framework AAR and JVM tests plus both consumers' debug, instrumentation, release
 and unit-test builds; a dependency-insight step fails if the substitution did
 not actually replace the AAR.
 
-The static check reads both version catalogs and fails when the
-`termux-setup-framework` pin is missing or the two pins disagree. It does not
-compare them to the framework's in-development `projectVersion`: a version bump
-merges here before either app can pin it. The same check requires each main
-Activity to extend `SetupActivity`, rejects a reappearing local `SetupActivity`,
-`ConsentDialog`, `SetupFlow` or `SetupState`, and validates that each app's
-F-Droid recipe still names the repository, uses `subdir: android` and has a
-`gradle:` build.
+The static check reads both version catalogs and fails when a
+`termux-setup-framework` pin is missing. Two pins that disagree are a warning
+here, not a failure: they are set in the apps' repositories, so a framework pull
+request cannot fix the drift and a drift must not block an unrelated change. The
+scheduled `consumer drift` workflow runs the same check with
+`--require-agreement` and fails on it, so the drift is still noticed. The check
+does not compare the pins to the framework's in-development `projectVersion`: a
+version bump merges here before either app can pin it. It also requires each
+main Activity to extend `SetupActivity`, rejects a reappearing local
+`SetupActivity`, `ConsentDialog`, `SetupFlow` or `SetupState`, and validates
+that each app's F-Droid recipe still names the repository, uses
+`subdir: android` and has a `gradle:` build.
 
 The `consumer matrix` check is the merge gate for framework changes. Device e2e
 stays in each app's CI, including opencode's uninstall coverage, and so does the
 byte-identical release build: the framework job compiles and tests both apps, it
 does not pretend to replace a device or a release reproducibility check. The
-ruleset now requires `Gradle wrapper`, `build and JVM tests` and
-`consumer matrix`.
+ruleset requires `Gradle wrapper`, `build and JVM tests`, `consumer matrix` and
+`emulator instrumentation (API 35)`.
 
 The screen layer and the Termux-backed command transport run on a hosted x86_64
 emulator in `emulator.yml`. The check is named
-`emulator instrumentation (API 35)`; it is deliberately **not** a required
-check, so an emulator outage cannot block a contract-only change.
+`emulator instrumentation (API 35)`.
 
 The emulator job builds only `:assembleDebugAndroidTest`, installs the
 debuggable Termux x86_64 build, writes `allow-external-apps=true` through
