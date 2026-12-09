@@ -50,6 +50,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageButton;
@@ -154,6 +155,29 @@ public final class SetupScreensTest {
                 allOf(isDisplayed(), withText("Reinstall Synthetic Minimal"))));
         // The compact tile keeps the version off the page while all is well.
         onView(withText(containsString("1.2.3"))).check(doesNotExist());
+    }
+
+    /**
+     * A tap held while the startup check lands must still reach its action.
+     *
+     * <p>The check's state change rebuilds Overview, and a rebuild that replaced
+     * the pressed button would leave the up with nothing to reach. The delayed
+     * recipe keeps the check in flight long enough to hold the button across its
+     * completion, which is the moment the lost tap used to disappear.
+     */
+    @Test
+    public void aHeldInstallTapSurvivesTheStartupCheckLanding() {
+        launchDuringCheck(SetupTestAgent.DELAYED);
+        waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
+        onView(withId(R.id.setup_install)).perform(scrollTo()).check(matches(
+                allOf(isDisplayed(), withText("Install Synthetic Delayed"))));
+        // The check has not landed yet, so the tile still reads Checking.
+        onView(withContentDescription(R.string.setup_status_checking))
+                .check(matches(anything()));
+
+        pressAndHold(R.id.setup_install, 8_000L);
+
+        waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
     }
 
     @Test
@@ -2341,8 +2365,7 @@ public final class SetupScreensTest {
     /**
      * Launches and returns while the startup check is still in flight.
      *
-     * <p>For a test that watches the check itself; every other test settles it
-     * first, because its page rebuild swallows a tap that races it.
+     * <p>For a test that watches the check itself, or taps while it runs.
      */
     private void launchDuringCheck(String recipe) {
         launch(recipe, null, null, true, false);
@@ -2373,12 +2396,34 @@ public final class SetupScreensTest {
 
     private void openConsent() {
         waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
-        // The startup check rebuilds the page when it lands, and a tap that
-        // races that rebuild is dropped. Let it settle before touching the
-        // page, so the install tap always reaches the action.
-        settleAutoCheck();
         onView(withId(R.id.setup_install)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
+    }
+
+    /**
+     * Sends a real down, waits, then sends the matching up.
+     *
+     * <p>{@code click()} sends both events back to back, so it cannot express a
+     * tap that straddles another state change.
+     */
+    private void pressAndHold(int id, long holdMillis) {
+        final int[] location = new int[2];
+        final int[] size = new int[2];
+        scenario.onActivity(activity -> {
+            View view = activity.findViewById(id);
+            view.getLocationOnScreen(location);
+            size[0] = view.getWidth();
+            size[1] = view.getHeight();
+        });
+        float x = location[0] + size[0] / 2f;
+        float y = location[1] + size[1] / 2f;
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        long downTime = SystemClock.uptimeMillis();
+        instrumentation.sendPointerSync(MotionEvent.obtain(
+                downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0));
+        SystemClock.sleep(holdMillis);
+        instrumentation.sendPointerSync(MotionEvent.obtain(
+                downTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y, 0));
     }
 
     /**

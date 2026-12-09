@@ -31,6 +31,7 @@ final class SetupTestAgent implements SetupAgent {
     static final String GRID = "grid";
     static final String HISTORY = "history";
     static final String SLOW = "slow";
+    static final String DELAYED = "delayed";
     static final String DETAILS = "details";
 
     static final String INSTALL_OUTPUT = "synthetic install complete";
@@ -104,6 +105,13 @@ final class SetupTestAgent implements SetupAgent {
                     + "SETUP_VERSION=1.2.3\\n"
                     + "SETUP_PACKAGE=installed\\n"
                     + "SETUP_RUNTIME=ready\\n'; sleep 45";
+    // Delayed rather than slow: the status lands a few seconds into the run, so
+    // a test can hold a tap across the rebuild that the landing triggers.
+    private static final String DELAYED_CHECK_COMMAND =
+            "sleep 5; printf 'SETUP_INSTALLED=true\\n"
+                    + "SETUP_VERSION=1.2.3\\n"
+                    + "SETUP_PACKAGE=installed\\n"
+                    + "SETUP_RUNTIME=ready\\n'";
     static final String UNINSTALL_COMMAND = "printf '" + UNINSTALL_OUTPUT
             + "\\n'; # sha256 " + UNINSTALL_SHA256 + " " + FIXTURE_FILLER;
     static final String PURGE_COMMAND = "printf '" + PURGE_OUTPUT
@@ -133,6 +141,9 @@ final class SetupTestAgent implements SetupAgent {
         }
         if (SLOW.equals(recipe)) {
             return new SetupTestAgent(SLOW);
+        }
+        if (DELAYED.equals(recipe)) {
+            return new SetupTestAgent(DELAYED);
         }
         if (DETAILS.equals(recipe)) {
             return new SetupTestAgent(DETAILS);
@@ -164,6 +175,10 @@ final class SetupTestAgent implements SetupAgent {
         return SLOW.equals(recipe);
     }
 
+    private boolean delayed() {
+        return DELAYED.equals(recipe);
+    }
+
     private boolean details() {
         return DETAILS.equals(recipe);
     }
@@ -184,6 +199,9 @@ final class SetupTestAgent implements SetupAgent {
         }
         if (slow()) {
             return "synthetic-slow";
+        }
+        if (delayed()) {
+            return "synthetic-delayed";
         }
         if (details()) {
             return "synthetic-details";
@@ -207,6 +225,9 @@ final class SetupTestAgent implements SetupAgent {
         }
         if (slow()) {
             return "Synthetic Slow";
+        }
+        if (delayed()) {
+            return "Synthetic Delayed";
         }
         if (details()) {
             return "Synthetic Details";
@@ -232,6 +253,9 @@ final class SetupTestAgent implements SetupAgent {
     public String checkCommand() {
         if (slow()) {
             return SLOW_CHECK_COMMAND;
+        }
+        if (delayed()) {
+            return DELAYED_CHECK_COMMAND;
         }
         if (progress()) {
             return PROGRESS_CHECK_COMMAND;
