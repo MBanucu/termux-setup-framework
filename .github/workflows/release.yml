@@ -101,6 +101,7 @@ jobs:
           fi
 
       - name: Publish
+        id: publish
         env:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
@@ -108,4 +109,54 @@ jobs:
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon publishAggregationToCentralPortal -PVERSION_NAME="$VERSION"
+          # tee keeps the upload log so the deployment id can be reported when
+          # the download check below fails; pipefail still fails the step when
+          # Gradle fails.
+          ./gradlew --no-daemon publishAggregationToCentralPortal -PVERSION_NAME="$VERSION" 2>&1 | tee publish.log
+          deployment=$(grep -Eom1 '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' publish.log || true)
+          echo "deployment=${deployment:-unknown}" >>"$GITHUB_OUTPUT"
+
+      # Uploading a bundle only means the portal accepted it. For 0.6.0 the POM
+      # was still a 404 on repo1.maven.org for about 16 minutes afterwards, so a
+      # green run here means a consumer can actually resolve the version.
+      - name: Wait until the version is downloadable
+        env:
+          DEPLOYMENT: ${{ steps.publish.outputs.deployment }}
+        run: |
+          set -euo pipefail
+          base="https://repo1.maven.org/maven2/io/github/mbanucu/termux-setup-framework"
+          pom="$base/$VERSION/termux-setup-framework-$VERSION.pom"
+          metadata="$base/maven-metadata.xml"
+          attempt=0
+          deadline=$(( $(date +%s) + 20 * 60 ))
+          while :; do
+            attempt=$(( attempt + 1 ))
+            # curl prints 000 as the code when it cannot connect at all; the
+            # trailing || true keeps that a retry rather than a step failure.
+            pom_code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$pom" || true)
+            metadata_code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$metadata" || true)
+            listed=no
+            if [ "$metadata_code" = 200 ] && curl -sS --max-time 20 -o "$RUNNER_TEMP/maven-metadata.xml" "$metadata" \
+              && grep -q "<version>${VERSION}</version>" "$RUNNER_TEMP/maven-metadata.xml"; then
+              listed=yes
+            fi
+            echo "attempt $attempt: pom=$pom_code metadata=$metadata_code listed=$listed"
+            if [ "$pom_code" = 200 ] && [ "$listed" = yes ]; then
+              echo "$VERSION is downloadable: $base/$VERSION/" >>"$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error::$VERSION is not downloadable after $(( attempt * 30 ))s: $pom ($pom_code), $metadata ($metadata_code, listed=$listed), deployment ${DEPLOYMENT}"
+              {
+                echo "### $VERSION is not downloadable"
+                echo "The portal accepted the bundle, but after $(( attempt * 30 ))s:"
+                echo "- $pom -> $pom_code"
+                echo "- $metadata -> $metadata_code (lists $VERSION: $listed)"
+                echo ""
+                echo "Deployment: ${DEPLOYMENT}. Check <https://central.sonatype.com/publishing/deployments>"
+                echo "for its state; once it reads PUBLISHED the URLs above answer and no new run is needed."
+              } >>"$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            sleep 30
+          done

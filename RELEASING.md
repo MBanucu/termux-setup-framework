@@ -102,14 +102,30 @@ Run it from the tag, not from `main`: the workflow checks out that ref. A
 uploaded. A dispatch from a branch is refused for the same reason.
 
 The workflow publishes with `publishingType=AUTOMATIC`: the portal validates the
-bundle and publishes without another press. Watch **Deployments** until the row
-reads `PUBLISHED`; validation takes a few minutes and the repository mirrors it
-shortly after. If validation fails, nothing is published and the version stays
-free: drop the deployment, fix the problem, and re-run or tag forward.
+bundle and publishes without another press. If validation fails, nothing is
+published and the version stays free: drop the deployment, fix the problem, and
+re-run or tag forward.
+
+A successful upload is not a published version. The portal accepts the bundle
+immediately, `repo1.maven.org` then takes a while to serve the files — for
+`0.6.0` the POM stayed a 404 for about 16 minutes. So the run continues after
+**Publish**: it polls both files below every 30 seconds for up to 20 minutes and
+fails, naming the deployment, if they are still missing.
+
+- <https://repo1.maven.org/maven2/io/github/mbanucu/termux-setup-framework/0.7.0/termux-setup-framework-0.7.0.pom>
+- <https://repo1.maven.org/maven2/io/github/mbanucu/termux-setup-framework/maven-metadata.xml>
+
+A green run therefore means a consumer can resolve the version; write the release
+notes then. A red run at that step means the artifact really is not downloadable
+yet. Check **Deployments** for its state, and once the row reads `PUBLISHED`
+check the POM with `curl -I`; no new run is needed, and re-running would upload
+the same version again, which the portal rejects.
 
 ## Publishing from a workstation
 
-The same task works locally with the secrets in the environment:
+The same task works locally with the secrets in the environment. Check the same
+two URLs afterwards with `curl -I`: a `200` on the POM and the version in
+`maven-metadata.xml` mean it is published.
 
 ```bash
 version=0.7.0                       # the version being published
