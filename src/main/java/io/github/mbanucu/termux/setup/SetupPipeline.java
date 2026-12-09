@@ -300,11 +300,9 @@ public final class SetupPipeline {
 
     private static String problem(SetupStatus status, CommandResult result) {
         if (result != null) {
-            if (result.error() != null && !result.error().trim().isEmpty()) {
-                return result.error();
-            }
-            if (!result.success()) {
-                return "Command failed: " + result.summary();
+            String detail = problem(result);
+            if (!detail.isEmpty()) {
+                return detail;
             }
         }
         if (status != null && status.lastError() != null
@@ -332,7 +330,18 @@ public final class SetupPipeline {
         if (result.error() != null && !result.error().trim().isEmpty()) {
             return result.error();
         }
-        return result.success() ? "" : "Command failed: " + result.summary();
+        if (result.success()) {
+            return "";
+        }
+        // The first output line is what the command itself said; an exit code
+        // alone tells the user nothing they can act on.
+        for (String line : result.output().replace("\r\n", "\n").replace('\r', '\n')
+                .split("\n")) {
+            if (!line.trim().isEmpty()) {
+                return "Command failed: " + line.trim();
+            }
+        }
+        return "Command failed: exit code " + result.exitCode();
     }
 
 }
