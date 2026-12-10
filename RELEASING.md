@@ -108,9 +108,12 @@ re-run or tag forward.
 
 A successful upload is not a published version. The portal accepts the bundle
 immediately, `repo1.maven.org` then takes a while to serve the files — for
-`0.6.0` the POM stayed a 404 for about 16 minutes. So the run continues after
-**Publish**: it polls both files below every 30 seconds for up to 20 minutes and
-fails, naming the deployment, if they are still missing.
+`0.6.0` the POM stayed a 404 for about 16 minutes, and `0.7.0` for more than 38.
+So the run continues after **Publish**: it polls both files below every 30
+seconds for up to 90 minutes and fails, naming the deployment, if they are still
+missing. The bound is deliberately longer than any wait seen so far: a red run
+here cannot be retried, because the retry would upload the version again and
+Central refuses a version it already has.
 
 - <https://repo1.maven.org/maven2/io/github/mbanucu/termux-setup-framework/0.7.0/termux-setup-framework-0.7.0.pom>
 - <https://repo1.maven.org/maven2/io/github/mbanucu/termux-setup-framework/maven-metadata.xml>
