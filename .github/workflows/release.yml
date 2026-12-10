@@ -117,8 +117,11 @@ jobs:
           echo "deployment=${deployment:-unknown}" >>"$GITHUB_OUTPUT"
 
       # Uploading a bundle only means the portal accepted it. For 0.6.0 the POM
-      # was still a 404 on repo1.maven.org for about 16 minutes afterwards, so a
-      # green run here means a consumer can actually resolve the version.
+      # was still a 404 on repo1.maven.org for about 16 minutes afterwards, and
+      # for 0.7.0 for more than 38, so a green run here means a consumer can
+      # actually resolve the version. The bound is generous because the portal
+      # publishes on its own schedule and a red run cannot be retried: the
+      # retry would upload the version a second time, which Central refuses.
       - name: Wait until the version is downloadable
         env:
           DEPLOYMENT: ${{ steps.publish.outputs.deployment }}
@@ -128,7 +131,7 @@ jobs:
           pom="$base/$VERSION/termux-setup-framework-$VERSION.pom"
           metadata="$base/maven-metadata.xml"
           attempt=0
-          deadline=$(( $(date +%s) + 20 * 60 ))
+          deadline=$(( $(date +%s) + 90 * 60 ))
           while :; do
             attempt=$(( attempt + 1 ))
             # curl prints 000 as the code when it cannot connect at all; the
