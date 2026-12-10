@@ -725,6 +725,31 @@ without installing a real agent. It does not replace a device test on the
 product's actual architecture; the aarch64 package and a real installer remain
 the consuming app's end-to-end concern.
 
+### Running the screens on a phone
+
+The same instrumentation runs on an attached API 35 device, which is the quick
+way to check a change without waiting for the emulator job:
+
+```bash
+./gradlew :assembleDebugAndroidTest
+adb install -r -g build/outputs/apk/androidTest/debug/*.apk
+adb shell am instrument -w -e class \
+    io.github.mbanucu.termux.setup.SetupScreensTest \
+    io.github.mbanucu.termux.setup.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+The phone must be unlocked: behind the keyguard the test activity never reaches
+`RESUMED`, and every test fails with `NoActivityResumedException`. `phone-tools`
+on the maintainer machine unlocks the phone; `phone-unlock` enters the PIN from
+the secrets file (`phone-unlock --check` only reports the keyguard) and
+`phone-wake` wakes the screen. Keep the display on for the run with
+`adb shell svc power stayon usb`.
+
+A few tests force a pixel size with `wm size` that assumes the emulator's
+420 dpi. On a much denser phone those same pixels are a very small dp viewport
+and `resultTerminalDragScrollsHistoryWithoutMovingThePage` cannot scroll its raw
+toggle into view, so check the device density before blaming the change.
+
 ## Releasing
 
 The release workflow publishes the tag to Maven Central through the Central
