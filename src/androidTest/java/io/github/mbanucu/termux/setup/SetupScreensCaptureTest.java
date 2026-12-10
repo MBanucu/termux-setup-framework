@@ -12,6 +12,7 @@ import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
@@ -535,8 +536,38 @@ public final class SetupScreensCaptureTest {
 
     private void openConsent() {
         waitForEnabled(R.id.setup_install, READY_TIMEOUT_MS);
+        // Espresso resolves the install view before it injects the tap, and the
+        // startup check can rebuild the page in between, so the tap would go to
+        // the old layout. A finger held across the rebuild is handled by
+        // SetupActivity; a tool that resolves the view first is not. The
+        // capture needs a settled page anyway.
+        settleAutoCheck();
         onView(withId(R.id.setup_install)).perform(scrollTo(), click());
         waitForPresent(R.id.setup_consent_command, READY_TIMEOUT_MS);
+    }
+
+    /** Waits for the startup check to land and the page to be rebuilt. */
+    private void settleAutoCheck() {
+        long deadline = SystemClock.uptimeMillis() + COMMAND_TIMEOUT_MS;
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (hasDescription(R.string.setup_status_installed)
+                    || hasDescription(R.string.setup_status_not_installed)) {
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                SystemClock.sleep(200L);
+                return;
+            }
+            SystemClock.sleep(100L);
+        }
+        throw new AssertionError("the startup check never settled a status");
+    }
+
+    private static boolean hasDescription(int textRes) {
+        try {
+            onView(withContentDescription(textRes)).check(matches(anything()));
+            return true;
+        } catch (AssertionError | RuntimeException notShowing) {
+            return false;
+        }
     }
 
     private static void openUninstall() {
